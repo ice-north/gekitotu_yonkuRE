@@ -10,7 +10,7 @@ const H = canvas.height;  // 900
 // 定数
 // ========================================
 const SCALE = 1.0;         // ドット絵拡大率（等倍）
-const TOTAL_LAPS = 3;
+let TOTAL_LAPS = 3; // レース開始時にコースの周回数で上書き
 const MAX_HP = 100;
 const SPECIAL_COOLDOWN = 300;
 const AI_COUNT = 5;
@@ -93,6 +93,7 @@ const COURSE_RESOLUTION = 20;
 
 // コース描画キャッシュ（毎フレーム描画を避ける）
 let courseCache = null;
+let bridgeCache = null; // 立体交差の橋だけを描いたオーバーレイ
 
 // ========================================
 // 車オブジェクト生成
@@ -128,6 +129,8 @@ function createCar(dataIndex, isPlayer, playerId, colorIdx) {
     durability:   d.durability,
     handleRate:   0.015 + d.handling * 0.005,
     aiTargetWP: 0,
+    trackIdx: 0, trackDist: 0,        // コース上の現在位置（index）と中心線からの距離
+    air: 0, airMax: 0, jumpCd: 0,     // ジャンプ（残り滞空フレーム／総滞空／再ジャンプ待ち）
     aiVariance: (Math.random() - 0.5) * 0.3,
     aiLane: (Math.random() - 0.5) * 1.2,        // 走行ラインの左右オフセット(-0.6..0.6)
     aiLaneTarget: (Math.random() - 0.5) * 1.2,  // 目標オフセット（徐々に追従）
@@ -360,8 +363,7 @@ function buildCourseCache(course) {
   offCanvas.height = H;
   const oc = offCanvas.getContext("2d");
 
-  // === ラジコン走行会場の床（広間）を描く ===
-  // 木のフローリング（部屋の床）
+  // === ラジコン走行会場：木の床の上にマットを敷く ===
   oc.fillStyle = "#caa878";
   oc.fillRect(0, 0, W, H);
   oc.fillStyle = "rgba(110,78,42,0.20)";
@@ -369,8 +371,6 @@ function buildCourseCache(course) {
   oc.fillStyle = "rgba(150,112,64,0.26)";
   for (let px = 0; px < W; px += 150) oc.fillRect(px, 0, 2, H);       // 板の縦継ぎ目
 
-  // フェルトマット（広間＝走行会場）: 角丸長方形
-  const matColor = course.bgColor;
   const mX = 34, mY = 34, mW = W - 68, mH = H - 68, mR = 64;
   const roundRect = (x, y, w, h, r) => {
     oc.beginPath();
@@ -381,96 +381,161 @@ function buildCourseCache(course) {
     oc.arcTo(x, y, x + w, y, r);
     oc.closePath();
   };
-  // マットの落ち影
   oc.fillStyle = "rgba(0,0,0,0.28)";
   roundRect(mX + 6, mY + 9, mW, mH, mR); oc.fill();
-  // マット本体
+
+  // 走路以外は「枠ブロック（フォーム壁の塊）」で埋める → 余った床（隙間）を作らない
+  const mat = course.bgColor;
+  const mr = parseInt(mat.slice(1, 3), 16), mg = parseInt(mat.slice(3, 5), 16), mb = parseInt(mat.slice(5, 7), 16);
+  const shade = (d) => `rgb(${Math.max(0, Math.min(255, mr + d))},${Math.max(0, Math.min(255, mg + d))},${Math.max(0, Math.min(255, mb + d))})`;
   roundRect(mX, mY, mW, mH, mR);
-  oc.fillStyle = matColor; oc.fill();
-  // マット表面のフェルト風ノイズ（マット内だけ）
-  const bgR = parseInt(matColor.slice(1, 3), 16);
-  const bgG = parseInt(matColor.slice(3, 5), 16);
-  const bgB = parseInt(matColor.slice(5, 7), 16);
+  oc.fillStyle = shade(-6); oc.fill();
   oc.save(); roundRect(mX, mY, mW, mH, mR); oc.clip();
-  for (let ty = mY; ty < mY + mH; ty += 6) {
-    for (let tx = mX; tx < mX + mW; tx += 6) {
-      const hash = ((tx * 73 + ty * 137) >>> 0) % 12;
-      if (hash < 4) {
-        const dr = hash === 0 ? 10 : -7;
-        oc.fillStyle = `rgb(${Math.max(0, Math.min(255, bgR + dr))},${Math.max(0, Math.min(255, bgG + dr))},${Math.max(0, Math.min(255, bgB + dr))})`;
-        oc.fillRect(tx, ty, 3, 3);
-      }
+  const B = 64; // ブロック1枚の大きさ
+  for (let by = mY; by < mY + mH; by += B) {
+    for (let bx = mX; bx < mX + mW; bx += B) {
+      oc.fillStyle = shade(14); oc.fillRect(bx, by, B, 3);         // 上辺ハイライト
+      oc.fillRect(bx, by, 3, B);                                    // 左辺ハイライト
+      oc.fillStyle = shade(-26); oc.fillRect(bx, by + B - 3, B, 3); // 下辺の影
+      oc.fillRect(bx + B - 3, by, 3, B);                            // 右辺の影
     }
   }
+  oc.strokeStyle = "rgba(255,255,255,0.05)"; oc.lineWidth = 2;      // 斜めハッチ（立入禁止感）
+  for (let d = -H; d < W; d += 18) {
+    oc.beginPath(); oc.moveTo(d, mY + mH); oc.lineTo(d + mH, mY); oc.stroke();
+  }
   oc.restore();
-  // マットの縁取り
   roundRect(mX, mY, mW, mH, mR);
   oc.strokeStyle = "rgba(0,0,0,0.35)"; oc.lineWidth = 3; oc.stroke();
 
   const pts = coursePoints;
-  const rw = course.roadWidth;
-  const surfaceColors = { road: course.roadColor, offroad: "#9a7d50", ice: "#c0dae8" };
+  drawTrackLayer(oc, course, pts, false);   // 地上の走路
+  drawStartLine(oc, pts);
+  drawTrackLayer(oc, course, pts, true);    // 立体交差の橋（地上の上に重ねる）
+  courseCache = offCanvas;
 
-  // ラジコンコースの「枠」→ 同心リングで連続バリアを作る（外側から順に塗り重ね）
-  const railColor = course.wallColor || "#e8e8ec";
-  const strokeRing = (width, color) => {
+  // 橋だけのオーバーレイ（橋の下をくぐる車の上に描くため）
+  bridgeCache = null;
+  if (pts.some(p => p.bridge)) {
+    const bc = document.createElement("canvas");
+    bc.width = W; bc.height = H;
+    drawTrackLayer(bc.getContext("2d"), course, pts, true);
+    bridgeCache = bc;
+  }
+}
+
+// 走路1層ぶん（地上 or 橋）を描く
+function drawTrackLayer(oc, course, pts, bridgeLayer) {
+  const L = pts.length;
+  const surfaceColors = { road: course.roadColor, offroad: "#9a7d50", ice: "#c0dae8" };
+  const inLayer = (i) => pts[i].bridge === bridgeLayer;
+
+  // 連続区間ごとの折れ線（橋はbutt端で地上との継ぎ目に白い輪が出ないようにする）
+  const runs = [];
+  if (bridgeLayer) {
+    for (let i = 0; i < L; i++) {
+      if (inLayer(i) && !inLayer((i - 1 + L) % L)) {
+        const run = [];
+        let j = i;
+        while (inLayer(j) && run.length < L) { run.push(j); j = (j + 1) % L; }
+        run.push(j); // 区間の終点
+        runs.push(run);
+      }
+    }
+  }
+  const strokeAll = (extra, color) => {
     oc.strokeStyle = color;
-    oc.lineWidth = width;
-    oc.lineCap = "round";
-    for (let i = 0; i < pts.length; i++) {
-      const p1 = pts[i], p2 = pts[(i + 1) % pts.length];
-      oc.beginPath(); oc.moveTo(p1.x, p1.y); oc.lineTo(p2.x, p2.y); oc.stroke();
+    if (bridgeLayer) {
+      oc.lineCap = "butt"; oc.lineJoin = "round";
+      for (const run of runs) {
+        oc.lineWidth = pts[run[0]].w + extra;
+        oc.beginPath(); oc.moveTo(pts[run[0]].x, pts[run[0]].y);
+        for (let k = 1; k < run.length; k++) oc.lineTo(pts[run[k]].x, pts[run[k]].y);
+        oc.stroke();
+      }
+    } else {
+      oc.lineCap = "round";
+      for (let i = 0; i < L; i++) {
+        if (!inLayer(i)) continue;
+        const p1 = pts[i], p2 = pts[(i + 1) % L];
+        oc.lineWidth = p1.w + extra;
+        oc.beginPath(); oc.moveTo(p1.x, p1.y); oc.lineTo(p2.x, p2.y); oc.stroke();
+      }
     }
   };
-  // フォームバリア（枠）の土台: 床への落ち影 → 白フォームチューブ → 路面との溝
-  strokeRing(rw + 44, "rgba(0,0,0,0.26)"); // 床への落ち影
-  strokeRing(rw + 36, "#f6f6f8");          // 白いフォームチューブ（外）
-  strokeRing(rw + 30, "#e2e2e8");          // フォームの陰影（内側）
-  strokeRing(rw + 18, "#33333a");          // チューブと路面の間の溝（影）
 
-  // コース路面
-  for (let i = 0; i < pts.length; i++) {
-    const p1 = pts[i], p2 = pts[(i + 1) % pts.length];
-    oc.strokeStyle = surfaceColors[p1.surface] || course.roadColor;
-    oc.lineWidth = rw;
-    oc.lineCap = "round";
-    oc.beginPath(); oc.moveTo(p1.x, p1.y); oc.lineTo(p2.x, p2.y); oc.stroke();
+  if (bridgeLayer) {
+    // 橋の落ち影（地面側）と橋桁の側面
+    oc.save(); oc.translate(10, 16);
+    strokeAll(40, "rgba(0,0,0,0.38)");
+    oc.restore();
+    strokeAll(52, "#1c1c22");
+  } else {
+    strokeAll(44, "rgba(0,0,0,0.30)");     // 枠の落ち影
   }
+  strokeAll(36, "#f6f6f8");                // 白いフォームバリア（外）
+  strokeAll(30, "#e2e2e8");                // フォームの陰影
+  strokeAll(18, "#33333a");                // バリアと路面の間の溝
 
-  // フォームバリアの赤ストライプ（一定間隔で白チューブを横断）→ ラジコン枠の目印
-  {
-    const tubeR = rw / 2 + 13;
-    for (let i = 0; i < pts.length; i += 5) {
-      const p = pts[i], nx = pts[(i + 1) % pts.length];
-      const ang = Math.atan2(nx.y - p.y, nx.x - p.x);
-      const perpX = -Math.sin(ang), perpY = Math.cos(ang);
-      for (const s of [tubeR, -tubeR]) {
-        oc.save();
-        oc.translate(p.x + perpX * s, p.y + perpY * s);
-        oc.rotate(ang);
-        oc.fillStyle = "#e12020";
-        oc.fillRect(-4, -11, 8, 22);  // 進行方向8px × 横断22px
-        oc.restore();
-      }
+  // 路面（区間ごとに路面色を変える）
+  if (bridgeLayer) {
+    strokeAll(0, "#6a6a74");
+    oc.strokeStyle = "rgba(255,255,255,0.10)"; // 橋の継ぎ目
+  } else {
+    oc.lineCap = "round";
+    for (let i = 0; i < L; i++) {
+      if (!inLayer(i)) continue;
+      const p1 = pts[i], p2 = pts[(i + 1) % L];
+      oc.strokeStyle = surfaceColors[p1.surface] || course.roadColor;
+      oc.lineWidth = p1.w;
+      oc.beginPath(); oc.moveTo(p1.x, p1.y); oc.lineTo(p2.x, p2.y); oc.stroke();
     }
   }
 
-  // 路面にFCドットパターンを重ねる
-  for (let i = 0; i < pts.length; i += 2) {
-    const p = pts[i];
-    const hw = rw / 2 - 4;
-    const ang = (i < pts.length - 1) ? Math.atan2(pts[i + 1].y - p.y, pts[i + 1].x - p.x) : 0;
+  // 白バリアの赤ストライプ
+  for (let i = 0; i < L; i += 5) {
+    if (!inLayer(i)) continue;
+    const p = pts[i], nx = pts[(i + 1) % L];
+    const ang = Math.atan2(nx.y - p.y, nx.x - p.x);
     const perpX = -Math.sin(ang), perpY = Math.cos(ang);
-
-    if (p.surface === "road") {
-      // 路面の細かいアスファルト模様
-      const hash = ((Math.floor(p.x) * 31 + Math.floor(p.y) * 17) >>> 0) % 8;
-      if (hash < 2) {
-        oc.fillStyle = "rgba(0,0,0,0.08)";
-        oc.fillRect(Math.floor(p.x / 4) * 4, Math.floor(p.y / 4) * 4, 4, 4);
+    const tubeR = p.w / 2 + 13;
+    for (const s of [tubeR, -tubeR]) {
+      const sx = p.x + perpX * s, sy = p.y + perpY * s;
+      // 急カーブの内側などで、ほかの走路区間に食い込む位置には描かない
+      let inside = false;
+      for (let j = 0; j < L && !inside; j += 2) {
+        if (!inLayer(j)) continue;
+        const q = pts[j];
+        if ((q.x - sx) ** 2 + (q.y - sy) ** 2 < (q.w / 2 + 8) ** 2) inside = true;
       }
+      if (inside) continue;
+      oc.save();
+      oc.translate(sx, sy);
+      oc.rotate(ang);
+      oc.fillStyle = "#e12020";
+      oc.fillRect(-4, -11, 8, 22);
+      oc.restore();
+    }
+  }
+
+  // 路面のFCドット模様
+  for (let i = 0; i < L; i += 2) {
+    if (!inLayer(i)) continue;
+    const p = pts[i];
+    const hw = p.w / 2 - 4;
+    const nx = pts[(i + 1) % L];
+    const ang = Math.atan2(nx.y - p.y, nx.x - p.x);
+    const perpX = -Math.sin(ang), perpY = Math.cos(ang);
+    if (bridgeLayer) {
+      if (i % 6 === 0) {               // 橋板の継ぎ目
+        oc.save(); oc.translate(p.x, p.y); oc.rotate(ang);
+        oc.fillStyle = "rgba(0,0,0,0.25)"; oc.fillRect(-1, -p.w / 2, 2, p.w);
+        oc.restore();
+      }
+    } else if (p.surface === "road") {
+      const hash = ((Math.floor(p.x) * 31 + Math.floor(p.y) * 17) >>> 0) % 8;
+      if (hash < 2) { oc.fillStyle = "rgba(0,0,0,0.08)"; oc.fillRect(Math.floor(p.x / 4) * 4, Math.floor(p.y / 4) * 4, 4, 4); }
     } else if (p.surface === "offroad") {
-      // ダート模様（散らばる小石）
       for (let j = 0; j < 2; j++) {
         const ox = Math.sin(i * 7 + j * 13) * hw * 0.6;
         const oy = Math.cos(i * 11 + j * 7) * hw * 0.4;
@@ -478,29 +543,43 @@ function buildCourseCache(course) {
         oc.fillRect(Math.floor((p.x + perpX * ox) / 4) * 4, Math.floor((p.y + perpY * oy) / 4) * 4, 4, 4);
       }
     } else if (p.surface === "ice") {
-      // 氷の光沢ドット
       const hash = ((Math.floor(p.x) * 53 + Math.floor(p.y) * 29) >>> 0) % 12;
-      if (hash < 2) {
-        oc.fillStyle = "rgba(255,255,255,0.25)";
-        oc.fillRect(Math.floor(p.x / 4) * 4, Math.floor(p.y / 4) * 4, 4, 4);
-      }
+      if (hash < 2) { oc.fillStyle = "rgba(255,255,255,0.25)"; oc.fillRect(Math.floor(p.x / 4) * 4, Math.floor(p.y / 4) * 4, 4, 4); }
     }
   }
 
-  // 白い点線（中央ライン）→ FC風に4pxドット列
+  // 中央の点線
   oc.fillStyle = "rgba(255,255,255,0.25)";
-  for (let i = 0; i < pts.length; i += 3) {
-    const seg = Math.floor(i / 3);
-    if (seg % 2 === 0) {
-      const p = pts[i];
-      oc.fillRect(Math.floor(p.x / 4) * 4 - 2, Math.floor(p.y / 4) * 4 - 2, 4, 4);
-    }
+  for (let i = 0; i < L; i += 3) {
+    if (!inLayer(i) || Math.floor(i / 3) % 2) continue;
+    const p = pts[i];
+    oc.fillRect(Math.floor(p.x / 4) * 4 - 2, Math.floor(p.y / 4) * 4 - 2, 4, 4);
   }
 
-  // スタート/ゴールライン（チェッカーフラッグ）→ 道路を横切る向き
+  // ジャンプ台（黄黒ストライプの段差）
+  for (let i = 0; i < L; i++) {
+    const p = pts[i];
+    if (!p.jump || !inLayer(i) || pts[(i - 1 + L) % L].jump) continue;
+    const nx = pts[(i + 1) % L];
+    const ang = Math.atan2(nx.y - p.y, nx.x - p.x);
+    oc.save(); oc.translate(p.x, p.y); oc.rotate(ang);
+    const half = p.w / 2 - 6;
+    oc.fillStyle = "rgba(0,0,0,0.35)"; oc.fillRect(-14, -half + 4, 32, half * 2); // 影
+    oc.fillStyle = "#3a3a3a"; oc.fillRect(-16, -half, 30, half * 2);              // 傾斜面
+    for (let s = -half; s < half; s += 12) {
+      oc.fillStyle = (Math.floor((s + half) / 12) % 2) ? "#111" : "#f8d800";
+      oc.fillRect(6, s, 8, Math.min(12, half - s));                                // 段の縁（黄黒）
+    }
+    oc.fillStyle = "rgba(255,255,255,0.25)"; oc.fillRect(-16, -half, 22, 3);
+    oc.restore();
+  }
+}
+
+// スタート/ゴールライン（道路を横切るチェッカー）
+function drawStartLine(oc, pts) {
   const sp = pts[0], sp2 = pts[1];
-  const lineAngle = Math.atan2(sp2.y - sp.y, sp2.x - sp.x); // 進行方向に沿ってrotate（帯は路幅方向に伸びる）
-  const half = rw / 2;
+  const lineAngle = Math.atan2(sp2.y - sp.y, sp2.x - sp.x);
+  const half = sp.w / 2;
   oc.save();
   oc.translate(sp.x, sp.y);
   oc.rotate(lineAngle);
@@ -509,18 +588,21 @@ function buildCourseCache(course) {
     for (let t = -12; t < 12; t += 8) {
       const col = Math.floor((t + 12) / 8);
       oc.fillStyle = (row + col) % 2 === 0 ? "#fcfcfc" : "#0f0f0f";
-      oc.fillRect(t, s, 8, 8); // t=進行方向（帯の厚み）, s=路幅方向（帯の長さ）
+      oc.fillRect(t, s, 8, Math.min(8, half - s));
     }
   }
   oc.restore();
-
-  courseCache = offCanvas;
 }
 
 function drawCourse() {
   if (courseCache) {
     ctx.drawImage(courseCache, 0, 0);
   }
+}
+
+// 橋の部分だけを上から重ねる（橋の下をくぐる車を隠す）
+function drawBridgeOverlay() {
+  if (bridgeCache) ctx.drawImage(bridgeCache, 0, 0);
 }
 
 // ========================================
@@ -539,9 +621,18 @@ function drawCar(c) {
   if (c.hp <= 0 && c.invincible <= -60) return; // 破壊後しばらくで消える
   if (c.finished) return; // ゴールしたマシンは非表示
   const coloredImg = getColoredCar(c.dataIndex, c.colorIndex);
+  // ジャンプ中：放物線の高さに応じて影を離し、車体を拡大
+  const airH = c.air > 0 ? Math.sin(Math.PI * (1 - c.air / c.airMax)) : 0;
+  if (airH > 0) {
+    ctx.fillStyle = "rgba(0,0,0,0.35)";
+    ctx.beginPath();
+    ctx.ellipse(c.x + airH * 14, c.y + airH * 22, 14 - airH * 4, 9 - airH * 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.save();
   ctx.translate(c.x, c.y);
   ctx.rotate(c.angle + Math.PI / 2);
+  if (airH > 0) ctx.scale(1 + airH * 0.45, 1 + airH * 0.45);
   ctx.imageSmoothingEnabled = false;
 
   if (coloredImg) {
@@ -603,17 +694,48 @@ function drawCar(c) {
 // ========================================
 // 路面判定
 // ========================================
-function getSurfaceAt(x, y) {
-  let minDist = Infinity;
-  let surface = "road";
-  for (let i = 0; i < coursePoints.length; i += 2) {
+// 車のコース上の位置（index）を、前回位置の前後だけ探して追跡する
+// → 8の字の交差部で別の区間に吸い付かない／壁のすり抜けも防ぐ
+const TRACK_WINDOW = 30;
+function updateTrackIdx(c) {
+  const L = coursePoints.length;
+  const base = c.trackIdx || 0;
+  let best = base, md = Infinity;
+  for (let k = -TRACK_WINDOW; k <= TRACK_WINDOW; k++) {
+    const i = ((base + k) % L + L) % L;
     const p = coursePoints[i];
-    const d = (p.x - x) ** 2 + (p.y - y) ** 2;
-    if (d < minDist) { minDist = d; surface = p.surface; }
+    const d = (p.x - c.x) ** 2 + (p.y - c.y) ** 2;
+    if (d < md) { md = d; best = i; }
   }
-  const course = COURSES[selectedCourse];
-  const onRoad = minDist < (course.roadWidth / 2 + 5) ** 2;
-  return { surface: onRoad ? surface : "grass", onRoad };
+  c.trackIdx = best;
+  c.trackDist = Math.sqrt(md);
+  return coursePoints[best];
+}
+
+// 車がいる高さ（0=地上 / 1=橋の上）
+function carLevel(c) {
+  const p = coursePoints[c.trackIdx || 0];
+  return p && p.bridge ? 1 : 0;
+}
+
+// 路面判定（車を渡すとその車のコース位置で判定。地点ごとの道幅を使う）
+function getSurfaceAt(x, y, c) {
+  if (c && c.air > 0) return { surface: "air", onRoad: true };
+  let p, d;
+  if (c) {
+    p = coursePoints[c.trackIdx || 0];
+    d = Math.hypot(p.x - x, p.y - y);
+  } else {
+    let md = Infinity;
+    for (let i = 0; i < coursePoints.length; i += 2) {
+      const q = coursePoints[i];
+      const dd = (q.x - x) ** 2 + (q.y - y) ** 2;
+      if (dd < md) { md = dd; p = q; }
+    }
+    d = Math.sqrt(md);
+  }
+  const onRoad = d < p.w / 2 + 5;
+  return { surface: onRoad ? p.surface : "grass", onRoad };
 }
 
 // ========================================
@@ -630,11 +752,12 @@ function applyCarPhysics(c) {
   // 慣性: vx/vyをangleとspeedから更新（徐々に追従）
   const targetVx = Math.cos(c.angle) * c.speed;
   const targetVy = Math.sin(c.angle) * c.speed;
-  const surf = getSurfaceAt(c.x, c.y);
+  const surf = getSurfaceAt(c.x, c.y, c);
 
-  // 慣性の強さ（氷は慣性大、通常は小）
+  // 慣性の強さ（氷は慣性大、通常は小。空中はほぼ慣性のまま）
   let inertia = 0.15; // 通常路面
-  if (surf.surface === "ice") inertia = 0.09;    // 氷は滑るが迷路も曲がれる程度に
+  if (surf.surface === "air") inertia = 0.02;
+  else if (surf.surface === "ice") inertia = 0.09;    // 氷は滑るが迷路も曲がれる程度に
   else if (surf.surface === "offroad") inertia = 0.10;
   else if (surf.surface === "grass") inertia = 0.08;
 
@@ -652,24 +775,34 @@ function applyCarPhysics(c) {
   c.x += c.vx;
   c.y += c.vy;
 
-  // 枠（フォームバリア）の当たり判定：走行帯の外へ出たら壁で弾く → 迷路として機能
-  {
-    const course = COURSES[selectedCourse];
-    let md = Infinity, bx = c.x, by = c.y;
-    for (let i = 0; i < coursePoints.length; i++) {
-      const p = coursePoints[i];
-      const d = (p.x - c.x) ** 2 + (p.y - c.y) ** 2;
-      if (d < md) { md = d; bx = p.x; by = p.y; }
+  // コース上の位置を更新
+  const tp = updateTrackIdx(c);
+
+  // ジャンプ台：踏むと速度に応じた時間だけ浮く（空中は壁・車と当たらない）
+  if (c.air > 0) {
+    c.air--;
+    if (c.air === 0) c.speed *= 0.9;       // 着地でわずかに減速
+  } else {
+    if (c.jumpCd > 0) c.jumpCd--;
+    if (tp.jump && c.jumpCd <= 0 && Math.abs(c.speed) > 1.2) {
+      c.airMax = Math.round(16 + Math.abs(c.speed) * 5);
+      c.air = c.airMax;
+      c.jumpCd = 60;
     }
-    const dist = Math.sqrt(md);
-    const limit = course.roadWidth / 2 + 8;
+  }
+
+  // 枠（フォームバリア）の当たり判定：走路の外へ出たら壁で弾く（地点ごとの道幅）
+  if (!(c.air > 0)) {
+    const limit = tp.w / 2 + 8;
+    const dist = c.trackDist;
     if (dist > limit && dist > 0.001) {
-      const nx = (c.x - bx) / dist, ny = (c.y - by) / dist; // 壁の外向き法線
-      c.x = bx + nx * limit;                                 // 壁面へ押し戻す
-      c.y = by + ny * limit;
-      const vd = c.vx * nx + c.vy * ny;                      // 壁方向の速度成分
+      const nx = (c.x - tp.x) / dist, ny = (c.y - tp.y) / dist; // 壁の外向き法線
+      c.x = tp.x + nx * limit;                                   // 壁面へ押し戻す
+      c.y = tp.y + ny * limit;
+      c.trackDist = limit;
+      const vd = c.vx * nx + c.vy * ny;                          // 壁方向の速度成分
       if (vd > 0) { c.vx -= nx * vd * 1.2; c.vy -= ny * vd * 1.2; } // 反射（弾く）
-      c.speed *= 0.82;                                       // 衝突で減速
+      c.speed *= 0.82;                                           // 衝突で減速
     }
   }
 
@@ -690,7 +823,7 @@ function applyCarPhysics(c) {
 function updatePlayerCar(c, upKey, downKey, leftKey, rightKey, specialKey) {
   if (c.finished || c.hp <= 0) return;
 
-  const surf = getSurfaceAt(c.x, c.y);
+  const surf = getSurfaceAt(c.x, c.y, c);
   let frictionMul = 1, turnMul = 1;
   if (surf.surface === "grass")   { frictionMul = 0.4; turnMul = 0.6; }
   else if (surf.surface === "offroad") { frictionMul = 0.5 + c.offroadRate * 0.5; turnMul = 0.8; }
@@ -742,13 +875,11 @@ function updatePlayerCar(c, upKey, downKey, leftKey, rightKey, specialKey) {
 function updateAICar(c) {
   if (c.finished || c.hp <= 0) return;
 
-  const surf = getSurfaceAt(c.x, c.y);
+  const surf = getSurfaceAt(c.x, c.y, c);
   let frictionMul = 1, turnMul = 1;
   if (surf.surface === "grass") { frictionMul = 0.4; turnMul = 0.75; }
   else if (surf.surface === "offroad") { frictionMul = 0.5 + c.offroadRate * 0.5; turnMul = 0.8; }
   else if (surf.surface === "ice") { frictionMul = 0.85; turnMul = 0.85; }
-
-  const rw = COURSES[selectedCourse].roadWidth;
 
   // 走行ラインを時々変える（バラけて横に広がる）
   c.aiLaneTimer--;
@@ -760,6 +891,7 @@ function updateAICar(c) {
   // 前方に他車がいたら避ける（追い抜きの挙動）
   for (const o of cars) {
     if (o === c || o.finished || o.hp <= 0) continue;
+    if (o.air > 0 || carLevel(o) !== carLevel(c)) continue; // 空中・橋の上下の車は無視
     const odx = o.x - c.x, ody = o.y - c.y;
     const od2 = odx * odx + ody * ody;
     if (od2 < 95 * 95) {
@@ -778,6 +910,10 @@ function updateAICar(c) {
 
   // 目標点＝コース中央 ＋ 進行方向に対する横オフセット
   const N = coursePoints.length;
+  // 目標点が自車より後ろ／遠すぎる場合は、コース上の現在位置に合わせ直す（壁に弾かれた後など）
+  const tgtAhead = (c.aiTargetWP - c.trackIdx + N) % N;
+  if (tgtAhead === 0 || tgtAhead > N / 2) c.aiTargetWP = (c.trackIdx + 3) % N;
+  else if (tgtAhead > 40) c.aiTargetWP = (c.trackIdx + 6) % N;
   const base = coursePoints[c.aiTargetWP];
   const ahead = coursePoints[(c.aiTargetWP + 4) % N];
   const tdir = Math.atan2(ahead.y - base.y, ahead.x - base.x);
@@ -790,7 +926,7 @@ function updateAICar(c) {
   while (curve > Math.PI) curve = Math.abs(curve - Math.PI * 2);
   const straight = 1 - Math.min(curve / 0.6, 1);
   const perpX = -Math.sin(tdir), perpY = Math.cos(tdir);
-  const laneDist = c.aiLane * (rw / 2 - 24) * (0.35 + 0.65 * straight);
+  const laneDist = c.aiLane * Math.max(0, base.w / 2 - 24) * (0.35 + 0.65 * straight); // 広い区間ほど横に広がって並走
   const tx = base.x + perpX * laneDist;
   const ty = base.y + perpY * laneDist;
 
@@ -834,9 +970,9 @@ function updateCheckpoint(c) {
   const nextCP = (c.checkpoint + 1) % 8;
   const nextCPIndex = nextCP * checkInterval;
   if (nextCPIndex < totalCP) {
-    const cp = coursePoints[nextCPIndex];
-    const dx = cp.x - c.x, dy = cp.y - c.y;
-    if (dx * dx + dy * dy < 60 * 60) {
+    // コース上の位置（index）で通過判定 → 8の字の交差部でも誤判定しない
+    const passed = (c.trackIdx - nextCPIndex + totalCP) % totalCP;
+    if (passed < 25) {
       c.checkpoint = nextCP;
       if (nextCP === 0) {
         c.lap++;
@@ -855,6 +991,8 @@ function checkCollisions() {
       const a = cars[i], b = cars[j];
       if (a.hp <= 0 || b.hp <= 0) continue;
       if (a.finished || b.finished) continue; // ゴール済みは衝突しない
+      if (a.air > 0 || b.air > 0) continue;    // ジャンプ中は当たらない
+      if (carLevel(a) !== carLevel(b)) continue; // 橋の上と下ではすれ違う
       const dx = b.x - a.x, dy = b.y - a.y;
       const dist = Math.sqrt(dx * dx + dy * dy);
       const minDist = 30;
@@ -982,33 +1120,33 @@ function applyCollisionDamage(victim, attacker, victimWasAttacker, attackerWasAt
 function initRace() {
   const course = COURSES[selectedCourse];
   coursePoints = getCoursePoints(course, COURSE_RESOLUTION);
+  TOTAL_LAPS = course.laps || 3;
   cars = [];
   collisionEffects = [];
   Object.keys(coloredCarCache).forEach(k => delete coloredCarCache[k]);
 
   // スタート後方グリッド：コース経路に沿って車を並べる（迷路でも必ずコース内から開始）
   const L = coursePoints.length;
-  const rwHalf = course.roadWidth / 2;
   const gridPos = (order) => {
     const back = 3 + order * 3;                       // スタート線から手前へ何点戻すか
     const idx = ((-back) % L + L) % L;
     const p = coursePoints[idx];
     const nxt = coursePoints[(idx + 1) % L];
     const ang = Math.atan2(nxt.y - p.y, nxt.x - p.x);
-    const lat = ((order % 2) ? 1 : -1) * rwHalf * 0.4; // 左右に少しずらして隊列に
+    const lat = ((order % 2) ? 1 : -1) * p.w / 2 * 0.4; // 左右に少しずらして隊列に
     return { x: p.x - Math.sin(ang) * lat, y: p.y + Math.cos(ang) * lat, angle: ang, idx };
   };
 
   const p1 = createCar(selectedCar, true, 0, playerColor1);
   const g1 = gridPos(0);
-  p1.x = g1.x; p1.y = g1.y; p1.angle = g1.angle;
+  p1.x = g1.x; p1.y = g1.y; p1.angle = g1.angle; p1.trackIdx = g1.idx;
   cars.push(p1);
 
   let orderN = 1;
   if (gameMode === "multi") {
     const p2 = createCar(selectedCar2, true, 1, playerColor2);
     const g2 = gridPos(orderN++);
-    p2.x = g2.x; p2.y = g2.y; p2.angle = g2.angle;
+    p2.x = g2.x; p2.y = g2.y; p2.angle = g2.angle; p2.trackIdx = g2.idx;
     cars.push(p2);
   }
 
@@ -1021,7 +1159,7 @@ function initRace() {
     const aiColor = Math.floor(Math.random() * BODY_COLORS.length);
     const ai = createCar(aiIndex, false, -1, aiColor);
     const g = gridPos(orderN++);
-    ai.x = g.x; ai.y = g.y; ai.angle = g.angle;
+    ai.x = g.x; ai.y = g.y; ai.angle = g.angle; ai.trackIdx = g.idx;
     ai.aiTargetWP = (g.idx + 2) % L;
     cars.push(ai);
   }
@@ -1486,22 +1624,28 @@ function drawCourseSelect() {
   ctx.fillStyle = course.bgColor;
   ctx.fillRect(0, 0, W, H);
   const surfColors = { road: course.roadColor, offroad: "#9a7d50", ice: "#c0dae8" };
-  for (let i = 0; i < previewPts.length; i++) {
-    const p1 = previewPts[i], p2 = previewPts[(i + 1) % previewPts.length];
-    ctx.strokeStyle = course.wallColor;
-    ctx.lineWidth = course.roadWidth + 6;
-    ctx.lineCap = "round";
-    ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
-    ctx.strokeStyle = surfColors[p1.surface] || course.roadColor;
-    ctx.lineWidth = course.roadWidth;
-    ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+  // 地上 → 橋の順に描く（8の字の立体交差が分かるように）
+  for (const layer of [false, true]) {
+    for (const pass of [0, 1]) {
+      for (let i = 0; i < previewPts.length; i++) {
+        const p1 = previewPts[i], p2 = previewPts[(i + 1) % previewPts.length];
+        if (p1.bridge !== layer) continue;
+        ctx.lineCap = layer ? "butt" : "round";
+        ctx.strokeStyle = pass === 0 ? (layer ? "#1c1c22" : "#f6f6f8") : (layer ? "#6a6a74" : (surfColors[p1.surface] || course.roadColor));
+        ctx.lineWidth = pass === 0 ? p1.w + (layer ? 40 : 30) : p1.w;
+        ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+      }
+    }
+    // ジャンプ台
+    ctx.fillStyle = FC_YELLOW;
+    previewPts.forEach(p => { if (p.jump && p.bridge === layer) ctx.fillRect(p.x - 12, p.y - 12, 24, 24); });
   }
   ctx.restore();
 
   fcWindow(200, 510, W - 400, 100, FC_YELLOW);
   fcTextWithShadow(course.name, W / 2, 545, FC_YELLOW, 28, "center");
   fcText(course.description, W / 2, 575, FC_WHITE, 15, "center");
-  fcText(`${TOTAL_LAPS} しゅう`, W / 2, 595, FC_CYAN, 14, "center");
+  fcText(`${course.laps || TOTAL_LAPS} しゅう`, W / 2, 595, FC_CYAN, 14, "center");
 
   COURSES.forEach((c, i) => {
     const x = 110 + i * 165, y = 660;
@@ -1539,7 +1683,12 @@ function drawRaceUI() {
   drawCourse();
 
   const rankings = getRankings();
-  for (let i = rankings.length - 1; i >= 0; i--) drawCar(rankings[i]);
+  // 描画順：地上の車 → 橋 → 橋の上の車 → ジャンプ中の車
+  const order = rankings.slice().reverse();
+  order.filter(c => !(c.air > 0) && carLevel(c) === 0).forEach(drawCar);
+  drawBridgeOverlay();
+  order.filter(c => !(c.air > 0) && carLevel(c) === 1).forEach(drawCar);
+  order.filter(c => c.air > 0).forEach(drawCar);
 
   // 衝突エフェクト描画
   updateAndDrawEffects();
