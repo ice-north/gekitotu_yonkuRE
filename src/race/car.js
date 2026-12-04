@@ -80,6 +80,8 @@
     if (Math.abs(c.kby) < 0.01) c.kby = 0;
     c.x += c.vx;
     c.y += c.vy;
+    // 横すべり量（進行方向と向きのずれ × 速さ）→ タイヤ痕・煙の強さに使う
+    c.slip = Math.abs(Math.sin(Math.atan2(c.vy, c.vx) - c.angle)) * Math.hypot(c.vx, c.vy);
 
     const p = track.locate(c);
 

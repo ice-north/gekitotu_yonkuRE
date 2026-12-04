@@ -17,6 +17,7 @@
     this.endAt = null;
     this.over = false;
     G.fx.clear();
+    G.trails.init();
 
     // 参加車：人間＋CPU（opts.ais があればその顔ぶれ。グランプリは毎戦同じライバル）
     const humans = opts.humans.map(h => G.createCar(h.car, h.color, { human: true, player: h.player }));
@@ -58,6 +59,7 @@
     G.items.pickups(this);
     G.items.update(this);
     G.battle.updateCrashed(this);
+    G.trails.update(this);
 
     // ゴール判定
     const goal = this.track.laps * this.track.L;

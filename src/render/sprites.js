@@ -78,7 +78,6 @@
       ctx.globalAlpha = 0.45;
       G.ui.carSprite(ctx, c.carIdx, c.colorIdx, c.wreckX, c.wreckY, 1, 0, c.angle + Math.PI / 2);
       ctx.globalAlpha = 1;
-      if (race.time % 6 === 0) G.fx.dust(c.wreckX, c.wreckY);
       return;
     }
     const airH = c.air > 0 ? Math.sin(Math.PI * (1 - c.air / c.airMax)) : 0;

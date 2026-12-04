@@ -43,8 +43,10 @@
     draw(ctx) {
       const art = G.courseArt.get(race.track);
       ctx.drawImage(art.base, 0, 0);
+      G.trails.draw(ctx, 0);               // 地上のタイヤ痕・煙
       drawLevel(ctx, 0);
       if (art.bridge) ctx.drawImage(art.bridge, 0, 0);
+      G.trails.draw(ctx, 1);               // 橋の上のタイヤ痕・煙
       drawLevel(ctx, 1);
       race.cars.filter(c => c.air > 0).forEach(c => G.drawCar(ctx, c, race));
       race.bombs.forEach(b => G.drawBomb(ctx, b, race.time));
