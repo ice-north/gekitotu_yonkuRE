@@ -1,8 +1,8 @@
-// data.js - マシンデータ定義
-// パラメータ: speed(最高速), accel(加速), brake(ブレーキ), offroad(オフロード適性), attack(攻撃力), durability(耐久力), handling(ハンドリング)
-// 各値は1〜10
-
-const CAR_DATA = [
+// src/data/cars.js - マシンデータ（26台）
+// パラメータ: speed(最高速), accel(加速), brake(ブレーキ), offroad(オフロード適性),
+//            attack(攻撃力), durability(耐久力), handling(ハンドリング)  各1〜10
+// img: 横2コマのスプライトシート
+GAME.CARS = [
   { id: 0,  name: "BATLE BOOMERANG",     img: "cars/01_BATLE BOOMERANG.png",        speed: 6,  accel: 7,  brake: 5, offroad: 4, attack: 5, durability: 5, handling: 7 },
   { id: 1,  name: "BATTLE FOX",          img: "cars/02_BATTLE FOX.png",             speed: 7,  accel: 6,  brake: 5, offroad: 5, attack: 4, durability: 5, handling: 8 },
   { id: 2,  name: "BATTLE FALCON",       img: "cars/03_BATTLE FALCON.png",          speed: 8,  accel: 5,  brake: 5, offroad: 3, attack: 4, durability: 4, handling: 6 },

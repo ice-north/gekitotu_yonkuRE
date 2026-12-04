@@ -1,0 +1,52 @@
+// src/config.js - ゲーム全体の定数
+// すべてのモジュールは window.GAME（以下 G）にぶら下げる（file:// でも動く素のJS構成）
+window.GAME = {};
+
+(function (G) {
+  G.W = 1200;
+  G.H = 900;
+  G.FPS = 60;
+
+  // FCパレット風カラー
+  G.FC = {
+    BLACK: "#0f0f0f", DKGRAY: "#303030", GRAY: "#808080", WHITE: "#fcfcfc",
+    RED: "#c83028", BLUE: "#0058a8", GREEN: "#00a800", YELLOW: "#f8d800",
+    CYAN: "#00e8d8", ORANGE: "#f87818", PINK: "#f878f8",
+  };
+
+  // ボディカラー（ベース画像はオレンジ。hue-rotateでの相対値）
+  G.BODY_COLORS = [
+    { name: "レッド",         filter: "hue-rotate(-45deg) saturate(1.8)",                 color: "#d83030" },
+    { name: "オレンジ",       filter: "",                                                 color: "#f87818" },
+    { name: "イエロー",       filter: "hue-rotate(25deg) saturate(1.3)",                  color: "#e8b800" },
+    { name: "グリーン",       filter: "hue-rotate(85deg) saturate(1.2)",                  color: "#30c048" },
+    { name: "ライトグリーン", filter: "hue-rotate(115deg) saturate(0.9) brightness(1.1)", color: "#40d898" },
+    { name: "シアン",         filter: "hue-rotate(155deg) saturate(1.1)",                 color: "#20b8c8" },
+    { name: "ブルー",         filter: "hue-rotate(195deg) saturate(1.4)",                 color: "#3070e8" },
+    { name: "パープル",       filter: "hue-rotate(255deg) saturate(1.3)",                 color: "#9040d8" },
+    { name: "うすむらさき",   filter: "hue-rotate(235deg) saturate(0.7) brightness(1.2)", color: "#a890f8" },
+    { name: "ピンク",         filter: "hue-rotate(295deg) saturate(1.4)",                 color: "#e860a0" },
+  ];
+
+  // ルール（レース × バトル）
+  G.RULES = {
+    totalCars: 6,             // 1レースの台数（プレイヤー＋CPU）
+    maxHp: 100,
+    countdown: 180,           // 3・2・1・GO
+    startInvincible: 90,      // スタート直後の無敵
+    respawnDelay: 180,        // クラッシュから復帰まで（3秒）
+    respawnInvincible: 120,   // 復帰直後の無敵
+    hitCooldown: 18,          // 同じ相手への連続ダメージ防止
+    koCreditTime: 150,        // この時間内に当てた相手がKOを取る
+    finishGrace: 30 * 60,     // 1位ゴール後、残りの車がゴールできる猶予
+    specialMax: 100,          // スペシャルゲージ最大値
+    specialDuration: 90,      // スペシャル（バトルダッシュ）の時間
+    itemBoxRespawn: 360,      // アイテムボックスの再出現
+  };
+
+  // 得点：レース順位pt ＋ KOボーナス
+  G.RACE_POINTS = [10, 7, 5, 3, 2, 1];
+  G.KO_POINTS = 2;
+
+  G.COURSE_RES = 20;          // ウェイポイント1区間あたりの補間点数
+})(window.GAME);

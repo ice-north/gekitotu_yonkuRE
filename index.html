@@ -9,24 +9,43 @@
   <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap" rel="stylesheet">
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    body {
-      background: #000;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      height: 100vh;
-      overflow: hidden;
-    }
-    canvas {
-      image-rendering: pixelated;
-      image-rendering: crisp-edges;
-    }
+    body { background: #000; display: flex; justify-content: center; align-items: center; height: 100vh; overflow: hidden; }
+    canvas { image-rendering: pixelated; image-rendering: crisp-edges; max-width: 100vw; max-height: 100vh; }
   </style>
 </head>
 <body>
   <canvas id="game" width="1200" height="900"></canvas>
-  <script src="data.js"></script>
-  <script src="courses.js"></script>
-  <script src="game.js"></script>
+
+  <!-- 設定・データ -->
+  <script src="src/config.js"></script>
+  <script src="src/data/cars.js"></script>
+  <script src="src/data/courses.js"></script>
+  <!-- 基盤 -->
+  <script src="src/core/input.js"></script>
+  <script src="src/core/assets.js"></script>
+  <script src="src/core/scene.js"></script>
+  <!-- レース（ルール・物理） -->
+  <script src="src/race/track.js"></script>
+  <script src="src/race/car.js"></script>
+  <script src="src/race/battle.js"></script>
+  <script src="src/race/items.js"></script>
+  <script src="src/race/ai.js"></script>
+  <script src="src/race/race.js"></script>
+  <!-- 描画 -->
+  <script src="src/render/ui.js"></script>
+  <script src="src/render/course.js"></script>
+  <script src="src/render/sprites.js"></script>
+  <script src="src/render/hud.js"></script>
+  <!-- 画面 -->
+  <script src="src/scenes/title.js"></script>
+  <script src="src/scenes/config.js"></script>
+  <script src="src/scenes/mode.js"></script>
+  <script src="src/scenes/carSelect.js"></script>
+  <script src="src/scenes/courseSelect.js"></script>
+  <script src="src/scenes/race.js"></script>
+  <script src="src/scenes/result.js"></script>
+  <script src="src/scenes/gpResult.js"></script>
+  <!-- 起動 -->
+  <script src="src/main.js"></script>
 </body>
 </html>

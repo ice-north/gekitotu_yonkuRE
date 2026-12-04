@@ -1,0 +1,135 @@
+// src/race/battle.js - 体当たり・ダメージ・クラッシュ→復帰
+// HPが0になるとクラッシュ。3秒後に最後のチェックポイントから復帰（リタイヤではなく順位を失う）
+// 直前に当てた相手には KO が記録され、グランプリの得点になる
+(function (G) {
+  const R = G.RULES;
+  const RADIUS = 14; // 車の当たり半径
+
+  // 攻撃側の倍率（スター＞スペシャル＞ターボ）
+  function powerMul(c) {
+    if (c.star > 0) return 3;
+    if (c.specialTime > 0) return 2;
+    if (c.turbo > 0) return 1.3;
+    return 1;
+  }
+  function canTouch(a, b, track) {
+    return !a.finished && !b.finished && a.crashed <= 0 && b.crashed <= 0 &&
+      a.air <= 0 && b.air <= 0 && track.level(a) === track.level(b);
+  }
+
+  G.battle = {
+    // 車同士の衝突
+    collide(race) {
+      const cars = race.cars, track = race.track;
+      for (let i = 0; i < cars.length; i++) {
+        for (let j = i + 1; j < cars.length; j++) {
+          const a = cars[i], b = cars[j];
+          if (!canTouch(a, b, track)) continue;
+          const dx = b.x - a.x, dy = b.y - a.y, dist = Math.hypot(dx, dy);
+          if (dist >= RADIUS * 2 || dist < 0.001) continue;
+          const nx = dx / dist, ny = dy / dist, overlap = RADIUS * 2 - dist;
+
+          // 重いほど押し負けない（耐久力を重さとして扱う）
+          const ma = 4 + a.durability, mb = 4 + b.durability;
+          a.x -= nx * overlap * mb / (ma + mb); a.y -= ny * overlap * mb / (ma + mb);
+          b.x += nx * overlap * ma / (ma + mb); b.y += ny * overlap * ma / (ma + mb);
+
+          const aIn = Math.max(0, a.vx * nx + a.vy * ny);     // aが相手に向かう速さ
+          const bIn = Math.max(0, -(b.vx * nx + b.vy * ny));  // bが相手に向かう速さ
+          const closing = aIn + bIn;
+          if (closing < 0.4) continue;
+
+          // はじき合い
+          const imp = closing * 0.55 + 0.4;
+          a.kbx -= nx * imp * mb / (ma + mb) * 2; a.kby -= ny * imp * mb / (ma + mb) * 2;
+          b.kbx += nx * imp * ma / (ma + mb) * 2; b.kby += ny * imp * ma / (ma + mb) * 2;
+          a.speed *= 0.85; b.speed *= 0.85;
+          G.fx.sparks((a.x + b.x) / 2, (a.y + b.y) / 2, Math.min(2, closing / 2));
+
+          // ダメージ：ぶつけた側の割合が大きいほど相手に入る
+          const key = Math.min(a.id, b.id) + "_" + Math.max(a.id, b.id);
+          if ((race.hitCd[key] || 0) > race.time) continue;
+          race.hitCd[key] = race.time + R.hitCooldown;
+          const shareA = aIn / (closing + 0.01), shareB = bIn / (closing + 0.01);
+          const base = closing * 5.5;
+          const toB = base * shareA * powerMul(a) * (0.6 + a.attack * 0.08) / (0.6 + b.durability * 0.08);
+          const toA = base * shareB * powerMul(b) * (0.6 + b.attack * 0.08) / (0.6 + a.durability * 0.08);
+          // 横・後ろから当てられた側はスピン
+          if (toB > 6) b.spin += (Math.random() < 0.5 ? -1 : 1) * Math.min(0.35, toB * 0.012);
+          if (toA > 6) a.spin += (Math.random() < 0.5 ? -1 : 1) * Math.min(0.35, toA * 0.012);
+          if (toB > 0.5) this.damage(race, b, toB, a);
+          if (toA > 0.5) this.damage(race, a, toA, b);
+        }
+      }
+    },
+
+    // 岩（障害物）
+    hazards(race) {
+      for (const c of race.cars) {
+        if (c.finished || c.crashed > 0 || c.air > 0) continue;
+        const lv = race.track.level(c);
+        for (const r of race.track.rocks) {
+          if (r.level !== lv) continue;
+          const dx = c.x - r.x, dy = c.y - r.y, d = Math.hypot(dx, dy), min = r.r + RADIUS - 2;
+          if (d >= min || d < 0.001) continue;
+          const nx = dx / d, ny = dy / d;
+          c.x = r.x + nx * min; c.y = r.y + ny * min;
+          const vd = -(c.vx * nx + c.vy * ny);
+          if (vd > 0) { c.vx += nx * vd * 1.4; c.vy += ny * vd * 1.4; }
+          if (vd > 1.5) {
+            this.damage(race, c, vd * 2.5, null);
+            c.spin += (Math.random() < 0.5 ? -1 : 1) * 0.15;
+            G.fx.sparks(r.x + nx * r.r, r.y + ny * r.r, 1);
+          }
+          c.speed *= 0.6;
+        }
+      }
+    },
+
+    damage(race, victim, dmg, attacker) {
+      if (victim.crashed > 0 || victim.finished || victim.invincible > 0 || victim.star > 0) return;
+      victim.hp -= dmg;
+      victim.special = Math.min(R.specialMax, victim.special + dmg * 0.4);
+      if (attacker && attacker !== victim) {
+        victim.lastHitBy = attacker;
+        victim.lastHitTime = race.time;
+        attacker.special = Math.min(R.specialMax, attacker.special + dmg * 0.8);
+        attacker.damageDealt = (attacker.damageDealt || 0) + dmg;
+      }
+      if (victim.hp <= 0) this.crash(race, victim);
+    },
+
+    crash(race, c) {
+      c.hp = 0;
+      c.crashed = R.respawnDelay;
+      c.crashes++;
+      c.speed = 0; c.vx = c.vy = 0; c.spin = 0; c.turbo = 0; c.specialTime = 0;
+      c.wreckX = c.x; c.wreckY = c.y;
+      G.fx.explosion(c.x, c.y);
+      const by = c.lastHitBy;
+      if (by && by !== c && race.time - c.lastHitTime <= R.koCreditTime) {
+        by.kos++;
+        G.fx.text(by.x, by.y - 34, "KO!", G.FC.RED);
+        race.log(by, c);
+      } else {
+        G.fx.text(c.x, c.y - 30, "CRASH!", G.FC.ORANGE);
+      }
+    },
+
+    // クラッシュ中のカウントと復帰
+    updateCrashed(race) {
+      for (const c of race.cars) {
+        if (c.crashed <= 0 || c.finished) continue;
+        if (--c.crashed > 0) continue;
+        const s = race.track.respawnSlot(c);
+        c.x = s.x; c.y = s.y; c.angle = s.angle;
+        c.trackIdx = s.idx; c.prog = s.prog; c.trackDist = 0;
+        c.vx = c.vy = c.speed = c.kbx = c.kby = 0;
+        c.hp = R.maxHp;
+        c.invincible = R.respawnInvincible;
+        c.lastHitBy = null;
+        if (c.ai) c.ai.reset = true;
+      }
+    },
+  };
+})(window.GAME);
