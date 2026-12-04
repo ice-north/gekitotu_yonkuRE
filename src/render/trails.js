@@ -1,123 +1,120 @@
-// src/render/trails.js - 走った跡（タイヤ痕）と、後ろに残る煙・塵
-// ・タイヤ痕：床に描きためるレイヤー（地上／橋の上で別）。少しずつ薄れていく
-// ・煙・塵：車の後ろから出る粒。ダートは土ぼこり、氷は白い氷の粉、舗装はスキール時のタイヤ煙
+// src/render/trails.js - 走った跡（タイヤ痕）と、後ろに舞う粉・煙
+// ・タイヤ痕：車ごとに後輪の軌跡を一定の長さだけ持ち、古い方（しっぽ）ほど薄くして消す
+// ・粉：走っている間ずっと後輪から舞い上がる（ダート＝土、氷＝白い粉、舗装＝砂ぼこり）。
+//        すべると多く、ゆっくり漂って長く残る
 (function (G) {
-  let layers = [null, null];
+  const TRAIL_LEN = 70;     // タイヤ痕の長さ（フレーム数ぶんの点）
   let puffs = [];
 
-  // 路面ごとのタイヤ痕の色（常に残る路面と、すべった時だけ残る路面）
+  // 路面ごとのタイヤ痕の色 [r,g,b, 濃さ]
   const MARK = {
-    offroad: { color: "rgba(60,38,16,0.30)", always: true },
-    ice:     { color: "rgba(255,255,255,0.22)", always: true },
-    road:    { color: "rgba(20,20,24,0.45)", always: false },
+    road:    [24, 24, 30, 0.35],
+    offroad: [60, 38, 16, 0.45],
+    ice:     [255, 255, 255, 0.45],
+    grass:   [40, 40, 40, 0.3],
   };
+  // 路面ごとの粉の色
+  const DUST = {
+    road:    ["#b8b8c4", "#9c9ca8", "#d0d0d8"],
+    offroad: ["#d8bc88", "#c8a874", "#a88452", "#8c6a3c"],
+    ice:     ["#ffffff", "#ffffff", "#e8f6ff", "#c8e8ff"],
+    grass:   ["#a0a0a0", "#808080"],
+  };
+
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  const count = (rate) => Math.floor(rate) + (Math.random() < rate % 1 ? 1 : 0);
 
   function rearWheels(c) {
     const fx = Math.cos(c.angle), fy = Math.sin(c.angle), sx = -fy, sy = fx;
     const bx = c.x - fx * 13, by = c.y - fy * 13;
-    return [[bx + sx * 9, by + sy * 9], [bx - sx * 9, by - sy * 9]];
+    return [bx + sx * 9, by + sy * 9, bx - sx * 9, by - sy * 9];
   }
-
   function emit(x, y, level, o) {
-    puffs.push(Object.assign({ x, y, level, vx: 0, vy: 0, life: 40, max: 40, size: 2, grow: 0, color: "#fff" }, o));
+    puffs.push(Object.assign({ x, y, level, vx: 0, vy: 0, life: 60, max: 60, size: 2, grow: 0, color: "#fff" }, o));
   }
-  const rnd = (a, b) => a + Math.random() * (b - a);
-  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
-  // 1フレームの発生数（小数は確率で）
-  const count = (rate) => Math.floor(rate) + (Math.random() < rate % 1 ? 1 : 0);
 
   G.trails = {
-    init() {
-      layers = [0, 1].map(() => {
-        const cv = document.createElement("canvas");
-        cv.width = G.W; cv.height = G.H;
-        return cv;
-      });
-      puffs = [];
-    },
+    init() { puffs = []; },
 
-    // 毎フレーム：各車の跡と煙を出す
     update(race) {
       const t = race.track;
       for (const c of race.cars) {
-        const moving = !c.finished && c.crashed <= 0 && c.air <= 0 && Math.abs(c.speed) > 0.5;
-        const wheels = moving ? rearWheels(c) : null;
-        const surface = moving ? t.surface(c) : null;
-        const level = moving ? t.level(c) : 0;
+        if (!c.trail) c.trail = [];
+        const moving = !c.finished && c.crashed <= 0 && c.air <= 0 && Math.abs(c.speed) > 0.4;
 
-        // --- タイヤ痕 ---
-        const m = MARK[surface];
-        const skid = c.slip > 0.9 || (c.ctrl.brake && c.speed > 2.2) || (c.ctrl.accel && c.speed < 1.2 && c.speed > 0.5);
-        if (m && (m.always || skid) && c._wheels && c._wheelsLevel === level) {
-          const g = layers[level].getContext("2d");
-          g.strokeStyle = m.color;
-          g.lineWidth = skid ? 4 : 3;
-          g.lineCap = "round";
-          for (let k = 0; k < 2; k++) {
-            const [x0, y0] = c._wheels[k], [x1, y1] = wheels[k];
-            if (Math.hypot(x1 - x0, y1 - y0) > 20) continue; // 復帰などのワープは描かない
-            g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
-          }
-        }
-        c._wheels = wheels;
-        c._wheelsLevel = level;
-
-        // --- 煙・塵 ---
+        // --- タイヤ痕：走っている間は先頭に点を足し、長さを超えた分は捨てる。止まると縮んで消える
         if (moving) {
-          const s = Math.abs(c.speed), fx = Math.cos(c.angle), fy = Math.sin(c.angle);
-          const back = (spread) => ({ vx: -fx * rnd(0.2, 0.8) + rnd(-spread, spread), vy: -fy * rnd(0.2, 0.8) + rnd(-spread, spread) });
-          const w = wheels[Math.random() < 0.5 ? 0 : 1];
-          if (surface === "offroad") {
-            for (let i = count(s * 0.6 + c.slip * 0.8); i--;) emit(w[0], w[1], level, Object.assign(back(0.45), {
-              life: rnd(45, 80), size: pick([2, 3, 4, 5]), grow: 0.07, color: pick(["#d8bc88", "#c8a874", "#a88452", "#8c6a3c"]) }));
-          } else if (surface === "ice") {
-            for (let i = count(s * 0.6 + c.slip * 0.9); i--;) emit(w[0], w[1], level, Object.assign(back(0.6), {
-              life: rnd(40, 75), size: pick([2, 2, 3]), color: pick(["#ffffff", "#ffffff", "#e8f6ff", "#c8e8ff"]) }));
-          } else if (skid && surface === "road") {
-            for (let i = count(1.0 + c.slip * 0.8); i--;) emit(w[0], w[1], level, Object.assign(back(0.4), {
-              life: rnd(40, 70), size: pick([3, 4]), grow: 0.12, color: pick(["#e0e0e8", "#c8c8d0", "#a8a8b4"]) }));
+          const surface = t.surface(c), skid = c.slip > 0.9 || (c.ctrl.brake && c.speed > 2.2);
+          const [r, g, b, a] = MARK[surface] || MARK.road;
+          c.trail.push({ w: rearWheels(c), level: t.level(c), rgb: `${r},${g},${b}`, a: skid ? Math.min(0.8, a * 1.7) : a });
+        } else if (c.trail.length) {
+          c.trail.shift();
+        }
+        if (c.trail.length > TRAIL_LEN) c.trail.splice(0, c.trail.length - TRAIL_LEN);
+        if (c.crashed > 0 && c.trail.length) c.trail.shift();
+
+        // --- 粉：走っている間ずっと
+        if (moving) {
+          const s = Math.abs(c.speed), surface = t.surface(c), level = t.level(c);
+          const fx = Math.cos(c.angle), fy = Math.sin(c.angle);
+          const w = rearWheels(c), cols = DUST[surface] || DUST.road;
+          const rate = s * (surface === "road" ? 0.35 : 0.6) + c.slip * 1.0;
+          for (let i = count(rate); i--;) {
+            const k = Math.random() < 0.5 ? 0 : 2;
+            emit(w[k] + rnd(-2, 2), w[k + 1] + rnd(-2, 2), level, {
+              vx: -fx * rnd(0.3, 1.2) * Math.min(2, s / 2) + rnd(-0.5, 0.5),
+              vy: -fy * rnd(0.3, 1.2) * Math.min(2, s / 2) + rnd(-0.5, 0.5),
+              life: rnd(70, 130), size: pick([2, 2, 3, 3, 4]), grow: surface === "offroad" ? 0.03 : 0.01,
+              color: pick(cols),
+            });
           }
           // ターボ・バトルダッシュの排気
           if (c.turbo > 0 || c.specialTime > 0) {
-            emit(c.x - fx * 20, c.y - fy * 20, level, Object.assign(back(0.3), {
-              life: rnd(15, 28), size: 3, grow: 0.1, color: pick(["#ffe060", "#ff9030", "#c0c0c0"]) }));
+            emit(c.x - fx * 20, c.y - fy * 20, level, { vx: -fx + rnd(-0.3, 0.3), vy: -fy + rnd(-0.3, 0.3),
+              life: rnd(20, 35), size: 3, grow: 0.1, color: pick(["#ffe060", "#ff9030", "#c0c0c0"]) });
           }
         }
-        // 傷ついた車は黒煙（クラッシュ中の残骸も）
+        // 傷ついた車・残骸の黒煙
         const hurt = c.crashed > 0 || (!c.finished && c.hp < G.RULES.maxHp * 0.3);
         if (hurt && Math.random() < (c.crashed > 0 ? 0.5 : 0.25)) {
           const x = c.crashed > 0 ? c.wreckX : c.x, y = c.crashed > 0 ? c.wreckY : c.y;
           emit(x + rnd(-4, 4), y + rnd(-4, 4), c.crashed > 0 ? 0 : t.level(c), {
-            vx: rnd(-0.15, 0.15), vy: rnd(-0.6, -0.25), life: rnd(35, 60), size: 4, grow: 0.12,
+            vx: rnd(-0.15, 0.15), vy: rnd(-0.6, -0.25), life: rnd(40, 70), size: 4, grow: 0.12,
             color: pick(["#303030", "#484848", "#202020"]) });
         }
       }
 
-      // 粒の更新
+      // 粉はゆっくり減速して漂い、長く残る
       for (const p of puffs) {
-        p.life--; p.x += p.vx; p.y += p.vy; p.vx *= 0.9; p.vy *= 0.9; p.size += p.grow;
+        p.life--; p.x += p.vx; p.y += p.vy; p.vx *= 0.975; p.vy *= 0.975; p.size += p.grow;
       }
       puffs = puffs.filter(p => p.life > 0);
-      if (puffs.length > 1500) puffs.splice(0, puffs.length - 1500);
-
-      // タイヤ痕は少しずつ薄れる
-      if (race.time % 30 === 0) {
-        for (const cv of layers) {
-          const g = cv.getContext("2d");
-          g.globalCompositeOperation = "destination-out";
-          g.fillStyle = "rgba(0,0,0,0.035)";
-          g.fillRect(0, 0, G.W, G.H);
-          g.globalCompositeOperation = "source-over";
-        }
-      }
+      if (puffs.length > 2500) puffs.splice(0, puffs.length - 2500);
     },
 
-    // その高さのタイヤ痕と煙を描く（車より下）
-    draw(ctx, level) {
-      if (layers[level]) ctx.drawImage(layers[level], 0, 0);
+    // その高さのタイヤ痕と粉を描く（車より下）
+    draw(ctx, level, cars) {
+      ctx.lineCap = "round";
+      ctx.lineWidth = 3;
+      for (const c of cars) {
+        const tr = c.trail;
+        if (!tr || tr.length < 2) continue;
+        for (let i = 1; i < tr.length; i++) {
+          const a = tr[i - 1], b = tr[i];
+          if (b.level !== level || a.level !== level) continue;
+          if (Math.abs(a.w[0] - b.w[0]) + Math.abs(a.w[1] - b.w[1]) > 30) continue; // ワープ（復帰など）はつながない
+          const fade = i / tr.length;                     // 0=しっぽ … 1=車のすぐ後ろ
+          ctx.strokeStyle = `rgba(${b.rgb},${(b.a * fade).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.moveTo(a.w[0], a.w[1]); ctx.lineTo(b.w[0], b.w[1]);
+          ctx.moveTo(a.w[2], a.w[3]); ctx.lineTo(b.w[2], b.w[3]);
+          ctx.stroke();
+        }
+      }
       for (const p of puffs) {
         if (p.level !== level) continue;
-        ctx.globalAlpha = Math.min(1, (p.life / p.max) * 1.6) * 0.85;
+        ctx.globalAlpha = Math.min(1, (p.life / p.max) * 1.8) * 0.85;
         ctx.fillStyle = p.color;
         const s = Math.round(p.size);
         ctx.fillRect(Math.round(p.x) - (s >> 1), Math.round(p.y) - (s >> 1), s, s);

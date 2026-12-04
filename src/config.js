@@ -49,4 +49,5 @@ window.GAME = {};
   G.KO_POINTS = 2;
 
   G.COURSE_RES = 20;          // ウェイポイント1区間あたりの補間点数
+  G.ROAD_SCALE = 1.35;        // 道幅の倍率（コースデータの w にかける）
 })(window.GAME);

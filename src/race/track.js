@@ -3,7 +3,7 @@
 // ・車の位置は「前回位置の前後だけ」探して追跡 → 8の字の交差部で別区間に吸い付かない
 // ・prog（通算の進み具合）で周回・順位・復帰地点を決める
 (function (G) {
-  const WINDOW = 30;
+  const WINDOW = 12; // 1フレームに進むのは1点程度。狭い折り返しで隣の区間へ吸い付かないよう小さめ
 
   function buildPoints(course, res) {
     const wp = course.waypoints, n = wp.length, pts = [];
@@ -15,7 +15,7 @@
         pts.push({
           x: cr(p0.x, p1.x, p2.x, p3.x),
           y: cr(p0.y, p1.y, p2.y, p3.y),
-          w: p1.w + (p2.w - p1.w) * f,
+          w: (p1.w + (p2.w - p1.w) * f) * G.ROAD_SCALE,
           surface: p1.surface,
           bridge: !!p1.bridge,
           jump: !!p1.jump && t < 3,
@@ -26,9 +26,27 @@
     return pts;
   }
 
+  // 道幅を広げてもマットからはみ出さないよう、必要なら中心線を内側へ縮める（縦横別々）
+  function fitToMat(pts) {
+    const M = 46, PAD = 26; // マットの内側マージン、枠の太さ
+    for (const axis of ["x", "y"]) {
+      const size = axis === "x" ? G.W : G.H;
+      let lo = Infinity, hi = -Infinity, cLo = Infinity, cHi = -Infinity;
+      for (const p of pts) {
+        lo = Math.min(lo, p[axis] - p.w / 2 - PAD); hi = Math.max(hi, p[axis] + p.w / 2 + PAD);
+        cLo = Math.min(cLo, p[axis]); cHi = Math.max(cHi, p[axis]);
+      }
+      const avail = size - M * 2, pad = (cLo - lo) + (hi - cHi);
+      const k = Math.min(1, (avail - pad) / (cHi - cLo));
+      const from = (cLo + cHi) / 2, to = M + (cLo - lo) + (cHi - cLo) * k / 2 + (avail - pad - (cHi - cLo) * k) / 2;
+      for (const p of pts) p[axis] = to + (p[axis] - from) * k;
+    }
+    return pts;
+  }
+
   function Track(course) {
     this.course = course;
-    this.pts = buildPoints(course, G.COURSE_RES);
+    this.pts = fitToMat(buildPoints(course, G.COURSE_RES));
     this.L = this.pts.length;
     this.cpLen = Math.floor(this.L / 8);         // 復帰地点（チェックポイント）の間隔
     this.laps = course.laps;
