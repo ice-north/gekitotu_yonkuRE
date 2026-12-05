@@ -28,8 +28,8 @@
       item: null, special: 0, specialTime: 0, turbo: 0, star: 0,
       kos: 0, crashes: 0, lastHitBy: null, lastHitTime: -9999, hitCd: {},
       // 性能
-      maxSpeed: 1.6 + d.speed * 0.42,
-      accelRate: 0.035 + d.accel * 0.016,
+      maxSpeed: (1.6 + d.speed * 0.42) * G.SPEED_SCALE,
+      accelRate: (0.035 + d.accel * 0.016) * G.SPEED_SCALE,
       brakeRate: 0.05 + d.brake * 0.015,
       offroadRate: 0.3 + d.offroad * 0.07,
       handleRate: 0.022 + d.handling * 0.0045,

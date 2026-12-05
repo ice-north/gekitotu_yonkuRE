@@ -63,7 +63,8 @@
           if ((race.hitCd[key] || 0) > race.time) continue;
           race.hitCd[key] = race.time + R.hitCooldown;
           const shareA = aIn / (closing + 0.01), shareB = bIn / (closing + 0.01);
-          const base = closing * 7;   // マシンを小さくして当たる回数が減った分、1回を重く
+          // マシンを小さくして当たる回数が減った分、1回を重く。スピードを落としても威力は変わらないよう補正
+          const base = closing * 7 / G.SPEED_SCALE;
           const toB = base * shareA * powerMul(a) * (0.6 + a.attack * 0.08) / (0.6 + b.durability * 0.08);
           const toA = base * shareB * powerMul(b) * (0.6 + b.attack * 0.08) / (0.6 + a.durability * 0.08);
           // 横・後ろから当てられた側はスピン
