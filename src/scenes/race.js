@@ -15,8 +15,10 @@
     race.oils.forEach(o => { if (o.level === level) G.drawOil(ctx, o); });
     t.rocks.forEach(r => { if (r.level === level) G.drawRock(ctx, r); });
     t.boxes.forEach(b => { if (b.level === level && b.respawn <= race.time) G.drawBox(ctx, b, race.time); });
-    race.rankings().slice().reverse()
-      .filter(c => c.air <= 0 && t.level(c) === level)
+    const here = race.cars.filter(c => !c.finished && t.level(c) === level);
+    here.forEach(c => G.drawCarShadow(ctx, c));            // 影を先に（ジャンプ中の車の影も地面に）
+    here.filter(c => c.air <= 0)
+      .sort((a, b) => a.y - b.y)                          // 画面の奥（上）から手前へ
       .forEach(c => G.drawCar(ctx, c, race));
   }
 
@@ -24,6 +26,7 @@
     enter(p) {
       race = new G.Race({ course: p.course, humans: humans(), ais: p.ais });
       G.currentRace = race;
+      G.cam.reset();
       paused = false; overTimer = 0; finalLapShown = {};
     },
     update() {
@@ -31,6 +34,7 @@
       if (I.menu("confirm") && race.countdown <= 0 && !race.over) paused = !paused;
       if (paused) { if (I.menu("cancel")) G.scene.go("title"); return; }
       race.update();
+      G.cam.update();
       // ファイナルラップ表示
       for (const c of race.cars) {
         if (c.human && !finalLapShown[c.player] && race.track.lapOf(c) === race.track.laps && !c.finished) {
@@ -42,15 +46,19 @@
     },
     draw(ctx) {
       const art = G.courseArt.get(race.track);
+      ctx.fillStyle = "#000"; ctx.fillRect(0, 0, G.W, G.H);
+      ctx.save();
+      ctx.translate(G.cam.x, G.cam.y);     // 画面ゆれ（コースと車だけ。HUDは揺らさない）
       ctx.drawImage(art.base, 0, 0);
       G.trails.draw(ctx, 0, race.cars);    // 地上のタイヤ痕・粉
       drawLevel(ctx, 0);
       if (art.bridge) ctx.drawImage(art.bridge, 0, 0);
       G.trails.draw(ctx, 1, race.cars);    // 橋の上のタイヤ痕・粉
       drawLevel(ctx, 1);
-      race.cars.filter(c => c.air > 0).forEach(c => G.drawCar(ctx, c, race));
+      race.cars.filter(c => c.air > 0 && !c.finished).sort((a, b) => a.y - b.y).forEach(c => G.drawCar(ctx, c, race));
       race.bombs.forEach(b => G.drawBomb(ctx, b, race.time));
       G.fx.draw(ctx);
+      ctx.restore();
       G.hud.draw(ctx, race);
       if (race.over) ui.shadowText(ctx, "FINISH!", G.W / 2, G.H / 2, FC.YELLOW, 64, "center");
       if (paused) {

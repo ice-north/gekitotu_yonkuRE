@@ -37,6 +37,20 @@
       colored[key] = cv;
       return cv;
     },
+    // 擬似立体用：車の色付き画像を暗くした版（車体の側面）／真っ黒（影）
+    carShade(carIdx, colorIdx, kind) {
+      const key = carIdx + "_" + colorIdx + "_" + kind;
+      if (colored[key]) return colored[key];
+      const src = this.car(carIdx, colorIdx);
+      if (!src) return null;
+      const cv = document.createElement("canvas");
+      cv.width = src.width; cv.height = src.height;
+      const c = cv.getContext("2d");
+      c.filter = kind === "shadow" ? "brightness(0)" : "brightness(0.42) saturate(0.8)";
+      c.drawImage(src, 0, 0);
+      colored[key] = cv;
+      return cv;
+    },
     sprite(name) { const s = sprites[name]; return ready(s) ? s : null; },
     allLoaded() { return carImgs.every(ready) && Object.values(sprites).every(ready); },
   };

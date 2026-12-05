@@ -12,6 +12,14 @@
     if (c.turbo > 0) return 1.3;
     return 1;
   }
+  // 押された向き(px,py)を車の左右・前後に分けて、車体を揺らす（見た目だけ）
+  function shakeBody(c, px, py, mag) {
+    const fx = Math.cos(c.angle), fy = Math.sin(c.angle);
+    const lat = px * -fy + py * fx, lon = px * fx + py * fy;
+    G.bump(c, lat * mag, lon * mag * 0.8, mag * 0.3);
+  }
+  G.shakeBody = shakeBody;
+
   function canTouch(a, b, track) {
     return !a.finished && !b.finished && a.crashed <= 0 && b.crashed <= 0 &&
       a.air <= 0 && b.air <= 0 && track.level(a) === track.level(b);
@@ -45,6 +53,10 @@
           b.kbx += nx * imp * ma / (ma + mb) * 2; b.kby += ny * imp * ma / (ma + mb) * 2;
           a.speed *= 0.85; b.speed *= 0.85;
           G.fx.sparks((a.x + b.x) / 2, (a.y + b.y) / 2, Math.min(2, closing / 2));
+          // 車体を押された向きへ揺さぶる（見た目）
+          shakeBody(a, -nx, -ny, closing * 1.3);
+          shakeBody(b, nx, ny, closing * 1.3);
+          if ((a.human || b.human) && closing > 3 && G.cam) G.cam.shake(Math.min(5, closing));
 
           // ダメージ：ぶつけた側の割合が大きいほど相手に入る
           const key = Math.min(a.id, b.id) + "_" + Math.max(a.id, b.id);
@@ -76,6 +88,7 @@
           c.x = r.x + nx * min; c.y = r.y + ny * min;
           const vd = -(c.vx * nx + c.vy * ny);
           if (vd > 0) { c.vx += nx * vd * 1.4; c.vy += ny * vd * 1.4; }
+          if (vd > 0.5) shakeBody(c, nx, ny, vd * 1.5);
           if (vd > 1.5) {
             this.damage(race, c, vd * 2.5, null);
             c.spin += (Math.random() < 0.5 ? -1 : 1) * 0.15;

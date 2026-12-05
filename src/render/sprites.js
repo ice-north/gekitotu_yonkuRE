@@ -71,50 +71,91 @@
   // プレイヤーの識別色
   G.playerColor = (c) => !c.human ? "#a0a0a0" : c.player === 0 ? FC.RED : "#3070e8";
 
+  // ===== 擬似立体の車 =====
+  // 真上から見た1枚スプライトを「暗い側面レイヤー×数枚 ＋ 本体」で積み重ねて厚みを出す。
+  // 高い位置ほど画面上へずらし（カメラが少し手前から見下ろしている想定）、影は右下へ。
+  // ロール（左右の傾き）・ピッチ（前後の傾き）は上のレイヤーほど大きくずらして表現する。
+  function layer(ctx, img, frame, x, y, ang, sx, sy) {
+    const fw = img.width / 2, fh = img.height;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(ang + Math.PI / 2);
+    ctx.scale(sx, sy);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(img, frame * fw, 0, fw, fh, -fw / 2, -fh / 2, fw, fh);
+    ctx.restore();
+  }
+
+  // 車体の姿勢（クラッシュ中は少し傾いた残骸）
+  function pose(c) {
+    const B = G.BODY, b = c.body;
+    if (c.crashed > 0) return { x: c.wreckX, y: c.wreckY, z: 0, h: B.layers * 0.6, roll: 2.5, pitch: -1.5, n: B.layers - 1 };
+    return {
+      x: c.x, y: c.y, z: b.z,
+      h: Math.max(1, B.layers + b.heave * 0.6),  // サスの伸び縮みで車体の厚みが変わる
+      roll: b.roll, pitch: b.pitch, n: B.layers,
+    };
+  }
+
+  // 影（車より先に、同じ高さの全車ぶんまとめて描く）
+  G.drawCarShadow = function (ctx, c) {
+    if (c.finished) return;
+    const img = G.assets.carShade(c.carIdx, c.colorIdx, "shadow");
+    if (!img) return;
+    const p = pose(c), s = 1.04 - Math.min(0.25, p.z * 0.004);
+    ctx.globalAlpha = 0.3 * Math.max(0.35, 1 - p.z / 70);
+    layer(ctx, img, 0, p.x + 3 + p.z * 0.35, p.y + 5 + p.z * 0.55, c.angle, s, s);
+    ctx.globalAlpha = 1;
+  };
+
   G.drawCar = function (ctx, c, race) {
     if (c.finished) return;
-    if (c.crashed > 0) {
-      // 残骸と煙
-      ctx.globalAlpha = 0.45;
-      G.ui.carSprite(ctx, c.carIdx, c.colorIdx, c.wreckX, c.wreckY, 1, 0, c.angle + Math.PI / 2);
-      ctx.globalAlpha = 1;
-      return;
-    }
-    const airH = c.air > 0 ? Math.sin(Math.PI * (1 - c.air / c.airMax)) : 0;
-    if (airH > 0) {
-      ctx.fillStyle = "rgba(0,0,0,0.35)";
+    const img = G.assets.car(c.carIdx, c.colorIdx), side = G.assets.carShade(c.carIdx, c.colorIdx, "side");
+    if (!img || !side) return;
+    const p = pose(c), crashed = c.crashed > 0;
+    const fx = Math.cos(c.angle), fy = Math.sin(c.angle), rx = -fy, ry = fx;
+    const zs = 1 + p.z * 0.01;  // 高く飛ぶほど手前（大きく）
+
+    // ターボの噴射（車体の後ろ・車体の高さ）
+    if (!crashed && (c.turbo > 0 || c.specialTime > 0)) {
+      ctx.fillStyle = race.time % 4 < 2 ? "#ffe040" : "#ff6020";
       ctx.beginPath();
-      ctx.ellipse(c.x + airH * 14, c.y + airH * 22, 14 - airH * 4, 9 - airH * 3, 0, 0, Math.PI * 2);
+      ctx.arc(p.x - fx * 20, p.y - fy * 20 - p.z - p.h * 0.5, 6 + Math.random() * 4, 0, Math.PI * 2);
       ctx.fill();
     }
-    // ターボの噴射
-    if (c.turbo > 0 || c.specialTime > 0) {
-      const bx = c.x - Math.cos(c.angle) * 20, by = c.y - Math.sin(c.angle) * 20;
-      ctx.fillStyle = race.time % 4 < 2 ? "#ffe040" : "#ff6020";
-      ctx.beginPath(); ctx.arc(bx, by, 6 + Math.random() * 4, 0, Math.PI * 2); ctx.fill();
-    }
+
     ctx.save();
-    if (c.invincible > 0 && Math.floor(c.invincible / 4) % 2) ctx.globalAlpha = 0.35;
+    if (crashed) ctx.globalAlpha = 0.55;
+    else if (c.invincible > 0 && Math.floor(c.invincible / 4) % 2) ctx.globalAlpha = 0.35;
     else if (c.hp < G.RULES.maxHp * 0.25) ctx.globalAlpha = 0.65 + Math.sin(race.time * 0.4) * 0.35;
-    if (c.star > 0) {
-      ctx.shadowColor = `hsl(${(race.time * 12) % 360},100%,60%)`;
-      ctx.shadowBlur = 18;
-    } else if (c.specialTime > 0) {
-      ctx.shadowColor = FC.YELLOW; ctx.shadowBlur = 12;
+    for (let i = 0; i <= p.n; i++) {
+      const t = i / p.n;                          // 0=下 … 1=天面
+      const h = p.z + p.h * t;                    // 地面からの高さ
+      const ox = (rx * p.roll - fx * p.pitch) * t; // 上ほど傾きの方向へずれる
+      const oy = (ry * p.roll - fy * p.pitch) * t;
+      const sx = zs * (1 - Math.abs(p.roll) * 0.012 * t);
+      const x = p.x + ox, y = p.y + oy - h;
+      if (i < p.n) {
+        layer(ctx, side, 0, x, y, c.angle, sx, zs);
+      } else {
+        if (c.star > 0) { ctx.shadowColor = `hsl(${(race.time * 12) % 360},100%,60%)`; ctx.shadowBlur = 18; }
+        else if (c.specialTime > 0) { ctx.shadowColor = FC.YELLOW; ctx.shadowBlur = 12; }
+        layer(ctx, img, crashed ? 0 : frameOf(c, race.time), x, y, c.angle, sx, zs);
+      }
     }
-    G.ui.carSprite(ctx, c.carIdx, c.colorIdx, c.x, c.y, 1 + airH * 0.45, frameOf(c, race.time), c.angle + Math.PI / 2);
     ctx.restore();
     ctx.globalAlpha = 1;
+    if (crashed) return;
 
-    // HPバーとタグ（1P/2P/CPU）
-    const bw = 36, hpR = c.hp / G.RULES.maxHp;
-    ctx.fillStyle = FC.DKGRAY; ctx.fillRect(c.x - bw / 2, c.y - 26, bw, 4);
+    // HPバーとタグ（車体の高さに合わせて上下）
+    const top = p.y - p.z - p.h, bw = 36, hpR = c.hp / G.RULES.maxHp;
+    ctx.fillStyle = FC.DKGRAY; ctx.fillRect(p.x - bw / 2, top - 26, bw, 4);
     ctx.fillStyle = hpR > 0.5 ? FC.GREEN : hpR > 0.25 ? FC.YELLOW : FC.RED;
-    ctx.fillRect(c.x - bw / 2, c.y - 26, bw * hpR, 4);
+    ctx.fillRect(p.x - bw / 2, top - 26, bw * hpR, 4);
     if (c.human) {
       ctx.fillStyle = G.playerColor(c);
-      ctx.fillRect(c.x - 13, c.y - 42, 26, 13);
-      G.ui.text(ctx, (c.player + 1) + "P", c.x, c.y - 32, FC.WHITE, 12, "center");
+      ctx.fillRect(p.x - 13, top - 42, 26, 13);
+      G.ui.text(ctx, (c.player + 1) + "P", p.x, top - 32, FC.WHITE, 12, "center");
     }
   };
 

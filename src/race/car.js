@@ -35,10 +35,68 @@
       handleRate: 0.022 + d.handling * 0.0045,
       attack: d.attack, durability: d.durability,
       rubber: 1,
+      // 見た目用のサスペンション（ロール＝左右、ピッチ＝前後、ヒーブ＝上下、z＝ジャンプの高さ）
+      body: { roll: 0, vRoll: 0, pitch: 0, vPitch: 0, heave: 0, vHeave: 0, z: 0 },
       ctrl: { accel: false, brake: false, steer: 0, item: false, special: false },
       ai: null,
     };
   };
+
+  // ===== 見た目用サスペンション（ルールには影響しない） =====
+  const clamp = (v, m) => Math.max(-m, Math.min(m, v));
+
+  // 衝撃を加える（roll=右へ、pitch=ノーズアップ、heave=持ち上げ が正）
+  G.bump = function (c, roll, pitch, heave) {
+    const b = c.body;
+    b.vRoll += roll; b.vPitch += pitch; b.vHeave += heave;
+  };
+
+  // 着地：サスが沈んで数回バウンド、砂煙、人間なら画面ゆれ
+  function landing(c) {
+    c.speed *= 0.9;
+    const k = c.airMax / 40;
+    G.bump(c, (Math.random() - 0.5) * 3 * k, -3 * k, -6 * k);
+    G.fx.dust(c.x, c.y); G.fx.dust(c.x, c.y);
+    if (c.human && G.cam) G.cam.shake(2 + 3 * k);
+  }
+
+  function updateBody(c, track, prevAngle) {
+    const B = G.BODY, b = c.body;
+    let yaw = c.angle - prevAngle;
+    while (yaw > Math.PI) yaw -= Math.PI * 2;
+    while (yaw < -Math.PI) yaw += Math.PI * 2;
+    const speed = Math.abs(c.speed);
+
+    let tRoll, tPitch;
+    if (c.air > 0) {
+      // 空中：上りはノーズアップ、下りはノーズダウン
+      const phase = 1 - c.air / c.airMax;
+      b.z = Math.sin(Math.PI * phase) * c.airMax * B.jumpHeight;
+      tRoll = 0;
+      tPitch = Math.cos(Math.PI * phase) * 3.5;
+    } else {
+      b.z = 0;
+      // 横G（旋回の速さ×速度）で外側へ傾く。曲がる向きと反対側へ
+      tRoll = -yaw * speed * B.roll * (1 + Math.min(c.slip, 3) * 0.25);
+      // 前後G：アクセルでノーズアップ、ブレーキでダイブ（壁・衝突の減速は bump で別に揺らす）
+      const ctl = c.ctrl;
+      tPitch = ctl.brake && c.speed > 0.5 ? -B.pitch * Math.min(1, c.speed / 2)
+        : ctl.accel && c.speed < c.maxSpeed * 0.9 ? B.pitch * 0.6 : 0;
+      // 路面の凸凹
+      const r = B.rough[track.surface(c)] || 0;
+      if (r && speed > 0.5) {
+        b.vHeave += (Math.random() - 0.5) * r * speed * 0.5;
+        b.vRoll += (Math.random() - 0.5) * r * speed * 0.3;
+      }
+    }
+
+    b.vRoll += (tRoll - b.roll) * B.stiff - b.vRoll * B.damp;
+    b.vPitch += (tPitch - b.pitch) * B.stiff - b.vPitch * B.damp;
+    b.vHeave += (0 - b.heave) * B.stiff - b.vHeave * B.damp;
+    b.roll = clamp(b.roll + b.vRoll, B.maxRoll);
+    b.pitch = clamp(b.pitch + b.vPitch, B.maxPitch);
+    b.heave = clamp(b.heave + b.vHeave, B.maxHeave);
+  }
 
   // 1フレームぶんの移動
   G.stepCar = function (c, race) {
@@ -50,6 +108,8 @@
     if (c.turbo > 0) boost *= 1.4;
     if (c.specialTime > 0) boost *= 1.3;
     const maxS = c.maxSpeed * fric * boost * c.rubber;
+
+    const prevAngle = c.angle;
 
     if (race.countdown > 0) {
       c.speed = 0;
@@ -88,16 +148,20 @@
     // ジャンプ台：速いほど長く飛ぶ。空中は壁・車・設置物と当たらない
     if (c.air > 0) {
       c.air--;
-      if (c.air === 0) { c.speed *= 0.9; G.fx.dust(c.x, c.y); }
+      if (c.air === 0) landing(c);
     } else {
       if (c.jumpCd > 0) c.jumpCd--;
       if (p.jump && c.jumpCd <= 0 && c.speed > 1.2) {
         c.airMax = c.air = Math.round(16 + c.speed * 5);
         c.jumpCd = 60;
+        G.bump(c, 0, 4, 2);                  // 踏み切りでノーズアップ
       }
     }
 
-    track.resolveWall(c);
+    const wallHit = track.resolveWall(c);
+    if (wallHit > 0.8) G.bump(c, (Math.random() < 0.5 ? -1 : 1) * wallHit * 1.2, -wallHit * 0.6, -wallHit * 0.8);
+
+    updateBody(c, track, prevAngle);
 
     if (c.invincible > 0) c.invincible--;
     if (c.turbo > 0) c.turbo--;

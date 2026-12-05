@@ -29,12 +29,15 @@
 
   function explode(race, b) {
     G.fx.explosion(b.x, b.y);
+    if (G.cam && race.cars.some(c => c.human && Math.hypot(c.x - b.x, c.y - b.y) < 260)) G.cam.shake(6);
     for (const c of race.cars) {
       if (c.finished || c.crashed > 0 || c.air > 0 || race.track.level(c) !== b.level) continue;
       const dx = c.x - b.x, dy = c.y - b.y, d = Math.hypot(dx, dy);
       if (d > 95) continue;
       const nx = d > 0.1 ? dx / d : 1, ny = d > 0.1 ? dy / d : 0;
       c.kbx += nx * 5; c.kby += ny * 5;
+      G.shakeBody(c, nx, ny, 6);
+      G.bump(c, 0, 0, 5);                     // 爆風で浮き上がる
       c.spin += (Math.random() < 0.5 ? -1 : 1) * 0.3;
       c.speed *= 0.4;
       G.battle.damage(race, c, 32 * (1 - d / 190), b.owner);
@@ -97,6 +100,7 @@
           c.oilCd = race.time + 60;
           c.spin += (Math.random() < 0.5 ? -1 : 1) * 0.45;
           c.speed *= 0.45;
+          G.bump(c, (Math.random() < 0.5 ? -1 : 1) * 5, -2, 1);
           G.fx.text(c.x, c.y - 30, "SPIN!", "#c0c0c0");
           if (o.owner !== c) { c.lastHitBy = o.owner; c.lastHitTime = race.time; }
         }
