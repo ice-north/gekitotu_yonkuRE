@@ -161,7 +161,7 @@
       if (c.jumpCd > 0) c.jumpCd--;
       if (p.jump && c.jumpCd <= 0 && c.speed > 1.2) {
         // 速いほど・台が強いほど長く飛ぶ（小0.6〜大1.6）
-        c.airMax = c.air = Math.round((16 + c.speed * 5) * p.jumpPower);
+        c.airMax = c.air = Math.round((10 + c.speed * 3.5) * p.jumpPower);
         c.jumpCd = 12;                       // 同じ台での二重発動だけ防ぐ（着地後の短い時間）
         G.bump(c, 0, 3 + p.jumpPower * 2, 2);  // 踏み切りでノーズアップ
       }

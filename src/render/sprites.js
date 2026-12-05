@@ -102,9 +102,10 @@
     if (c.finished) return;
     const img = G.assets.carShade(c.carIdx, c.colorIdx, "shadow");
     if (!img) return;
-    const S = G.BODY.scale, p = pose(c), s = S * (1.06 - Math.min(0.25, p.z * 0.004));
-    ctx.globalAlpha = 0.34 * Math.max(0.35, 1 - p.z / 70);
-    layer(ctx, img, 0, p.x + 4 + p.z * 0.35, p.y + 6 + p.z * 0.55, c.angle, s, s);
+    // 地面にいるときは車の真下（わずかに右下）に濃く。ジャンプで高いほど右下へ離れて薄く小さく
+    const S = G.BODY.scale, p = pose(c), s = S * (1.04 - Math.min(0.25, p.z * 0.006));
+    ctx.globalAlpha = 0.42 * Math.max(0.35, 1 - p.z / 50);
+    layer(ctx, img, 0, p.x + 1 + p.z * 0.45, p.y + 2 + p.z * 0.7, c.angle, s, s);
     ctx.globalAlpha = 1;
   };
 

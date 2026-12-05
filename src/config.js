@@ -50,7 +50,7 @@ window.GAME = {};
 
   G.COURSE_RES = 20;          // ウェイポイント1区間あたりの補間点数
   G.ROAD_SCALE = 1.35;        // 道幅の倍率（コースデータの w にかける）
-  G.SPEED_SCALE = 0.8;        // 全体のスピード倍率（最高速・加速にかける）
+  G.SPEED_SCALE = 0.65;       // 全体のスピード倍率（最高速・加速にかける）
 
   // 擬似立体（見た目だけ。ルールには影響しない）
   G.BODY = {
@@ -63,7 +63,7 @@ window.GAME = {};
     damp: 0.16,         // 減衰（小さいほど何度も揺れ戻す）
     maxRoll: 5.5, maxPitch: 4, maxHeave: 9,
     rough: { offroad: 0.55, ice: 0.25, road: 0.08 },   // 路面の凸凹による小刻みな揺れ
-    jumpHeight: 0.5,    // 滞空フレーム数 × この値 ＝ 最高到達点(px)
+    jumpHeight: 0.32,   // 滞空フレーム数 × この値 ＝ 最高到達点(px)
     shake: 1,           // 画面ゆれの倍率（0で無効）
   };
 })(window.GAME);
