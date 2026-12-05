@@ -53,12 +53,14 @@ window.GAME = {};
 
   // 擬似立体（見た目だけ。ルールには影響しない）
   G.BODY = {
-    layers: 4,          // 車体の厚み（暗いレイヤーの枚数＝高さpx）
+    scale: 0.75,        // マシンの大きさ（見た目と当たり判定）
+    layers: 7,          // 車体の厚み（側面レイヤーの枚数）
+    layerStep: 1.1,     // レイヤー1枚あたりの高さ(px)
     roll: 18,           // 旋回の横Gで車体が外側へ傾く量
     pitch: 3,           // 加減速で前後に傾く量
     stiff: 0.17,        // サスペンションの硬さ（大きいほど速く戻る）
     damp: 0.16,         // 減衰（小さいほど何度も揺れ戻す）
-    maxRoll: 4.5, maxPitch: 3.5, maxHeave: 9,
+    maxRoll: 5.5, maxPitch: 4, maxHeave: 9,
     rough: { offroad: 0.55, ice: 0.25, road: 0.08 },   // 路面の凸凹による小刻みな揺れ
     jumpHeight: 0.5,    // 滞空フレーム数 × この値 ＝ 最高到達点(px)
     shake: 1,           // 画面ゆれの倍率（0で無効）

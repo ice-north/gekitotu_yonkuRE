@@ -27,8 +27,8 @@
 
   function rearWheels(c) {
     const fx = Math.cos(c.angle), fy = Math.sin(c.angle), sx = -fy, sy = fx;
-    const bx = c.x - fx * 13, by = c.y - fy * 13;
-    return [bx + sx * 9, by + sy * 9, bx - sx * 9, by - sy * 9];
+    const S = G.BODY.scale, bx = c.x - fx * 13 * S, by = c.y - fy * 13 * S, w = 9 * S;
+    return [bx + sx * w, by + sy * w, bx - sx * w, by - sy * w];
   }
   function emit(x, y, level, o) {
     puffs.push(Object.assign({ x, y, level, vx: 0, vy: 0, life: 60, max: 60, size: 2, grow: 0, color: "#fff" }, o));

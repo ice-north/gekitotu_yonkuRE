@@ -3,7 +3,7 @@
 // 直前に当てた相手には KO が記録され、グランプリの得点になる
 (function (G) {
   const R = G.RULES;
-  const RADIUS = 14; // 車の当たり半径
+  const RADIUS = 14 * G.BODY.scale; // 車の当たり半径（マシンの大きさに合わせる）
 
   // 攻撃側の倍率（スター＞スペシャル＞ターボ）
   function powerMul(c) {
@@ -63,7 +63,7 @@
           if ((race.hitCd[key] || 0) > race.time) continue;
           race.hitCd[key] = race.time + R.hitCooldown;
           const shareA = aIn / (closing + 0.01), shareB = bIn / (closing + 0.01);
-          const base = closing * 5.5;
+          const base = closing * 7;   // マシンを小さくして当たる回数が減った分、1回を重く
           const toB = base * shareA * powerMul(a) * (0.6 + a.attack * 0.08) / (0.6 + b.durability * 0.08);
           const toA = base * shareB * powerMul(b) * (0.6 + b.attack * 0.08) / (0.6 + a.durability * 0.08);
           // 横・後ろから当てられた側はスピン

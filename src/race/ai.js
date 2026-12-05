@@ -70,7 +70,7 @@
         const dx = o.x - c.x, dy = o.y - c.y, d = Math.hypot(dx, dy);
         const ahead = dx * fx + dy * fy;
         if (ahead < -10 && d < behindDist) behindDist = d;
-        if (ahead <= 10 || d > 180) continue;
+        if (ahead <= 10 || d > 240) continue;
         nearestAhead = Math.min(nearestAhead, d);
         const oLat = lateralOf(t, o.x, o.y, c.trackIdx);
         if (o.star > 0) { laneGoal = oLat > 0 ? -0.75 : 0.75; continue; }   // スターの車は避ける
@@ -81,7 +81,7 @@
       const myLat = lateralOf(t, c.x, c.y, c.trackIdx);
       if (target) {
         const strong = c.star > 0 || c.specialTime > 0 || c.turbo > 0;
-        if (strong || ai.aggr > 0.45) { laneGoal = targetLat; ramming = true; }       // 潰しにいく
+        if (strong || ai.aggr > 0.35) { laneGoal = targetLat; ramming = true; }       // 潰しにいく
         else laneGoal = targetLat > myLat ? targetLat - 0.9 : targetLat + 0.9;      // 大回りで抜く
       }
 

@@ -88,11 +88,11 @@
 
   // 車体の姿勢（クラッシュ中は少し傾いた残骸）
   function pose(c) {
-    const B = G.BODY, b = c.body;
-    if (c.crashed > 0) return { x: c.wreckX, y: c.wreckY, z: 0, h: B.layers * 0.6, roll: 2.5, pitch: -1.5, n: B.layers - 1 };
+    const B = G.BODY, b = c.body, H = B.layers * B.layerStep * B.scale;
+    if (c.crashed > 0) return { x: c.wreckX, y: c.wreckY, z: 0, h: H * 0.6, roll: 3, pitch: -2, n: B.layers - 2 };
     return {
       x: c.x, y: c.y, z: b.z,
-      h: Math.max(1, B.layers + b.heave * 0.6),  // サスの伸び縮みで車体の厚みが変わる
+      h: Math.max(1, H + b.heave * 0.6),  // サスの伸び縮みで車体の厚みが変わる
       roll: b.roll, pitch: b.pitch, n: B.layers,
     };
   }
@@ -102,25 +102,29 @@
     if (c.finished) return;
     const img = G.assets.carShade(c.carIdx, c.colorIdx, "shadow");
     if (!img) return;
-    const p = pose(c), s = 1.04 - Math.min(0.25, p.z * 0.004);
-    ctx.globalAlpha = 0.3 * Math.max(0.35, 1 - p.z / 70);
-    layer(ctx, img, 0, p.x + 3 + p.z * 0.35, p.y + 5 + p.z * 0.55, c.angle, s, s);
+    const S = G.BODY.scale, p = pose(c), s = S * (1.06 - Math.min(0.25, p.z * 0.004));
+    ctx.globalAlpha = 0.34 * Math.max(0.35, 1 - p.z / 70);
+    layer(ctx, img, 0, p.x + 4 + p.z * 0.35, p.y + 6 + p.z * 0.55, c.angle, s, s);
     ctx.globalAlpha = 1;
   };
 
+  const SIDE_TONES = ["side0", "side1", "side2"];   // 下ほど暗く、上ほど明るい側面
+
   G.drawCar = function (ctx, c, race) {
     if (c.finished) return;
-    const img = G.assets.car(c.carIdx, c.colorIdx), side = G.assets.carShade(c.carIdx, c.colorIdx, "side");
-    if (!img || !side) return;
-    const p = pose(c), crashed = c.crashed > 0;
+    const img = G.assets.car(c.carIdx, c.colorIdx);
+    const sides = SIDE_TONES.map(k => G.assets.carShade(c.carIdx, c.colorIdx, k));
+    const rim = G.assets.carShade(c.carIdx, c.colorIdx, "rim");
+    if (!img || sides.some(s => !s) || !rim) return;
+    const S = G.BODY.scale, p = pose(c), crashed = c.crashed > 0;
     const fx = Math.cos(c.angle), fy = Math.sin(c.angle), rx = -fy, ry = fx;
-    const zs = 1 + p.z * 0.01;  // 高く飛ぶほど手前（大きく）
+    const zs = S * (1 + p.z * 0.01);  // 高く飛ぶほど手前（大きく）
 
     // ターボの噴射（車体の後ろ・車体の高さ）
     if (!crashed && (c.turbo > 0 || c.specialTime > 0)) {
       ctx.fillStyle = race.time % 4 < 2 ? "#ffe040" : "#ff6020";
       ctx.beginPath();
-      ctx.arc(p.x - fx * 20, p.y - fy * 20 - p.z - p.h * 0.5, 6 + Math.random() * 4, 0, Math.PI * 2);
+      ctx.arc(p.x - fx * 20 * S, p.y - fy * 20 * S - p.z - p.h * 0.5, (6 + Math.random() * 4) * S, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -128,27 +132,29 @@
     if (crashed) ctx.globalAlpha = 0.55;
     else if (c.invincible > 0 && Math.floor(c.invincible / 4) % 2) ctx.globalAlpha = 0.35;
     else if (c.hp < G.RULES.maxHp * 0.25) ctx.globalAlpha = 0.65 + Math.sin(race.time * 0.4) * 0.35;
-    for (let i = 0; i <= p.n; i++) {
-      const t = i / p.n;                          // 0=下 … 1=天面
-      const h = p.z + p.h * t;                    // 地面からの高さ
-      const ox = (rx * p.roll - fx * p.pitch) * t; // 上ほど傾きの方向へずれる
-      const oy = (ry * p.roll - fy * p.pitch) * t;
-      const sx = zs * (1 - Math.abs(p.roll) * 0.012 * t);
-      const x = p.x + ox, y = p.y + oy - h;
-      if (i < p.n) {
-        layer(ctx, side, 0, x, y, c.angle, sx, zs);
-      } else {
-        if (c.star > 0) { ctx.shadowColor = `hsl(${(race.time * 12) % 360},100%,60%)`; ctx.shadowBlur = 18; }
-        else if (c.specialTime > 0) { ctx.shadowColor = FC.YELLOW; ctx.shadowBlur = 12; }
-        layer(ctx, img, crashed ? 0 : frameOf(c, race.time), x, y, c.angle, sx, zs);
-      }
+    const at = (t) => {                           // 高さ割合 t（0=下 … 1=天面）での描画位置
+      const h = p.z + p.h * t;
+      return [p.x + (rx * p.roll - fx * p.pitch) * t, p.y + (ry * p.roll - fy * p.pitch) * t - h,
+        zs * (1 - Math.abs(p.roll) * 0.015 * t)];
+    };
+    for (let i = 0; i < p.n; i++) {               // 側面（下ほど暗い）
+      const t = i / p.n, [x, y, sx] = at(t);
+      layer(ctx, sides[Math.min(2, Math.floor(t * 3))], 0, x, y, c.angle, sx, zs);
+    }
+    // 天面のフチのハイライト（左上から光が当たる想定で、本体の1px左上に明るい版）
+    {
+      const [x, y, sx] = at(1);
+      layer(ctx, rim, 0, x - 1, y - 1, c.angle, sx, zs);
+      if (c.star > 0) { ctx.shadowColor = `hsl(${(race.time * 12) % 360},100%,60%)`; ctx.shadowBlur = 18; }
+      else if (c.specialTime > 0) { ctx.shadowColor = FC.YELLOW; ctx.shadowBlur = 12; }
+      layer(ctx, img, crashed ? 0 : frameOf(c, race.time), x, y, c.angle, sx, zs);
     }
     ctx.restore();
     ctx.globalAlpha = 1;
     if (crashed) return;
 
     // HPバーとタグ（車体の高さに合わせて上下）
-    const top = p.y - p.z - p.h, bw = 36, hpR = c.hp / G.RULES.maxHp;
+    const top = p.y - p.z - p.h + 22 * (1 - S), bw = 36, hpR = c.hp / G.RULES.maxHp;
     ctx.fillStyle = FC.DKGRAY; ctx.fillRect(p.x - bw / 2, top - 26, bw, 4);
     ctx.fillStyle = hpR > 0.5 ? FC.GREEN : hpR > 0.25 ? FC.YELLOW : FC.RED;
     ctx.fillRect(p.x - bw / 2, top - 26, bw * hpR, 4);

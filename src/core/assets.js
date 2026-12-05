@@ -37,7 +37,7 @@
       colored[key] = cv;
       return cv;
     },
-    // 擬似立体用：車の色付き画像を暗くした版（車体の側面）／真っ黒（影）
+    // 擬似立体用：車の色付き画像の暗い版（側面。side0=下側・暗い 〜 side2=上側・明るい）／真っ黒（影）
     carShade(carIdx, colorIdx, kind) {
       const key = carIdx + "_" + colorIdx + "_" + kind;
       if (colored[key]) return colored[key];
@@ -46,7 +46,13 @@
       const cv = document.createElement("canvas");
       cv.width = src.width; cv.height = src.height;
       const c = cv.getContext("2d");
-      c.filter = kind === "shadow" ? "brightness(0)" : "brightness(0.42) saturate(0.8)";
+      c.filter = {
+        shadow: "brightness(0)",
+        side0: "brightness(0.35) saturate(0.9)",
+        side1: "brightness(0.52) saturate(1)",
+        side2: "brightness(0.7) saturate(1.1)",
+        rim: "brightness(1.7) saturate(0.6)",
+      }[kind];
       c.drawImage(src, 0, 0);
       colored[key] = cv;
       return cv;
