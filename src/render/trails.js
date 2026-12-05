@@ -59,13 +59,13 @@
           const s = Math.abs(c.speed), surface = t.surface(c), level = t.level(c);
           const fx = Math.cos(c.angle), fy = Math.sin(c.angle);
           const w = rearWheels(c), cols = DUST[surface] || DUST.road;
-          const rate = s * (surface === "road" ? 0.35 : 0.6) + c.slip * 1.0;
+          const rate = (s * (surface === "road" ? 0.35 : 0.6) + c.slip * 1.0) * 1.8; // 1ドットなので数を多めに
           for (let i = count(rate); i--;) {
             const k = Math.random() < 0.5 ? 0 : 2;
             emit(w[k] + rnd(-2, 2), w[k + 1] + rnd(-2, 2), level, {
               vx: -fx * rnd(0.3, 1.2) * Math.min(2, s / 2) + rnd(-0.5, 0.5),
               vy: -fy * rnd(0.3, 1.2) * Math.min(2, s / 2) + rnd(-0.5, 0.5),
-              life: rnd(70, 130), size: pick([2, 2, 3, 3, 4]), grow: surface === "offroad" ? 0.03 : 0.01,
+              life: rnd(70, 130), size: 1, grow: 0,   // 1ドットの細かい飛沫
               color: pick(cols),
             });
           }
