@@ -2,13 +2,15 @@
 (function (G) {
   const R = G.RULES;
 
-  // opts: { course: 番号, humans: [{ car, color, player }] }
+  // opts: { course: 番号, courseData?: コース定義, humans: [{ car, color, player }], ais?, free? }
+  // free（フリーラン）：CPUなし・終わらない・ラップタイムを記録
   function Race(opts) {
+    this.free = !!opts.free;
     this.courseIdx = opts.course;
-    this.course = G.COURSES[opts.course];
+    this.course = opts.courseData || G.COURSES[opts.course];
     this.track = new G.Track(this.course);
     this.time = 0;
-    this.countdown = R.countdown;
+    this.countdown = this.free ? 60 : R.countdown;
     this.cars = [];
     this.oils = [];
     this.bombs = [];
@@ -21,7 +23,7 @@
 
     // 参加車：人間＋CPU（opts.ais があればその顔ぶれ。グランプリは毎戦同じライバル）
     const humans = opts.humans.map(h => G.createCar(h.car, h.color, { human: true, player: h.player }));
-    const roster = opts.ais || G.pickRivals(opts.humans.map(h => h.car), R.totalCars - humans.length);
+    const roster = this.free ? [] : opts.ais || G.pickRivals(opts.humans.map(h => h.car), R.totalCars - humans.length);
     const ais = roster.map(r => {
       const car = G.createCar(r.car, r.color, {});
       G.ai.init(car);
@@ -34,6 +36,7 @@
       c.x = s.x; c.y = s.y; c.angle = s.angle; c.trackIdx = s.idx; c.prog = s.prog;
     });
     this.cars = humans.concat(ais);
+    for (const c of humans) { c.lapStart = this.countdown; c.lapTimes = []; c.bestLap = null; c.lapSeen = 0; }
     this.updateRanks();
   }
   const P = Race.prototype;
@@ -61,6 +64,8 @@
     G.battle.updateCrashed(this);
     G.trails.update(this);
 
+    if (this.free) { this.updateLaps(); this.updateRanks(); G.fx.update(); return; }
+
     // ゴール判定
     const goal = this.track.laps * this.track.L;
     for (const c of this.cars) {
@@ -78,6 +83,43 @@
     if (humans.length && humans.every(c => c.finished)) this.endBy(this.time + 120);
     if (this.cars.every(c => c.finished) || (this.endAt != null && this.time >= this.endAt)) this.over = true;
     G.fx.update();
+  };
+
+  // ===== フリーラン用 =====
+  // 1周するごとにラップタイムを記録（ベストも）
+  P.updateLaps = function () {
+    for (const c of this.cars) {
+      if (!c.human) continue;
+      const lap = Math.floor(c.prog / this.track.L);   // スタート前（prog<0）は -1 → 最初のスタート線通過は数えない
+      if (lap > c.lapSeen) {
+        const t = this.time - c.lapStart;
+        c.lapTimes.push(t);
+        if (c.bestLap == null || t < c.bestLap) c.bestLap = t;
+        c.lapStart = this.time;
+        G.fx.text(c.x, c.y - 40, "LAP " + (t / 60).toFixed(2), G.FC.CYAN);
+      }
+      c.lapSeen = Math.max(c.lapSeen, lap);
+    }
+  };
+  // スタート地点に戻す
+  P.resetCar = function (c) {
+    const s = this.track.gridSlot(0);
+    Object.assign(c, { x: s.x, y: s.y, angle: s.angle, trackIdx: s.idx, prog: s.prog, trackDist: 0,
+      vx: 0, vy: 0, speed: 0, kbx: 0, kby: 0, spin: 0, air: 0, crashed: 0, hp: R.maxHp, lapStart: this.time, lapSeen: 0 });
+    Object.assign(c.body, { roll: 0, vRoll: 0, pitch: 0, vPitch: 0, heave: 0, vHeave: 0, z: 0 });
+    c.trail = [];
+  };
+  // ダミー車（CPU）を1台、自車の少し前に出す／全部消す
+  P.toggleDummy = function () {
+    const dummies = this.cars.filter(c => !c.human);
+    if (dummies.length) { this.cars = this.cars.filter(c => c.human); return false; }
+    const me = this.cars[0], r = G.pickRivals([me.carIdx], 1)[0];
+    const d = G.createCar(r.car, r.color, {});
+    G.ai.init(d);
+    const idx = (me.trackIdx + 25) % this.track.L, o = this.track.offsetPoint(idx, 0.3);
+    Object.assign(d, { x: o.x, y: o.y, angle: o.angle, trackIdx: idx, prog: me.prog + 25, invincible: 0 });
+    this.cars.push(d);
+    return true;
   };
 
   // 終了時刻を（早いほうへ）設定

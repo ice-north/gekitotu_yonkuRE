@@ -31,6 +31,7 @@
   let padConfig = loadPadConfig();
   const keys = {};
   let cur = {}, prev = {};
+  let curKeys = {}, prevKeys = {};   // 任意キーの押した瞬間（フリーランの調整キーなど）
 
   window.addEventListener("keydown", (e) => {
     keys[e.code] = true;
@@ -82,6 +83,8 @@
     players: 1,      // 2P対戦中は2
     ACTIONS,
     update() {
+      prevKeys = curKeys;
+      curKeys = Object.assign({}, keys);
       prev = cur;
       cur = {};
       for (let p = 0; p < 2; p++) for (const a of ACTIONS) cur[p + a] = computeHeld(p, a);
@@ -100,6 +103,12 @@
     held(player, action) { return !!cur[player + action]; },
     pressed(player, action) { return !!cur[player + action] && !prev[player + action]; },
     menu(action) { return !!cur["m" + action] && !prev["m" + action]; },
+    // 任意のキー（e.code）を押した瞬間
+    keyPressed(code) { return !!curKeys[code] && !prevKeys[code]; },
+    // ポーズ：Enter／Esc／パッドのSTART（アクセルのAボタンでは切り替わらない）
+    pausePressed() {
+      return this.pressed(0, "start") || this.pressed(1, "start") || this.keyPressed("Escape");
+    },
     // 設定画面用
     padConfig() { return padConfig; },
     setPad(action, binding) { padConfig[action] = binding; savePadConfig(); },

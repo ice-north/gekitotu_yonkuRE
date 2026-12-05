@@ -5,6 +5,7 @@
     { id: "single", label: "1P レース",   desc: ["すきなコースで1レース。", "CPU5台と はしって ぶつけあう！"] },
     { id: "vs",     label: "2P たいせん", desc: ["ふたりで同時プレイ（キーボード2人 or パッド2台）。", "CPU4台もまじって らんせんに！"] },
     { id: "gp",     label: "グランプリ",  desc: ["全6コースを連戦。", "じゅんいポイント＋KOボーナスで そうごう優勝をめざせ！"] },
+    { id: "free",   label: "フリーラン",  desc: ["ひとりで自由に走る練習＆テスト。", "ジャンプ・でこぼこ道のテストコースあり。挙動の調整も。"] },
   ];
   let idx = 0, t = 0;
 
@@ -26,15 +27,15 @@
       ui.backdrop(ctx);
       ui.header(ctx, "MODE SELECT");
       MODES.forEach((m, i) => {
-        const y = 130 + i * 120, sel = i === idx;
-        ui.window(ctx, 200, y, G.W - 400, 100, sel ? FC.YELLOW : "#3a3a5a", sel ? "#16162a" : "#0f0f18");
-        ui.shadowText(ctx, m.label, 240, y + 42, sel ? FC.YELLOW : FC.WHITE, 30);
-        m.desc.forEach((d, k) => ui.text(ctx, d, 240, y + 70 + k * 20, sel ? "#d0d0e0" : "#707080", 16));
+        const y = 78 + i * 104, sel = i === idx;
+        ui.window(ctx, 200, y, G.W - 400, 94, sel ? FC.YELLOW : "#3a3a5a", sel ? "#16162a" : "#0f0f18");
+        ui.shadowText(ctx, m.label, 240, y + 38, sel ? FC.YELLOW : FC.WHITE, 28);
+        m.desc.forEach((d, k) => ui.text(ctx, d, 240, y + 64 + k * 20, sel ? "#d0d0e0" : "#707080", 16));
       });
 
       // ルール説明（レース × バトル）
-      ui.window(ctx, 120, 510, G.W - 240, 300, FC.CYAN, "#0c0c16");
-      ui.text(ctx, "ルール：レースとバトルが同時にすすむ！", G.W / 2, 550, FC.CYAN, 22, "center");
+      ui.window(ctx, 120, 505, G.W - 240, 300, FC.CYAN, "#0c0c16");
+      ui.text(ctx, "ルール：レースとバトルが同時にすすむ！", G.W / 2, 545, FC.CYAN, 22, "center");
       const rules = [
         "・きまった周回を走って ゴールをめざす（じゅんい＝ポイント）",
         "・体当たりで相手のHPをけずる。HP0で CRASH → 3秒後に少し前から復帰",
@@ -42,7 +43,7 @@
         "・？ボックスで アイテム：ターボ／オイル／ばくだん／スター／しゅうり／ガソリン",
         "・SPゲージ満タンで バトルダッシュ（加速＋体当たり2倍）",
       ];
-      rules.forEach((r, i) => ui.text(ctx, r, 160, 600 + i * 34, FC.WHITE, 18));
+      rules.forEach((r, i) => ui.text(ctx, r, 160, 595 + i * 34, FC.WHITE, 18));
       ui.footer(ctx, "▲▼:えらぶ  Enter:けってい  ESC:もどる");
     },
   });

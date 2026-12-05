@@ -20,6 +20,8 @@
           bridge: !!p1.bridge,
           jump: !!p1.jump && t < 3,
           jumpStart: !!p1.jump && t === 0,
+          jumpPower: p1.jump === true ? 1 : (p1.jump || 0),   // ジャンプ台の強さ（true=1、数値で小〜大）
+          bumps: !!p1.bumps,                                 // でこぼこ道（洗濯板）
         });
       }
     }

@@ -83,6 +83,15 @@
     }
   }
 
+  // フリーラン下部：操作と調整値、お知らせ
+  function drawFreeFooter(ctx, tunes, note) {
+    ctx.fillStyle = "rgba(10,10,18,0.85)"; ctx.fillRect(220, G.H - 64, G.W - 440, 58);
+    ctx.strokeStyle = "#3a3a5a"; ctx.lineWidth = 2; ctx.strokeRect(220, G.H - 64, G.W - 440, 58);
+    ui.text(ctx, "R:スタートへ  T:ダミー車  H:パネル  Z:アイテム  X:スペシャル  Esc:ポーズ", G.W / 2, G.H - 42, FC.WHITE, 15, "center");
+    ui.text(ctx, tunes.map(u => `${u.keys}:${u.label} ${u.fmt(u.get())}`).join("    "), G.W / 2, G.H - 16, FC.YELLOW, 15, "center");
+    if (note && note.t > 0) ui.shadowText(ctx, note.text, G.W / 2, 110, FC.YELLOW, 22, "center");
+  }
+
   G.hud = {
     draw(ctx, race) {
       const humans = race.cars.filter(c => c.human);
@@ -98,6 +107,63 @@
         ctx.fillStyle = "rgba(0,0,0,0.4)"; ctx.fillRect(G.W / 2 - 120, G.H / 2 - 70, 240, 110);
         ui.shadowText(ctx, label, G.W / 2, G.H / 2 + 15, race.countdown > 0 ? FC.YELLOW : FC.GREEN, 72, "center");
       }
+    },
+
+    // フリーラン：計測パネル（挙動の数値）＋操作と調整値の案内
+    drawFree(ctx, race, tunes, note, showPanel) {
+      const c = race.cars[0], b = c.body, t = race.track;
+      const SURF = { road: "ほそう", offroad: "ダート", ice: "こおり", grass: "コース外", air: "くうちゅう" };
+      const w = 290, h = 240;
+      // パネルはコースにいちばん重ならない場所へ（コースごとに1回だけ決める）
+      if (!race.panelPos) {
+        // 画面を40px刻みで探す（下の操作案内とミニマップの場所は避ける）
+        const cands = [];
+        for (let cy = 6; cy + h < G.H - 70; cy += 40) for (let cx = 8; cx + w < G.W - 8; cx += 40) cands.push([cx, cy]);
+        let best = cands[0], bestN = Infinity;
+        for (const [cx, cy] of cands) {
+          let n = 0;
+          for (const p of t.pts) {
+            const r = p.w / 2 + 20;
+            if (p.x + r > cx && p.x - r < cx + w && p.y + r > cy && p.y - r < cy + h) n++;
+          }
+          if (n < bestN) { bestN = n; best = [cx, cy]; }
+        }
+        race.panelPos = best;
+      }
+      const [x, y] = race.panelPos;
+      if (!showPanel) { drawFreeFooter(ctx, tunes, note); minimap(ctx, race); return; }
+      ui.window(ctx, x, y, w, h, FC.CYAN, "rgba(15,15,15,0.85)");
+      ui.text(ctx, "FREE RUN", x + 12, y + 24, FC.CYAN, 15);
+      ui.text(ctx, t.course.name, x + w - 12, y + 24, FC.GRAY, 11, "right");
+      const row = (i, label, val, col) => {
+        ui.text(ctx, label, x + 12, y + 48 + i * 17, "#9090a0", 13);
+        ui.text(ctx, val, x + w - 12, y + 48 + i * 17, col || FC.WHITE, 13, "right");
+      };
+      const p = t.pts[c.trackIdx];
+      row(0, "そくど", `${Math.abs(c.speed).toFixed(2)} / ${c.maxSpeed.toFixed(2)}`, FC.YELLOW);
+      row(1, "ろめん", SURF[t.surface(c)] + (p.bumps && c.air <= 0 ? "＋でこぼこ" : ""), FC.WHITE);
+      row(2, "よこすべり", c.slip.toFixed(2), c.slip > 0.9 ? FC.ORANGE : FC.WHITE);
+      // 傾きの数値と、中心からのずれを示すミニバー
+      const bar = (i, v, max, col) => {
+        const bx = x + 110, by = y + 40 + i * 17, bw = 80;
+        ctx.fillStyle = "#202028"; ctx.fillRect(bx, by, bw, 8);
+        ctx.fillStyle = col; const k = Math.max(-1, Math.min(1, v / max)) * bw / 2;
+        ctx.fillRect(bx + bw / 2 + Math.min(0, k), by, Math.abs(k), 8);
+        ctx.fillStyle = "#606070"; ctx.fillRect(bx + bw / 2, by - 1, 1, 10);
+      };
+      row(3, "ロール", b.roll.toFixed(1), FC.WHITE); bar(3, b.roll, G.BODY.maxRoll, "#40c0ff");
+      row(4, "ピッチ", b.pitch.toFixed(1), FC.WHITE); bar(4, b.pitch, G.BODY.maxPitch, "#40e080");
+      row(5, "ヒーブ", b.heave.toFixed(1), FC.WHITE); bar(5, b.heave, G.BODY.maxHeave, "#ff8040");
+      row(6, "たいくう", c.air > 0 ? `${c.air}f  (高さ${b.z.toFixed(0)})` : `前回 ${c.lastAir || 0}f`, c.air > 0 ? FC.YELLOW : FC.WHITE);
+      const sec = (f) => f == null ? "--" : (f / 60).toFixed(2);
+      row(7, "ラップ", sec(Math.max(0, race.time - c.lapStart)), FC.WHITE);
+      row(8, "ぜんかい／ベスト", `${sec(c.lapTimes[c.lapTimes.length - 1])} / ${sec(c.bestLap)}`, FC.CYAN);
+      row(9, "HP", `${Math.max(0, Math.round(c.hp))}`, c.hp > 50 ? FC.GREEN : FC.RED);
+      row(10, "アイテム", c.item ? G.ITEMS[c.item].jp : "-", c.item ? G.ITEMS[c.item].color : FC.GRAY);
+
+      drawFreeFooter(ctx, tunes, note);
+      minimap(ctx, race);
+      if (race.countdown > 0) ui.shadowText(ctx, "READY", G.W / 2, G.H / 2, FC.YELLOW, 48, "center");
     },
   };
 })(window.GAME);

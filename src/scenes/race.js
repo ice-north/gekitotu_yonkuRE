@@ -10,7 +10,7 @@
     return list;
   }
 
-  function drawLevel(ctx, level) {
+  function drawLevel(ctx, race, level) {
     const t = race.track;
     race.oils.forEach(o => { if (o.level === level) G.drawOil(ctx, o); });
     t.rocks.forEach(r => { if (r.level === level) G.drawRock(ctx, r); });
@@ -22,6 +22,24 @@
       .forEach(c => G.drawCar(ctx, c, race));
   }
 
+  // コースと車（HUD以外）を描く。フリーラン画面でも使う
+  G.drawRaceWorld = function (ctx, race) {
+    const art = G.courseArt.get(race.track);
+    ctx.fillStyle = "#000"; ctx.fillRect(0, 0, G.W, G.H);
+    ctx.save();
+    ctx.translate(G.cam.x, G.cam.y);     // 画面ゆれ（コースと車だけ。HUDは揺らさない）
+    ctx.drawImage(art.base, 0, 0);
+    G.trails.draw(ctx, 0, race.cars);    // 地上のタイヤ痕・粉
+    drawLevel(ctx, race, 0);
+    if (art.bridge) ctx.drawImage(art.bridge, 0, 0);
+    G.trails.draw(ctx, 1, race.cars);    // 橋の上のタイヤ痕・粉
+    drawLevel(ctx, race, 1);
+    race.cars.filter(c => c.air > 0 && !c.finished).sort((a, b) => a.y - b.y).forEach(c => G.drawCar(ctx, c, race));
+    race.bombs.forEach(b => G.drawBomb(ctx, b, race.time));
+    G.fx.draw(ctx);
+    ctx.restore();
+  };
+
   G.scene.register("race", {
     enter(p) {
       race = new G.Race({ course: p.course, humans: humans(), ais: p.ais });
@@ -31,8 +49,12 @@
     },
     update() {
       const I = G.input;
-      if (I.menu("confirm") && race.countdown <= 0 && !race.over) paused = !paused;
-      if (paused) { if (I.menu("cancel")) G.scene.go("title"); return; }
+      if (paused) {
+        if (I.menu("cancel")) G.scene.go("title");                  // Esc／Bボタン：タイトルへ
+        else if (I.pausePressed() || I.menu("confirm")) paused = false; // Enter／START：再開
+        return;
+      }
+      if (I.pausePressed() && race.countdown <= 0 && !race.over) { paused = true; return; }
       race.update();
       G.cam.update();
       // ファイナルラップ表示
@@ -45,20 +67,7 @@
       if (race.over && ++overTimer > 90) G.scene.go("result", { race });
     },
     draw(ctx) {
-      const art = G.courseArt.get(race.track);
-      ctx.fillStyle = "#000"; ctx.fillRect(0, 0, G.W, G.H);
-      ctx.save();
-      ctx.translate(G.cam.x, G.cam.y);     // 画面ゆれ（コースと車だけ。HUDは揺らさない）
-      ctx.drawImage(art.base, 0, 0);
-      G.trails.draw(ctx, 0, race.cars);    // 地上のタイヤ痕・粉
-      drawLevel(ctx, 0);
-      if (art.bridge) ctx.drawImage(art.bridge, 0, 0);
-      G.trails.draw(ctx, 1, race.cars);    // 橋の上のタイヤ痕・粉
-      drawLevel(ctx, 1);
-      race.cars.filter(c => c.air > 0 && !c.finished).sort((a, b) => a.y - b.y).forEach(c => G.drawCar(ctx, c, race));
-      race.bombs.forEach(b => G.drawBomb(ctx, b, race.time));
-      G.fx.draw(ctx);
-      ctx.restore();
+      G.drawRaceWorld(ctx, race);
       G.hud.draw(ctx, race);
       if (race.over) ui.shadowText(ctx, "FINISH!", G.W / 2, G.H / 2, FC.YELLOW, 64, "center");
       if (paused) {

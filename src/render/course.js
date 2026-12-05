@@ -201,21 +201,35 @@
       oc.fillRect(Math.floor(p.x / 4) * 4 - 2, Math.floor(p.y / 4) * 4 - 2, 4, 4);
     }
   
-    // ジャンプ台（黄黒ストライプの段差）
+    // でこぼこ道（洗濯板）：道を横切る明暗の段差を細かく並べる
+    for (let i = 0; i < L; i++) {
+      const p = pts[i];
+      if (!p.bumps || !inLayer(i) || i % 2) continue;
+      const nx = pts[(i + 1) % L];
+      const ang = Math.atan2(nx.y - p.y, nx.x - p.x);
+      const half = p.w / 2 - 4;
+      oc.save(); oc.translate(p.x, p.y); oc.rotate(ang);
+      oc.fillStyle = "rgba(255,255,255,0.18)"; oc.fillRect(-1, -half, 2, half * 2);  // 段差の山（明）
+      oc.fillStyle = "rgba(0,0,0,0.28)"; oc.fillRect(1, -half, 3, half * 2);         // 段差の谷（影）
+      oc.restore();
+    }
+
+    // ジャンプ台（黄黒ストライプの段差）。強さで長さと色が変わる（小＝短い、大＝長い赤黒）
     for (let i = 0; i < L; i++) {
       const p = pts[i];
       if (!p.jump || !inLayer(i) || pts[(i - 1 + L) % L].jump) continue;
       const nx = pts[(i + 1) % L];
       const ang = Math.atan2(nx.y - p.y, nx.x - p.x);
+      const pw = p.jumpPower || 1, len = 18 + pw * 14, big = pw >= 1.4;
       oc.save(); oc.translate(p.x, p.y); oc.rotate(ang);
       const half = p.w / 2 - 6;
-      oc.fillStyle = "rgba(0,0,0,0.35)"; oc.fillRect(-14, -half + 4, 32, half * 2); // 影
-      oc.fillStyle = "#3a3a3a"; oc.fillRect(-16, -half, 30, half * 2);              // 傾斜面
+      oc.fillStyle = "rgba(0,0,0,0.35)"; oc.fillRect(-len + 16, -half + 4, len + 4, half * 2); // 影
+      oc.fillStyle = big ? "#4a3030" : "#3a3a3a"; oc.fillRect(-len + 14, -half, len, half * 2); // 傾斜面
       for (let s = -half; s < half; s += 12) {
-        oc.fillStyle = (Math.floor((s + half) / 12) % 2) ? "#111" : "#f8d800";
-        oc.fillRect(6, s, 8, Math.min(12, half - s));                                // 段の縁（黄黒）
+        oc.fillStyle = (Math.floor((s + half) / 12) % 2) ? "#111" : (big ? "#e02828" : "#f8d800");
+        oc.fillRect(6, s, 8, Math.min(12, half - s));                                // 段の縁
       }
-      oc.fillStyle = "rgba(255,255,255,0.25)"; oc.fillRect(-16, -half, 22, 3);
+      oc.fillStyle = "rgba(255,255,255,0.25)"; oc.fillRect(-len + 14, -half, len - 8, 3);
       oc.restore();
     }
   }

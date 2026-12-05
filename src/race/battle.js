@@ -3,7 +3,8 @@
 // 直前に当てた相手には KO が記録され、グランプリの得点になる
 (function (G) {
   const R = G.RULES;
-  const RADIUS = 14 * G.BODY.scale; // 車の当たり半径（マシンの大きさに合わせる）
+  // 車の当たり半径（マシンの大きさに合わせる。フリーランでその場で変えられるよう毎回計算）
+  const radius = () => 14 * G.BODY.scale;
 
   // 攻撃側の倍率（スター＞スペシャル＞ターボ）
   function powerMul(c) {
@@ -34,8 +35,9 @@
           const a = cars[i], b = cars[j];
           if (!canTouch(a, b, track)) continue;
           const dx = b.x - a.x, dy = b.y - a.y, dist = Math.hypot(dx, dy);
-          if (dist >= RADIUS * 2 || dist < 0.001) continue;
-          const nx = dx / dist, ny = dy / dist, overlap = RADIUS * 2 - dist;
+          const R2 = radius() * 2;
+          if (dist >= R2 || dist < 0.001) continue;
+          const nx = dx / dist, ny = dy / dist, overlap = R2 - dist;
 
           // 重いほど押し負けない（耐久力を重さとして扱う）
           const ma = 4 + a.durability, mb = 4 + b.durability;
@@ -83,7 +85,7 @@
         const lv = race.track.level(c);
         for (const r of race.track.rocks) {
           if (r.level !== lv) continue;
-          const dx = c.x - r.x, dy = c.y - r.y, d = Math.hypot(dx, dy), min = r.r + RADIUS - 2;
+          const dx = c.x - r.x, dy = c.y - r.y, d = Math.hypot(dx, dy), min = r.r + radius() - 2;
           if (d >= min || d < 0.001) continue;
           const nx = dx / d, ny = dy / d;
           c.x = r.x + nx * min; c.y = r.y + ny * min;

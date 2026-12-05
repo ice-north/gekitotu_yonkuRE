@@ -16,7 +16,7 @@
 
   G.createCar = function (carIdx, colorIdx, opts) {
     const d = G.CARS[carIdx];
-    return {
+    const car = {
       id: nextId++, carIdx, colorIdx, name: d.name,
       human: !!opts.human, player: opts.human ? opts.player : -1,
       x: 0, y: 0, vx: 0, vy: 0, angle: 0, speed: 0,
@@ -27,19 +27,27 @@
       air: 0, airMax: 1, jumpCd: 0,
       item: null, special: 0, specialTime: 0, turbo: 0, star: 0,
       kos: 0, crashes: 0, lastHitBy: null, lastHitTime: -9999, hitCd: {},
-      // 性能
-      maxSpeed: (1.6 + d.speed * 0.42) * G.SPEED_SCALE,
-      accelRate: (0.035 + d.accel * 0.016) * G.SPEED_SCALE,
-      brakeRate: 0.05 + d.brake * 0.015,
-      offroadRate: 0.3 + d.offroad * 0.07,
-      handleRate: 0.022 + d.handling * 0.0045,
       attack: d.attack, durability: d.durability,
       rubber: 1,
+      bumpDist: 0,                      // でこぼこ道で次に跳ねるまでの距離
+      slip: 0,                          // 横すべり量（毎フレーム計算。描画が先に来ても困らないよう初期値）
       // 見た目用のサスペンション（ロール＝左右、ピッチ＝前後、ヒーブ＝上下、z＝ジャンプの高さ）
       body: { roll: 0, vRoll: 0, pitch: 0, vPitch: 0, heave: 0, vHeave: 0, z: 0 },
       ctrl: { accel: false, brake: false, steer: 0, item: false, special: false },
       ai: null,
     };
+    G.applyStats(car);
+    return car;
+  };
+
+  // 性能を車データ＋全体のスピード倍率から計算（フリーランで倍率を変えたときにも呼ぶ）
+  G.applyStats = function (c) {
+    const d = G.CARS[c.carIdx];
+    c.maxSpeed = (1.6 + d.speed * 0.42) * G.SPEED_SCALE;
+    c.accelRate = (0.035 + d.accel * 0.016) * G.SPEED_SCALE;
+    c.brakeRate = 0.05 + d.brake * 0.015;
+    c.offroadRate = 0.3 + d.offroad * 0.07;
+    c.handleRate = 0.022 + d.handling * 0.0045;
   };
 
   // ===== 見た目用サスペンション（ルールには影響しない） =====
@@ -152,9 +160,21 @@
     } else {
       if (c.jumpCd > 0) c.jumpCd--;
       if (p.jump && c.jumpCd <= 0 && c.speed > 1.2) {
-        c.airMax = c.air = Math.round(16 + c.speed * 5);
-        c.jumpCd = 60;
-        G.bump(c, 0, 4, 2);                  // 踏み切りでノーズアップ
+        // 速いほど・台が強いほど長く飛ぶ（小0.6〜大1.6）
+        c.airMax = c.air = Math.round((16 + c.speed * 5) * p.jumpPower);
+        c.jumpCd = 12;                       // 同じ台での二重発動だけ防ぐ（着地後の短い時間）
+        G.bump(c, 0, 3 + p.jumpPower * 2, 2);  // 踏み切りでノーズアップ
+      }
+      // でこぼこ道（洗濯板）：段差を越えるたびに車体が跳ね、少し減速
+      if (p.bumps && Math.abs(c.speed) > 0.3) {
+        c.bumpDist -= Math.abs(c.speed);
+        if (c.bumpDist <= 0) {
+          c.bumpDist = 9 + Math.random() * 4;
+          const k = Math.min(1.5, Math.abs(c.speed) / 3);
+          G.bump(c, (Math.random() - 0.5) * 2.4 * k, (Math.random() - 0.5) * 1.6 * k, 1.6 + 1.8 * k);
+          c.speed *= 0.992;
+          if (c.human && G.cam) G.cam.shake(0.8 * k);
+        }
       }
     }
 
