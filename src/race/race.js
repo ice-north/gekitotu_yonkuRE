@@ -43,6 +43,8 @@
 
   P.update = function () {
     if (this.over) return;
+    // ヒットストップ：強い体当たり・KOの瞬間はゲームを数フレーム止める（エフェクトだけ動かす）
+    if (this.hitStop > 0) { this.hitStop--; G.fx.update(); return; }
     this.time++;
     if (this.countdown > 0) this.countdown--;
 
@@ -53,6 +55,7 @@
     for (const c of this.cars) {
       if (this.countdown <= 0 && !c.finished && c.crashed <= 0) {
         G.trySpecial(c);
+        G.tryDash(c);
         G.items.use(this, c);
       }
       G.stepCar(c, this);
@@ -96,7 +99,8 @@
         c.lapTimes.push(t);
         if (c.bestLap == null || t < c.bestLap) c.bestLap = t;
         c.lapStart = this.time;
-        G.fx.text(c.x, c.y - 40, "LAP " + (t / 60).toFixed(2), G.FC.CYAN);
+        const best = c.bestLap === t && c.lapTimes.length > 1;
+        G.fx.banner((best ? "NEW BEST!  " : "LAP  ") + (t / 60).toFixed(2), best ? G.FC.YELLOW : G.FC.CYAN);
       }
       c.lapSeen = Math.max(c.lapSeen, lap);
     }

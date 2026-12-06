@@ -56,6 +56,7 @@
     draw(ctx) {
       G.drawRaceWorld(ctx, race);
       G.hud.drawFree(ctx, race, TUNES, note, showPanel);
+      G.fx.drawOverlay(ctx);
       if (paused) {
         ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fillRect(0, 0, G.W, G.H);
         ui.shadowText(ctx, "PAUSE", G.W / 2, G.H / 2 - 20, FC.WHITE, 48, "center");

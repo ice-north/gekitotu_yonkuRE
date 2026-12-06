@@ -43,6 +43,11 @@ window.GAME = {};
     specialDuration: 90,      // スペシャル（バトルダッシュ）の時間
     itemBoxRespawn: 360,      // アイテムボックスの再出現
     rockRespawn: 900,         // 壊れた岩の復活（15秒）
+    dashCooldown: 90,         // タックルの再使用まで（1.5秒）
+    dashDuration: 16,         // タックルの勢いが続く時間
+    hitStopBig: 4,            // 大きな体当たり（ダメージ18以上）のヒットストップ
+    hitStopKO: 12,            // KOのヒットストップ
+    maxHitDamage: 35,         // 1発の体当たりダメージの上限（一撃KOを防ぐ。スターは除く）
   };
 
   // 得点：レース順位pt ＋ KOボーナス

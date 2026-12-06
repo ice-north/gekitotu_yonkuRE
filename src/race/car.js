@@ -30,10 +30,12 @@
       attack: d.attack, durability: d.durability,
       rubber: 1,
       bumpDist: 0,                      // でこぼこ道で次に跳ねるまでの距離
+      dashTime: 0, dashCd: 0, dashSide: 0, // タックル（体当たりダッシュ）：残り時間・再使用まで・横方向
+      ghosts: [],                       // 残像（タックル・スター・ターボ中）
       slip: 0,                          // 横すべり量（毎フレーム計算。描画が先に来ても困らないよう初期値）
       // 見た目用のサスペンション（ロール＝左右、ピッチ＝前後、ヒーブ＝上下、z＝ジャンプの高さ）
       body: { roll: 0, vRoll: 0, pitch: 0, vPitch: 0, heave: 0, vHeave: 0, z: 0 },
-      ctrl: { accel: false, brake: false, steer: 0, item: false, special: false },
+      ctrl: { accel: false, brake: false, steer: 0, item: false, special: false, dash: false },
       ai: null,
     };
     G.applyStats(car);
@@ -64,7 +66,7 @@
     c.speed *= 0.9;
     const k = c.airMax / 40;
     G.bump(c, (Math.random() - 0.5) * 3 * k, -3 * k, -6 * k);
-    G.fx.dust(c.x, c.y); G.fx.dust(c.x, c.y);
+    G.fx.landRing(c.x, c.y, Math.min(1.5, k));
     if (c.human && G.cam) G.cam.shake(2 + 3 * k);
   }
 
@@ -115,6 +117,7 @@
     let boost = 1;
     if (c.turbo > 0) boost *= 1.4;
     if (c.specialTime > 0) boost *= 1.3;
+    if (c.dashTime > 0) boost *= 1.6;
     const maxS = c.maxSpeed * fric * boost * c.rubber;
 
     const prevAngle = c.angle;
@@ -180,6 +183,11 @@
 
     const wallHit = track.resolveWall(c);
     if (wallHit > 0.8) G.bump(c, (Math.random() < 0.5 ? -1 : 1) * wallHit * 1.2, -wallHit * 0.6, -wallHit * 0.8);
+    // 枠をこすっている間は火花が散る（当たった枠側に）
+    if (wallHit > 0.12 && Math.abs(c.speed) > 1) {
+      const p2 = track.pts[c.trackIdx], d = c.trackDist || 1;
+      G.fx.wallSparks(c.x + (c.x - p2.x) / d * 8, c.y + (c.y - p2.y) / d * 8);
+    }
 
     updateBody(c, track, prevAngle);
 
@@ -188,6 +196,27 @@
     if (c.star > 0) c.star--;
     if (c.specialTime > 0) c.specialTime--;
     else if (race.countdown <= 0) c.special = Math.min(G.RULES.specialMax, c.special + 0.05);
+    if (c.dashTime > 0) c.dashTime--;
+    if (c.dashCd > 0) c.dashCd--;
+  };
+
+  // タックル（体当たりダッシュ）：ゲージ不要・短いクールダウンでいつでも使える
+  //  ハンドルを切りながら → 横へ跳ねて体当たり（サイドアタック）／まっすぐ → 前へ突進
+  G.tryDash = function (c) {
+    if (!c.ctrl.dash || c.dashCd > 0 || c.air > 0) return;
+    c.dashCd = G.RULES.dashCooldown;
+    c.dashTime = G.RULES.dashDuration;
+    const fx = Math.cos(c.angle), fy = Math.sin(c.angle);
+    if (c.ctrl.steer) {
+      c.dashSide = Math.sign(c.ctrl.steer);
+      c.kbx += -fy * c.dashSide * 3.4; c.kby += fx * c.dashSide * 3.4;
+      G.bump(c, -c.dashSide * 5, 0, 1.5);
+    } else {
+      c.dashSide = 0;
+      c.speed = Math.max(c.speed, c.maxSpeed * 0.9) + c.maxSpeed * 0.5;
+      G.bump(c, 0, 4, 1.5);
+    }
+    G.fx.dashBurst(c);
   };
 
   // 人間の入力 → ctrl
@@ -198,6 +227,7 @@
     c.ctrl.steer = (I.held(p, "right") ? 1 : 0) - (I.held(p, "left") ? 1 : 0);
     c.ctrl.item = I.pressed(p, "item");
     c.ctrl.special = I.pressed(p, "special");
+    c.ctrl.dash = I.pressed(p, "dash");
   };
 
   // スペシャル（バトルダッシュ）：ゲージ満タンで発動。加速＋体当たり2倍

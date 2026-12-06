@@ -2,78 +2,182 @@
 (function (G) {
   const FC = G.FC;
   let parts = [];
+  let overlay = { flash: 0, banner: null };   // 画面全体の白フラッシュと、横切る帯（バナー）
+  const MAX_PARTS = 2200;
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  const add = (p) => { if (parts.length < MAX_PARTS) parts.push(p); };
+  const burst = (x, y, n, vmin, vmax, o) => {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, v = rnd(vmin, vmax);
+      add(Object.assign({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v }, typeof o === "function" ? o(i) : o));
+    }
+  };
 
-  // ===== エフェクト（火花・爆発・砂ぼこり・浮かぶ文字） =====
+  // ===== エフェクト（火花・爆発・破片・数字・光・文字） =====
   G.fx = {
-    clear() { parts = []; },
+    clear() { parts = []; overlay = { flash: 0, banner: null }; },
+
+    // 体当たりの火花：黄色〜橙の粒＋1ドットの細かい火花＋白い輪
     sparks(x, y, k) {
-      for (let i = 0; i < 8; i++) {
-        const a = Math.random() * Math.PI * 2, v = 1.5 + Math.random() * 3 * k;
-        parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 14 + Math.random() * 10, max: 24,
-          size: 2 + Math.random() * 3, color: Math.random() < 0.5 ? "#ffff40" : "#ff9020" });
-      }
-      parts.push({ x, y, life: 12, max: 12, ring: 34, color: "#ffffff" });
+      burst(x, y, Math.round(8 + 8 * k), 1.5, 2 + 3 * k, () => ({ life: rnd(12, 26), max: 26, size: pick([1, 2, 3]),
+        color: pick(["#ffff80", "#ffe040", "#ff9020", "#ffffff"]) }));
+      burst(x, y, Math.round(10 * k), 2, 5 + 3 * k, () => ({ life: rnd(8, 16), max: 16, size: 1, color: "#fff8c0" }));
+      add({ x, y, life: 12, max: 12, ring: 26 + 14 * k, color: "#ffffff" });
     },
     explosion(x, y) {
-      for (let i = 0; i < 26; i++) {
-        const a = Math.random() * Math.PI * 2, v = 1 + Math.random() * 5;
-        parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 20 + Math.random() * 25, max: 45,
-          size: 3 + Math.random() * 5, color: ["#ffffff", "#ffe040", "#ff8020", "#e02010", "#505050"][i % 5] });
-      }
-      parts.push({ x, y, life: 18, max: 18, ring: 90, color: "#ffd040" });
-      parts.push({ x, y, life: 8, max: 8, flash: 60 });
-      parts.push({ x, y, life: 30, max: 30, boom: true });            // 「Bom」の爆発スプライト（2コマ）
+      burst(x, y, 26, 1, 5, (i) => ({ life: rnd(20, 45), max: 45, size: rnd(3, 8),
+        color: ["#ffffff", "#ffe040", "#ff8020", "#e02010", "#505050"][i % 5] }));
+      add({ x, y, life: 18, max: 18, ring: 90, color: "#ffd040" });
+      add({ x, y, life: 8, max: 8, flash: 60 });
+      add({ x, y, life: 30, max: 30, boom: true });            // 「Bom」の爆発スプライト（2コマ）
     },
-    dust(x, y) {
-      for (let i = 0; i < 6; i++) {
-        const a = Math.random() * Math.PI * 2;
-        parts.push({ x, y, vx: Math.cos(a) * 1.2, vy: Math.sin(a) * 1.2, life: 18, max: 18, size: 4, color: "rgba(200,190,170,0.8)" });
+    // KOの大爆発：爆発＋光の柱＋煙の柱＋車の色の破片とタイヤが飛ぶ
+    bigExplosion(x, y, color) {
+      this.explosion(x, y);
+      add({ x, y, life: 26, max: 26, pillar: 170 });
+      add({ x, y, life: 24, max: 24, ring: 150, color: "#ffffff" });
+      for (let i = 0; i < 14; i++) add({ x: x + rnd(-10, 10), y: y + rnd(-6, 6), vx: rnd(-0.4, 0.4), vy: rnd(-1.6, -0.6),
+        life: rnd(50, 90), max: 90, size: rnd(6, 12), grow: 0.25, color: pick(["#303030", "#484848", "#202020", "#5a4a40"]), smoke: true });
+      this.debris(x, y, color, 30);
+      burst(x, y, 4, 2, 4, () => ({ life: 60, max: 60, size: 5, g: 0.18, color: "#101010", vy: -4 }));   // タイヤ
+    },
+    // 車の破片（車の色＋金属の灰色）。放物線で飛んで落ちる
+    debris(x, y, color, n) {
+      for (let i = 0; i < Math.min(30, Math.round(n)); i++) {
+        const a = Math.random() * Math.PI * 2, v = rnd(1, 4.5);
+        add({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 2.5, g: 0.16, life: rnd(30, 55), max: 55,
+          size: pick([1, 2, 2, 3]), color: i % 3 ? color : pick(["#c0c0c8", "#808088"]) });
       }
+    },
+    // ダメージ数字（大きいほど大きく・赤く、ポンと弾む）
+    damage(x, y, dmg) {
+      add({ x: x + rnd(-6, 6), y, vx: rnd(-0.4, 0.4), vy: -1.3, life: 50, max: 50, num: Math.round(dmg) });
+    },
+    flash(x, y, r) { add({ x, y, life: 7, max: 7, flash: r }); },
+    screenFlash(a) { overlay.flash = Math.max(overlay.flash, a); },
+    dust(x, y) {
+      burst(x, y, 10, 0.6, 1.8, () => ({ life: rnd(14, 24), max: 24, size: pick([1, 2, 3]), color: "rgba(210,200,180,0.85)" }));
+    },
+    // 着地の衝撃波（大きいジャンプほど大きく）
+    landRing(x, y, k) {
+      add({ x, y, life: 16, max: 16, ring: 30 + 30 * k, color: "#f0e8d0" });
+      this.dust(x, y);
+    },
+    // タックル発進：白い輪＋後ろへ土煙＋前へスピード線
+    dashBurst(c) {
+      const fx = Math.cos(c.angle), fy = Math.sin(c.angle);
+      add({ x: c.x, y: c.y, life: 12, max: 12, ring: 34, color: "#ffffff" });
+      burst(c.x - fx * 12, c.y - fy * 12, 18, 0.5, 2.5, () => ({ life: rnd(16, 30), max: 30, size: pick([1, 1, 2]),
+        color: pick(["#e8e0d0", "#c8c0b0", "#ffffff"]) }));
+      for (let i = 0; i < 6; i++) {
+        const o = rnd(-10, 10);
+        add({ x: c.x - fy * o, y: c.y + fx * o, line: rnd(18, 34), ang: c.angle, life: 10, max: 10, color: "#ffffff" });
+      }
+    },
+    // スピード線（最高速付近・タックル中）
+    speedLine(x, y, ang, color) { add({ x, y, line: rnd(10, 22), ang, life: 8, max: 8, color: color || "rgba(255,255,255,0.7)" }); },
+    // 壁をこする火花
+    wallSparks(x, y) {
+      burst(x, y, 3, 1, 3, () => ({ life: rnd(6, 14), max: 14, size: 1, color: pick(["#ffff80", "#ffb040", "#ffffff"]) }));
+    },
+    // アイテムを取ったキラキラ／ボックスの破片
+    sparkle(x, y, color) {
+      for (let i = 0; i < 8; i++) {
+        const a = i / 8 * Math.PI * 2;
+        add({ x, y, vx: Math.cos(a) * 2.2, vy: Math.sin(a) * 2.2, life: 24, max: 24, star: 3, color: i % 2 ? "#ffffff" : color });
+      }
+      add({ x, y, life: 14, max: 14, ring: 30, color });
+    },
+    boxBreak(x, y, color) {
+      burst(x, y, 12, 1, 3.5, () => ({ g: 0.12, life: rnd(20, 35), max: 35, size: pick([2, 3, 4]), color: pick([color, "#ffffff", color]) }));
     },
     // 岩が砕けた：小さな石の塊と1ドットの砂粒が飛び散る
     rubble(x, y) {
       const cols = ["#9a6a34", "#c08848", "#6a4a24", "#3a2a18", "#d8b078"];
-      for (let i = 0; i < 16; i++) {
-        const a = Math.random() * Math.PI * 2, v = 1 + Math.random() * 3;
-        parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 30 + Math.random() * 25, max: 55,
-          size: 2 + Math.floor(Math.random() * 3), color: cols[i % cols.length] });
-      }
-      for (let i = 0; i < 30; i++) {
-        const a = Math.random() * Math.PI * 2, v = 0.5 + Math.random() * 3.5;
-        parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 25 + Math.random() * 30, max: 55,
-          size: 1, color: cols[i % cols.length] });
-      }
-      parts.push({ x, y, life: 14, max: 14, ring: 40, color: "#d8c0a0" });
+      burst(x, y, 16, 1, 3, (i) => ({ g: 0.1, vy: -2, life: rnd(30, 55), max: 55, size: 2 + Math.floor(Math.random() * 3), color: cols[i % 5] }));
+      burst(x, y, 30, 0.5, 4, (i) => ({ life: rnd(25, 55), max: 55, size: 1, color: cols[i % 5] }));
+      add({ x, y, life: 14, max: 14, ring: 40, color: "#d8c0a0" });
     },
-    text(x, y, text, color) { parts.push({ x, y, vy: -0.6, vx: 0, life: 55, max: 55, text, color }); },
+    text(x, y, text, color) { add({ x, y, vy: -0.6, vx: 0, life: 55, max: 55, text, color }); },
+    // 大きな文字（拡大から縮んで定位置へ）
+    bigText(x, y, text, color) { add({ x, y, vy: -0.3, vx: 0, life: 70, max: 70, big: text, color }); },
+    // 画面を横切る帯（LAP・FINAL LAP など）
+    banner(text, color) { overlay.banner = { text, color, t: 0 }; },
+
     update() {
       for (const p of parts) {
         p.life--;
-        if (p.vx != null) { p.x += p.vx; p.y += p.vy; p.vx *= 0.92; if (!p.text) p.vy *= 0.92; }
+        if (p.vx != null) {
+          p.x += p.vx; p.y += p.vy;
+          p.vx *= 0.92;
+          if (p.g) p.vy += p.g; else if (!p.text && !p.num && !p.big) p.vy *= 0.92;
+        }
+        if (p.grow) p.size += p.grow;
       }
       parts = parts.filter(p => p.life > 0);
+      if (overlay.flash > 0) overlay.flash = Math.max(0, overlay.flash - 0.05);
+      if (overlay.banner && ++overlay.banner.t > 110) overlay.banner = null;
     },
     draw(ctx) {
       for (const p of parts) {
-        const t = p.life / p.max;
+        const t = p.life / p.max, age = p.max - p.life;
         ctx.globalAlpha = Math.min(1, t * 1.5);
         if (p.text) {
           G.ui.shadowText(ctx, p.text, p.x, p.y, p.color, 18, "center");
+        } else if (p.num != null) {
+          const pop = age < 6 ? 1 + (6 - age) / 6 * 0.8 : 1;   // 出た瞬間に大きく弾む
+          const size = Math.min(34, 14 + p.num * 0.8) * pop;
+          const col = p.num >= 15 ? "#ff3030" : p.num >= 8 ? "#ff9020" : "#ffe040";
+          G.ui.shadowText(ctx, String(p.num), p.x, p.y, col, size, "center");
+        } else if (p.big) {
+          const sc = age < 10 ? 1 + (10 - age) / 10 * 1.5 : 1;
+          G.ui.shadowText(ctx, p.big, p.x, p.y, p.color, 44 * sc, "center");
         } else if (p.ring) {
-          ctx.strokeStyle = p.color; ctx.lineWidth = 3 * t;
+          ctx.strokeStyle = p.color; ctx.lineWidth = 3 * t + 1;
           ctx.beginPath(); ctx.arc(p.x, p.y, p.ring * (1 - t) + 6, 0, Math.PI * 2); ctx.stroke();
         } else if (p.boom) {
           ctx.globalAlpha = Math.min(1, t * 2);
           sprite(ctx, Math.floor(p.life / 4) % 2 ? "boom" : "boom2", p.x, p.y, 1.4 + (1 - t) * 0.6);
         } else if (p.flash) {
-          ctx.fillStyle = "rgba(255,240,200,0.7)";
+          ctx.fillStyle = "rgba(255,245,210,0.75)";
           ctx.beginPath(); ctx.arc(p.x, p.y, p.flash * t, 0, Math.PI * 2); ctx.fill();
+        } else if (p.pillar) {
+          // 光の柱：上へ伸びて細くなる
+          const w = 26 * t + 4, h = p.pillar * (0.4 + 0.6 * (1 - t));
+          const g = ctx.createLinearGradient(0, p.y - h, 0, p.y);
+          g.addColorStop(0, "rgba(255,240,180,0)"); g.addColorStop(1, "rgba(255,250,220,0.9)");
+          ctx.fillStyle = g; ctx.fillRect(p.x - w / 2, p.y - h, w, h);
+        } else if (p.line) {
+          ctx.strokeStyle = p.color; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(p.x, p.y);
+          ctx.lineTo(p.x - Math.cos(p.ang) * p.line * t, p.y - Math.sin(p.ang) * p.line * t); ctx.stroke();
+        } else if (p.star) {
+          ctx.fillStyle = p.color; const x = Math.round(p.x), y = Math.round(p.y), r = p.star;
+          ctx.fillRect(x - r, y, r * 2 + 1, 1); ctx.fillRect(x, y - r, 1, r * 2 + 1);
         } else {
+          if (p.smoke) ctx.globalAlpha *= 0.7;
           ctx.fillStyle = p.color;
-          ctx.fillRect(Math.round(p.x - p.size / 2), Math.round(p.y - p.size / 2), p.size, p.size);
+          const s = Math.round(p.size);
+          ctx.fillRect(Math.round(p.x - s / 2), Math.round(p.y - s / 2), s, s);
         }
       }
       ctx.globalAlpha = 1;
+    },
+    // HUDの上に重ねる：画面フラッシュと、横切る帯
+    drawOverlay(ctx) {
+      if (overlay.flash > 0) {
+        ctx.fillStyle = `rgba(255,255,255,${overlay.flash})`;
+        ctx.fillRect(0, 0, G.W, G.H);
+      }
+      const b = overlay.banner;
+      if (b) {
+        const k = b.t < 15 ? b.t / 15 : b.t > 90 ? (110 - b.t) / 20 : 1;
+        const x = b.t < 15 ? G.W * (1 - k) : b.t > 90 ? -G.W * (1 - k) : 0;
+        ctx.fillStyle = "rgba(0,0,0,0.65)"; ctx.fillRect(x, G.H / 2 - 120, G.W, 70);
+        ctx.fillStyle = b.color; ctx.fillRect(x, G.H / 2 - 120, G.W, 4); ctx.fillRect(x, G.H / 2 - 54, G.W, 4);
+        G.ui.shadowText(ctx, b.text, x + G.W / 2, G.H / 2 - 72, b.color, 44, "center");
+      }
     },
   };
 
@@ -144,6 +248,18 @@
     const S = G.BODY.scale, p = pose(c), crashed = c.crashed > 0;
     const fx = Math.cos(c.angle), fy = Math.sin(c.angle), rx = -fy, ry = fx;
     const zs = S * (1 + p.z * 0.01);  // 高く飛ぶほど手前（大きく）
+
+    // 残像（古いほど薄い）。スターは虹色、それ以外は車の色の影絵
+    if (!crashed && c.ghosts.length) {
+      const silhouette = G.assets.carShade(c.carIdx, c.colorIdx, "side2");
+      for (const g of c.ghosts) {
+        ctx.globalAlpha = (g.life / 12) * 0.45;
+        if (g.star) { ctx.filter = `hue-rotate(${g.hue % 360}deg) saturate(2) brightness(1.4)`; }
+        layer(ctx, g.star ? img : silhouette, 0, g.x, g.y - g.z - p.h, g.angle, zs, zs);
+        ctx.filter = "none";
+      }
+      ctx.globalAlpha = 1;
+    }
 
     // ターボの噴射（車体の後ろ・車体の高さ）
     if (!crashed && (c.turbo > 0 || c.specialTime > 0)) {

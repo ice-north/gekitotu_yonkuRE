@@ -6,12 +6,11 @@
   // 車の当たり半径（マシンの大きさに合わせる。フリーランでその場で変えられるよう毎回計算）
   const radius = () => 14 * G.BODY.scale;
 
-  // 攻撃側の倍率（スター＞スペシャル＞ターボ）
+  // 攻撃側の倍率（スター＞スペシャル＞ターボ）×タックル中
   function powerMul(c) {
-    if (c.star > 0) return 3;
-    if (c.specialTime > 0) return 2;
-    if (c.turbo > 0) return 1.3;
-    return 1;
+    let m = c.star > 0 ? 3 : c.specialTime > 0 ? 2 : c.turbo > 0 ? 1.3 : 1;
+    if (c.dashTime > 0) m *= 1.25;
+    return m;
   }
   // 押された向き(px,py)を車の左右・前後に分けて、車体を揺らす（見た目だけ）
   function shakeBody(c, px, py, mag) {
@@ -50,11 +49,13 @@
           if (closing < 0.4) continue;
 
           // はじき合い
-          const imp = closing * 0.55 + 0.4;
+          const dashing = a.dashTime > 0 || b.dashTime > 0;
+          const imp = (closing * 0.55 + 0.4) * (dashing ? 1.5 : 1);   // タックルははじき飛ばしも強い
           a.kbx -= nx * imp * mb / (ma + mb) * 2; a.kby -= ny * imp * mb / (ma + mb) * 2;
           b.kbx += nx * imp * ma / (ma + mb) * 2; b.kby += ny * imp * ma / (ma + mb) * 2;
           a.speed *= 0.85; b.speed *= 0.85;
-          G.fx.sparks((a.x + b.x) / 2, (a.y + b.y) / 2, Math.min(2, closing / 2));
+          const hx = (a.x + b.x) / 2, hy = (a.y + b.y) / 2;
+          G.fx.sparks(hx, hy, Math.min(2.5, closing / 1.6) * (dashing ? 1.5 : 1));
           // 車体を押された向きへ揺さぶる（見た目）
           shakeBody(a, -nx, -ny, closing * 1.3);
           shakeBody(b, nx, ny, closing * 1.3);
@@ -67,11 +68,24 @@
           const shareA = aIn / (closing + 0.01), shareB = bIn / (closing + 0.01);
           // マシンを小さくして当たる回数が減った分、1回を重く。スピードを落としても威力は変わらないよう補正
           const base = closing * 7 / G.SPEED_SCALE;
-          const toB = base * shareA * powerMul(a) * (0.6 + a.attack * 0.08) / (0.6 + b.durability * 0.08);
-          const toA = base * shareB * powerMul(b) * (0.6 + b.attack * 0.08) / (0.6 + a.durability * 0.08);
+          // 1発の上限 R.maxHitDamage（一撃KOにならないように。スターだけは上限なし）
+          const cap = (x, atk) => atk.star > 0 ? x : Math.min(R.maxHitDamage, x);
+          const toB = cap(base * shareA * powerMul(a) * (0.6 + a.attack * 0.08) / (0.6 + b.durability * 0.08), a);
+          const toA = cap(base * shareB * powerMul(b) * (0.6 + b.attack * 0.08) / (0.6 + a.durability * 0.08), b);
           // 横・後ろから当てられた側はスピン
           if (toB > 6) b.spin += (Math.random() < 0.5 ? -1 : 1) * Math.min(0.35, toB * 0.012);
           if (toA > 6) a.spin += (Math.random() < 0.5 ? -1 : 1) * Math.min(0.35, toA * 0.012);
+          // 当たった場所にダメージ数字、強く当てたら車の色の破片が飛び、ゲームが一瞬止まる（ヒットストップ）
+          for (const [v, dmg] of [[b, toB], [a, toA]]) {
+            if (dmg < 2 || v.invincible > 0 || v.star > 0) continue;
+            G.fx.damage(hx, hy - 10, dmg);
+            if (dmg >= 6) G.fx.debris(hx, hy, G.BODY_COLORS[v.colorIdx].color, dmg);
+            if (dmg >= 10) G.fx.flash(hx, hy, 30 + dmg);
+            // ヒットストップは大きな一撃だけ。連発しないよう間隔をあける
+            if (dmg >= 22 && (a.human || b.human) && race.time - (race.lastHitStop || -99) > 90) {   // プレイヤーが絡んだ時だけ
+              race.hitStop = Math.max(race.hitStop || 0, R.hitStopBig); race.lastHitStop = race.time;
+            }
+          }
           if (toB > 0.5) this.damage(race, b, toB, a);
           if (toA > 0.5) this.damage(race, a, toA, b);
         }
@@ -152,11 +166,15 @@
       c.crashes++;
       c.speed = 0; c.vx = c.vy = 0; c.spin = 0; c.turbo = 0; c.specialTime = 0;
       c.wreckX = c.x; c.wreckY = c.y;
-      G.fx.explosion(c.x, c.y);
+      G.fx.bigExplosion(c.x, c.y, G.BODY_COLORS[c.colorIdx].color);
+      // KOのヒットストップはプレイヤーが絡んだ時（倒した／倒された）だけ
+      if (c.human || (c.lastHitBy && c.lastHitBy.human)) race.hitStop = Math.max(race.hitStop || 0, R.hitStopKO);
+      if (G.cam && race.cars.some(o => o.human && Math.hypot(o.x - c.x, o.y - c.y) < 320)) G.cam.shake(7);
       const by = c.lastHitBy;
       if (by && by !== c && race.time - c.lastHitTime <= R.koCreditTime) {
         by.kos++;
-        G.fx.text(by.x, by.y - 34, "KO!", G.FC.RED);
+        G.fx.bigText(c.x, c.y - 30, "KO!", G.FC.RED);
+        G.fx.screenFlash(0.55);
         race.log(by, c);
       } else {
         G.fx.text(c.x, c.y - 30, "CRASH!", G.FC.ORANGE);

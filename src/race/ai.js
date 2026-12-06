@@ -44,13 +44,13 @@
         lane: rnd(-0.5, 0.5), laneTarget: 0, laneTimer: 0,
         aggr: clamp((c.attack + c.durability) / 20 + rnd(-0.2, 0.2), 0.1, 1),
         skill: rnd(0.93, 1.0),
-        stuck: 0, reverse: 0, holdItem: 0, reset: false,
+        stuck: 0, reverse: 0, holdItem: 0, reset: false, tackleThink: 0,
       };
     },
 
     think(c, race) {
       const ai = c.ai, ctrl = c.ctrl, t = race.track;
-      ctrl.accel = ctrl.brake = ctrl.item = ctrl.special = false;
+      ctrl.accel = ctrl.brake = ctrl.item = ctrl.special = ctrl.dash = false;
       ctrl.steer = 0;
       if (c.finished || c.crashed > 0) return;
       if (ai.reset) { ai.reset = false; ai.lane = 0; ai.reverse = 0; ai.stuck = 0; }
@@ -64,11 +64,14 @@
       let laneGoal = ai.laneTarget, ramming = false;
 
       // 周りの車を見る
-      let target = null, targetDist = Infinity, nearestAhead = Infinity, behindDist = Infinity;
+      let target = null, targetDist = Infinity, nearestAhead = Infinity, behindDist = Infinity, beside = null;
       for (const o of race.cars) {
         if (o === c || o.finished || o.crashed > 0 || o.air > 0 || t.level(o) !== lv) continue;
         const dx = o.x - c.x, dy = o.y - c.y, d = Math.hypot(dx, dy);
         const ahead = dx * fx + dy * fy;
+        const side = -dx * fy + dy * fx;                     // 右が正
+        // 横に並んだ相手（サイドアタックの的）
+        if (Math.abs(ahead) < 18 && Math.abs(side) < 46 && o.invincible <= 0 && o.star <= 0) beside = { o, side };
         if (ahead < -10 && d < behindDist) behindDist = d;
         if (ahead <= 10 || d > 240) continue;
         nearestAhead = Math.min(nearestAhead, d);
@@ -132,6 +135,21 @@
       ctrl.item = decideItem(c, race, { straight, nearestAhead, behindDist, target, targetDist, targetLat });
       if (ctrl.item) ai.holdItem = 0;
       ctrl.special = c.special >= R.specialMax && (targetDist < 200 || straight > 0.8);
+
+      // タックル：横に並んだら横跳ね、前の相手に迫ったら突進、長い直線ではたまに加速に使う
+      //   （判断は0.5〜1秒に1回だけ。毎フレーム抽選すると使いすぎるため）
+      if (--ai.tackleThink <= 0) {
+        ai.tackleThink = 30 + Math.random() * 30;
+        if (c.dashCd <= 0 && race.countdown <= 0 && ai.reverse <= 0) {
+          if (beside && Math.random() < ai.aggr * 0.6) {
+            ctrl.steer = Math.sign(beside.side); ctrl.dash = true;
+          } else if (target && ramming && targetDist < 80 && Math.abs(targetLat - myLat) < 0.35 && Math.random() < 0.5) {
+            ctrl.steer = 0; ctrl.dash = true;
+          } else if (!target && straight > 0.9 && Math.random() < 0.08) {
+            ctrl.steer = 0; ctrl.dash = true;
+          }
+        }
+      }
     },
   };
 })(window.GAME);

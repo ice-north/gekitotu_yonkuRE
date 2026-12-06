@@ -54,6 +54,18 @@
         if (c.trail.length > TRAIL_LEN) c.trail.splice(0, c.trail.length - TRAIL_LEN);
         if (c.crashed > 0 && c.trail.length) c.trail.shift();
 
+        // --- 残像（タックル・スター・ターボ・スペシャル中）とスピード線
+        for (const g of c.ghosts) g.life--;
+        c.ghosts = c.ghosts.filter(g => g.life > 0);
+        const fast = c.dashTime > 0 || c.star > 0 || c.turbo > 0 || c.specialTime > 0;
+        if (moving && fast && race.time % 2 === 0) {
+          c.ghosts.push({ x: c.x, y: c.y, angle: c.angle, z: c.body.z, life: 12, star: c.star > 0, hue: race.time * 12 });
+        }
+        if (moving && (c.dashTime > 0 || Math.abs(c.speed) > c.maxSpeed * 0.95) && Math.random() < 0.5) {
+          const o = (Math.random() - 0.5) * 20, ang = c.angle;
+          G.fx.speedLine(c.x - Math.cos(ang) * 16 - Math.sin(ang) * o, c.y - Math.sin(ang) * 16 + Math.cos(ang) * o, ang);
+        }
+
         // --- 粉：走っている間ずっと
         if (moving) {
           const s = Math.abs(c.speed), surface = t.surface(c), level = t.level(c);

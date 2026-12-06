@@ -20,8 +20,13 @@
       full ? (race.time % 20 < 10 ? FC.YELLOW : FC.ORANGE) : FC.CYAN);
     if (full) ui.text(ctx, c.player === 0 ? "X" : "E", x + 172, 84, FC.YELLOW, 11);
 
-    ui.text(ctx, `KO ${c.kos}`, x + 14, 114, FC.PINK, 14);
-    ui.text(ctx, `CRASH ${c.crashes}`, x + 84, 114, "#a0a0a0", 11);
+    // タックルの溜まり具合（満タンで使える）
+    const tk = 1 - c.dashCd / G.RULES.dashCooldown;
+    ui.text(ctx, "TK", x + 14, 98, tk >= 1 ? FC.YELLOW : "#808090", 9);
+    ui.bar(ctx, x + 44, 91, 120, 6, tk, tk >= 1 ? FC.YELLOW : "#806020");
+    if (tk >= 1) ui.text(ctx, c.player === 0 ? "C" : "F", x + 172, 98, FC.YELLOW, 9);
+    ui.text(ctx, `KO ${c.kos}`, x + 14, 116, FC.PINK, 14);
+    ui.text(ctx, `CRASH ${c.crashes}`, x + 84, 116, "#a0a0a0", 11);
 
     // 所持アイテム枠
     const bx = x + w - 62, by = 64;
@@ -87,7 +92,7 @@
   function drawFreeFooter(ctx, tunes, note) {
     ctx.fillStyle = "rgba(10,10,18,0.85)"; ctx.fillRect(220, G.H - 64, G.W - 440, 58);
     ctx.strokeStyle = "#3a3a5a"; ctx.lineWidth = 2; ctx.strokeRect(220, G.H - 64, G.W - 440, 58);
-    ui.text(ctx, "R:スタートへ  T:ダミー車  H:パネル  Z:アイテム  X:スペシャル  Esc:ポーズ", G.W / 2, G.H - 42, FC.WHITE, 15, "center");
+    ui.text(ctx, "R:スタートへ  T:ダミー車  H:パネル  C:タックル  Z:アイテム  X:スペシャル  Esc:ポーズ", G.W / 2, G.H - 42, FC.WHITE, 14, "center");
     ui.text(ctx, tunes.map(u => `${u.keys}:${u.label} ${u.fmt(u.get())}`).join("    "), G.W / 2, G.H - 16, FC.YELLOW, 15, "center");
     if (note && note.t > 0) ui.shadowText(ctx, note.text, G.W / 2, 110, FC.YELLOW, 22, "center");
   }

@@ -67,6 +67,22 @@
       // 壊せる岩：hp が 0 で壊れ、しばらくすると元の場所に復活する
       return { x: o.x, y: o.y, level: o.level, r: 17, hp: 3, maxHp: 3, broken: false, respawnAt: 0, hitAt: -99, appear: 1 };
     });
+    // 岩の壁：カーブの内側（イン）を岩の列でふさぐ。壊すとインを突いて近道できる
+    // その地点の曲がる向きから内側を自動で判定（右に曲がる＝右側が内側）
+    (course.walls || []).forEach(w => {
+      const idx = atIdx(w.at);
+      let turn = this.dir(idx + 6) - this.dir(idx - 6);
+      while (turn > Math.PI) turn -= Math.PI * 2;
+      while (turn < -Math.PI) turn += Math.PI * 2;
+      const inside = turn > 0 ? 1 : -1;
+      for (const k of [-7, 0, 7]) {
+        for (const lat of [0.4, 0.9]) {
+          const o = this.offsetPoint(idx + k, lat * inside);
+          this.rocks.push({ x: o.x, y: o.y, level: o.level, r: 15, hp: 2, maxHp: 2, broken: false,
+            respawnAt: 0, hitAt: -99, appear: 1, wall: true });
+        }
+      }
+    });
   }
   const T = Track.prototype;
 

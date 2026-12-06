@@ -57,18 +57,25 @@
       if (I.pausePressed() && race.countdown <= 0 && !race.over) { paused = true; return; }
       race.update();
       G.cam.update();
-      // ファイナルラップ表示
+      // 周回が変わったら帯（バナー）を出す。最終周は FINAL LAP!
+      const multi = race.cars.filter(h => h.human).length > 1;
       for (const c of race.cars) {
-        if (c.human && !finalLapShown[c.player] && race.track.lapOf(c) === race.track.laps && !c.finished) {
+        if (!c.human || c.finished) continue;
+        const lap = race.track.lapOf(c), tag = multi ? `${c.player + 1}P  ` : "";
+        if (lap === race.track.laps && !finalLapShown[c.player]) {
           finalLapShown[c.player] = true;
-          G.fx.text(c.x, c.y - 50, "FINAL LAP!", FC.YELLOW);
+          G.fx.banner(tag + "FINAL LAP!", FC.YELLOW);
+        } else if (lap > (c.lapShown || 1) && lap < race.track.laps) {
+          G.fx.banner(`${tag}LAP ${lap}/${race.track.laps}`, FC.CYAN);
         }
+        c.lapShown = Math.max(c.lapShown || 1, lap);
       }
       if (race.over && ++overTimer > 90) G.scene.go("result", { race });
     },
     draw(ctx) {
       G.drawRaceWorld(ctx, race);
       G.hud.draw(ctx, race);
+      G.fx.drawOverlay(ctx);
       if (race.over) ui.shadowText(ctx, "FINISH!", G.W / 2, G.H / 2, FC.YELLOW, 64, "center");
       if (paused) {
         ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fillRect(0, 0, G.W, G.H);

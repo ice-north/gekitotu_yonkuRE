@@ -1,17 +1,17 @@
 // src/core/input.js - キーボード＋ゲームパッド入力
-// アクション: up / down / left / right / accel / brake / item / special / start
+// アクション: up / down / left / right / accel / brake / item / special / dash / start
 // held(player, action)   : 押している間 true
 // pressed(player, action): 押した瞬間だけ true（毎フレーム update() で更新）
 // menu(action)           : 誰かが押した瞬間（メニュー操作用。confirm / cancel / color も可）
 (function (G) {
-  const ACTIONS = ["up", "down", "left", "right", "accel", "brake", "item", "special", "start"];
+  const ACTIONS = ["up", "down", "left", "right", "accel", "brake", "item", "special", "dash", "start"];
 
   // キーボード割り当て（e.code）
   const KEYMAP = [
     { up: ["ArrowUp"], down: ["ArrowDown"], left: ["ArrowLeft"], right: ["ArrowRight"],
-      accel: ["ArrowUp"], brake: ["ArrowDown"], item: ["KeyZ"], special: ["KeyX"], start: ["Enter"] },
+      accel: ["ArrowUp"], brake: ["ArrowDown"], item: ["KeyZ"], special: ["KeyX"], dash: ["KeyC"], start: ["Enter"] },
     { up: ["KeyW"], down: ["KeyS"], left: ["KeyA"], right: ["KeyD"],
-      accel: ["KeyW"], brake: ["KeyS"], item: ["KeyQ"], special: ["KeyE"], start: ["Tab"] },
+      accel: ["KeyW"], brake: ["KeyS"], item: ["KeyQ"], special: ["KeyE"], dash: ["KeyF"], start: ["Tab"] },
   ];
   const MENU_KEYS = {
     up: ["ArrowUp", "KeyW"], down: ["ArrowDown", "KeyS"], left: ["ArrowLeft", "KeyA"], right: ["ArrowRight", "KeyD"],
@@ -24,6 +24,7 @@
     left: { type: "axis", index: 0, dir: -1 }, right: { type: "axis", index: 0, dir: 1 },
     accel: { type: "button", index: 0 }, brake: { type: "button", index: 1 },
     item: { type: "button", index: 2 }, special: { type: "button", index: 3 },
+    dash: { type: "button", index: 5 },                // RB/R1：体当たりダッシュ
     start: { type: "button", index: 9 },
   };
   const DPAD = { up: 12, down: 13, left: 14, right: 15 }; // 標準配置の十字キーは常に有効

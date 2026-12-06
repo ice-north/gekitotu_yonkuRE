@@ -59,6 +59,8 @@
           if (c.finished || c.crashed > 0 || c.air > 0 || race.track.level(c) !== box.level) continue;
           if (Math.hypot(c.x - box.x, c.y - box.y) > 26) continue;
           box.respawn = race.time + R.itemBoxRespawn;
+          G.fx.boxBreak(box.x, box.y, `hsl(${(race.time * 4 + box.x) % 360},80%,55%)`);
+          G.fx.sparkle(box.x, box.y, "#fff080");
           if (!c.item) {
             c.item = roll(c);
             if (c.human) G.fx.text(c.x, c.y - 34, G.ITEMS[c.item].name, G.ITEMS[c.item].color);
