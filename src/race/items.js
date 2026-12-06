@@ -30,6 +30,11 @@
   function explode(race, b) {
     G.fx.explosion(b.x, b.y);
     if (G.cam && race.cars.some(c => c.human && Math.hypot(c.x - b.x, c.y - b.y) < 260)) G.cam.shake(6);
+    // 爆風は岩も壊す（近いほど強く）
+    for (const r of race.track.rocks) {
+      const d = Math.hypot(r.x - b.x, r.y - b.y);
+      if (r.level === b.level && d < 110) G.battle.hitRock(race, r, 3.5 * (1 - d / 160), b.owner);
+    }
     for (const c of race.cars) {
       if (c.finished || c.crashed > 0 || c.air > 0 || race.track.level(c) !== b.level) continue;
       const dx = c.x - b.x, dy = c.y - b.y, d = Math.hypot(dx, dy);

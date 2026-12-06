@@ -42,6 +42,7 @@ window.GAME = {};
     specialMax: 100,          // スペシャルゲージ最大値
     specialDuration: 90,      // スペシャル（バトルダッシュ）の時間
     itemBoxRespawn: 360,      // アイテムボックスの再出現
+    rockRespawn: 900,         // 壊れた岩の復活（15秒）
   };
 
   // 得点：レース順位pt ＋ KOボーナス
@@ -50,7 +51,7 @@ window.GAME = {};
 
   G.COURSE_RES = 20;          // ウェイポイント1区間あたりの補間点数
   G.ROAD_SCALE = 1.35;        // 道幅の倍率（コースデータの w にかける）
-  G.SPEED_SCALE = 0.65;       // 全体のスピード倍率（最高速・加速にかける）
+  G.SPEED_SCALE = 0.6;        // 全体のスピード倍率（最高速・加速にかける）
 
   // 擬似立体（見た目だけ。ルールには影響しない）
   G.BODY = {

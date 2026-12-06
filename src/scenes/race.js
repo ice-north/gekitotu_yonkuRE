@@ -13,7 +13,7 @@
   function drawLevel(ctx, race, level) {
     const t = race.track;
     race.oils.forEach(o => { if (o.level === level) G.drawOil(ctx, o); });
-    t.rocks.forEach(r => { if (r.level === level) G.drawRock(ctx, r); });
+    t.rocks.forEach(r => { if (r.level === level) G.drawRock(ctx, r, race.time); });
     t.boxes.forEach(b => { if (b.level === level && b.respawn <= race.time) G.drawBox(ctx, b, race.time); });
     const here = race.cars.filter(c => !c.finished && t.level(c) === level);
     here.forEach(c => G.drawCarShadow(ctx, c));            // 影を先に（ジャンプ中の車の影も地面に）

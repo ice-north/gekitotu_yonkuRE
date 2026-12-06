@@ -30,6 +30,21 @@
         parts.push({ x, y, vx: Math.cos(a) * 1.2, vy: Math.sin(a) * 1.2, life: 18, max: 18, size: 4, color: "rgba(200,190,170,0.8)" });
       }
     },
+    // 岩が砕けた：小さな石の塊と1ドットの砂粒が飛び散る
+    rubble(x, y) {
+      const cols = ["#9a6a34", "#c08848", "#6a4a24", "#3a2a18", "#d8b078"];
+      for (let i = 0; i < 16; i++) {
+        const a = Math.random() * Math.PI * 2, v = 1 + Math.random() * 3;
+        parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 30 + Math.random() * 25, max: 55,
+          size: 2 + Math.floor(Math.random() * 3), color: cols[i % cols.length] });
+      }
+      for (let i = 0; i < 30; i++) {
+        const a = Math.random() * Math.PI * 2, v = 0.5 + Math.random() * 3.5;
+        parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 25 + Math.random() * 30, max: 55,
+          size: 1, color: cols[i % cols.length] });
+      }
+      parts.push({ x, y, life: 14, max: 14, ring: 40, color: "#d8c0a0" });
+    },
     text(x, y, text, color) { parts.push({ x, y, vy: -0.6, vx: 0, life: 55, max: 55, text, color }); },
     update() {
       for (const p of parts) {
@@ -100,13 +115,22 @@
   // 影（車より先に、同じ高さの全車ぶんまとめて描く）
   G.drawCarShadow = function (ctx, c) {
     if (c.finished) return;
-    const img = G.assets.carShade(c.carIdx, c.colorIdx, "shadow");
-    if (!img) return;
-    // 地面にいるときは車の真下（わずかに右下）に濃く。ジャンプで高いほど右下へ離れて薄く小さく
-    const S = G.BODY.scale, p = pose(c), s = S * (1.04 - Math.min(0.25, p.z * 0.006));
-    ctx.globalAlpha = 0.42 * Math.max(0.35, 1 - p.z / 50);
-    layer(ctx, img, 0, p.x + 1 + p.z * 0.45, p.y + 2 + p.z * 0.7, c.angle, s, s);
-    ctx.globalAlpha = 1;
+    // 接地影：車の真下にぴったり付いた、ふちがぼやけた楕円（ずらさない）。
+    // ジャンプ中も影は地面に残り、高いほど小さく薄くなる（車体が上へ離れて高さが伝わる）
+    const S = G.BODY.scale, p = pose(c);
+    const k = Math.max(0.55, 1 - p.z * 0.02), a = 0.55 * Math.max(0.3, 1 - p.z / 30);
+    const len = 22 * S * k, wid = 18 * S * k;   // 前後・左右の半径（車の大きさに合わせる）
+    ctx.save();
+    ctx.translate(p.x, p.y + 1);
+    ctx.rotate(c.angle);
+    ctx.scale(len, wid);
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    g.addColorStop(0, `rgba(0,0,0,${a})`);
+    g.addColorStop(0.65, `rgba(0,0,0,${a * 0.75})`);
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(0, 0, 1, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
   };
 
   const SIDE_TONES = ["side0", "side1", "side2"];   // 下ほど暗く、上ほど明るい側面
@@ -183,10 +207,28 @@
     ctx.drawImage(img, x - img.width * scale / 2, y - img.height * scale / 2, img.width * scale, img.height * scale);
   }
   G.drawSprite = sprite;
-  G.drawRock = function (ctx, r) {
+  // 岩：削れるとヒビが増え、当たった瞬間に揺れる。壊れている間は描かない（復活時はふわっと現れる）
+  G.drawRock = function (ctx, r, time) {
+    if (r.broken) return;
+    const k = r.appear == null ? 1 : r.appear;
+    const shake = time != null && time - r.hitAt < 10 ? Math.sin((time - r.hitAt) * 2.5) * 2 : 0;
+    const x = r.x + shake, y = r.y;
+    ctx.globalAlpha = k;
     ctx.fillStyle = "rgba(0,0,0,0.35)";
-    ctx.beginPath(); ctx.ellipse(r.x + 4, r.y + 6, 17, 13, 0, 0, Math.PI * 2); ctx.fill();
-    sprite(ctx, "rock", r.x, r.y, 1.15);
+    ctx.beginPath(); ctx.ellipse(r.x + 1, r.y + 3, 16 * k, 12 * k, 0, 0, Math.PI * 2); ctx.fill();
+    sprite(ctx, "rock", x, y, 1.15 * (0.6 + 0.4 * k));
+    // ヒビ（耐久が減るほど増える）
+    const lost = r.maxHp ? 1 - r.hp / r.maxHp : 0;
+    if (lost > 0.2) {
+      ctx.fillStyle = "#1a1008";
+      const px = (dx, dy, w, h) => ctx.fillRect(Math.round(x + dx), Math.round(y + dy), w, h);
+      px(-6, -8, 2, 2); px(-4, -6, 2, 2); px(-3, -4, 2, 2); px(-1, -2, 2, 2); px(-2, 0, 2, 2);  // 1本目
+      if (lost > 0.55) {
+        px(5, -6, 2, 2); px(4, -3, 2, 2); px(6, -1, 2, 2); px(4, 2, 2, 2); px(5, 5, 2, 2);       // 2本目
+        px(-7, 3, 2, 2); px(-5, 4, 2, 2); px(-3, 6, 2, 2);
+      }
+    }
+    ctx.globalAlpha = 1;
   };
   G.drawOil = function (ctx, o) {
     ctx.globalAlpha = Math.min(1, o.ttl / 60);

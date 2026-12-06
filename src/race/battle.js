@@ -78,18 +78,49 @@
       }
     },
 
-    // 岩（障害物）
+    // 岩をけずる（amount=削る量）。0になったら壊れて破片が飛び散る。壊したら true
+    hitRock(race, r, amount, by) {
+      if (r.broken) return false;
+      r.hp -= amount;
+      r.hitAt = race.time;
+      G.fx.sparks(r.x, r.y, 0.6);
+      if (r.hp > 0) return false;
+      r.broken = true;
+      r.respawnAt = race.time + R.rockRespawn;
+      G.fx.rubble(r.x, r.y);
+      if (by) {
+        by.special = Math.min(R.specialMax, by.special + 10);
+        G.fx.text(r.x, r.y - 24, "BREAK!", "#e0c080");
+      }
+      return true;
+    },
+
+    // 岩（障害物）：ぶつかると弾かれる。強く当てると削れて、壊せる
     hazards(race) {
+      // 壊れた岩の復活（車が上にいる間は待つ）と、出現アニメ
+      for (const r of race.track.rocks) {
+        if (r.appear < 1) r.appear = Math.min(1, r.appear + 1 / 30);
+        if (!r.broken || race.time < r.respawnAt) continue;
+        if (race.cars.some(c => !c.finished && Math.hypot(c.x - r.x, c.y - r.y) < r.r + 24)) continue;
+        Object.assign(r, { broken: false, hp: r.maxHp, appear: 0 });
+      }
       for (const c of race.cars) {
         if (c.finished || c.crashed > 0 || c.air > 0) continue;
         const lv = race.track.level(c);
         for (const r of race.track.rocks) {
-          if (r.level !== lv) continue;
+          if (r.level !== lv || r.broken) continue;
           const dx = c.x - r.x, dy = c.y - r.y, d = Math.hypot(dx, dy), min = r.r + radius() - 2;
           if (d >= min || d < 0.001) continue;
           const nx = dx / d, ny = dy / d;
+          const vd = -(c.vx * nx + c.vy * ny);             // 岩へ向かう速さ
+          // スター・バトルダッシュ中は一撃で粉砕して、そのまま走り抜ける
+          if (c.star > 0 || c.specialTime > 0) { this.hitRock(race, r, 99, c); continue; }
+          // 強く当てると削れる（速いほど・攻撃力が高いほど）。壊れたら弾かれずに突き抜ける
+          if (vd > 0.8) {
+            const dmg = vd * (0.5 + c.attack * 0.06) / G.SPEED_SCALE * 0.6;
+            if (this.hitRock(race, r, dmg, c)) { c.speed *= 0.8; shakeBody(c, nx, ny, vd * 2); continue; }
+          }
           c.x = r.x + nx * min; c.y = r.y + ny * min;
-          const vd = -(c.vx * nx + c.vy * ny);
           if (vd > 0) { c.vx += nx * vd * 1.4; c.vy += ny * vd * 1.4; }
           if (vd > 0.5) shakeBody(c, nx, ny, vd * 1.5);
           if (vd > 1.5) {

@@ -94,7 +94,8 @@
         if (Math.abs(lat - laneGoal) < 0.45) laneGoal = lat > 0 ? lat - 0.7 : lat + 0.7;
       };
       race.oils.forEach(o => { if (o.owner !== c) avoid(o.x, o.y, o.level); });
-      t.rocks.forEach(r => avoid(r.x, r.y, r.level));
+      // 岩：自分が強い状態（スター・バトルダッシュ）なら避けずに砕く
+      if (!(c.star > 0 || c.specialTime > 0)) t.rocks.forEach(r => { if (!r.broken) avoid(r.x, r.y, r.level); });
       race.bombs.forEach(b => { if (b.owner !== c) avoid(b.x, b.y, b.level); });
 
       ai.lane += (clamp(laneGoal, -0.85, 0.85) - ai.lane) * (ramming ? 0.12 : 0.06);

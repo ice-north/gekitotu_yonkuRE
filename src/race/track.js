@@ -64,7 +64,8 @@
     });
     this.rocks = (course.rocks || []).map(r => {
       const o = this.offsetPoint(atIdx(r.at), r.lat);
-      return { x: o.x, y: o.y, level: o.level, r: 17 };
+      // 壊せる岩：hp が 0 で壊れ、しばらくすると元の場所に復活する
+      return { x: o.x, y: o.y, level: o.level, r: 17, hp: 3, maxHp: 3, broken: false, respawnAt: 0, hitAt: -99, appear: 1 };
     });
   }
   const T = Track.prototype;
