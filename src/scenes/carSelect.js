@@ -55,61 +55,53 @@
       const s = sel(), d = G.CARS[s.car];
       ui.header(ctx, "MACHINE SELECT");
       if (G.session.mode === "vs") {
-        ctx.fillStyle = player === 0 ? FC.RED : "#3070e8"; ctx.fillRect(30, 14, 64, 32);
-        ui.text(ctx, (player + 1) + "P", 62, 38, FC.WHITE, 18, "center");
+        const pc = player === 0 ? FC.RED : "#3070e8";
+        ctx.save(); ui.roundRect(ctx, 30, 20, 64, 30, 15); ctx.fillStyle = pc; ctx.shadowColor = pc; ctx.shadowBlur = 12; ctx.fill(); ctx.restore();
+        ui.text(ctx, (player + 1) + "P", 62, 42, "#ffffff", 18, "center");
       }
-      ui.text(ctx, "No." + String(s.car + 1).padStart(2, "0"), G.W - 60, 38, FC.YELLOW, 16, "center");
+      ui.text(ctx, "No." + String(s.car + 1).padStart(2, "0"), G.W - 60, 42, G.UI.gold, 14, "center");
 
-      // 左：マシン
-      ctx.fillStyle = "#12121f"; ctx.fillRect(40, 80, 520, 430);
-      ctx.strokeStyle = "#2a2a4a"; ctx.lineWidth = 2; ctx.strokeRect(40, 80, 520, 430);
-      ui.shadowText(ctx, d.name, 300, 122, FC.YELLOW, 22, "center");
-      ctx.fillStyle = "#606060"; ctx.fillRect(100, 145, 400, 260);
-      ctx.fillStyle = "#707070";
-      for (let gx = 100; gx < 500; gx += 16) for (let gy = 145; gy < 405; gy += 16) ctx.fillRect(gx, gy, 1, 1);
-      const fr = Math.floor(t / 8) % 2;
-      ctx.globalAlpha = 0.3; ui.carSprite(ctx, s.car, s.color, 308, 283, 4, fr); ctx.globalAlpha = 1;
-      ui.carSprite(ctx, s.car, s.color, 300, 275, 4, fr);
-      ctx.strokeStyle = FC.CYAN; ctx.strokeRect(100, 145, 400, 260);
+      // 左：マシン（台座の上でゆっくり回る）
+      ui.panel(ctx, 40, 86, 520, 424, {});
+      ui.shadowText(ctx, d.name, 300, 130, G.UI.gold, 26, "center");
+      ui.showcase(ctx, s.car, s.color, 300, 300, 4.6);
 
-      ui.text(ctx, "BODY COLOR", 300, 432, colorMode ? FC.YELLOW : "#606080", 12, "center");
-      const bw = 28, sx = 300 - G.BODY_COLORS.length * bw / 2;
+      ui.text(ctx, "BODY COLOR", 300, 432, colorMode ? G.UI.gold : G.UI.dim, 12, "center");
+      const bw = 30, sx = 300 - G.BODY_COLORS.length * bw / 2;
       G.BODY_COLORS.forEach((bc, i) => {
-        ctx.fillStyle = bc.color; ctx.fillRect(sx + i * bw + 2, 442, bw - 4, 20);
-        if (i === s.color) { ctx.strokeStyle = FC.YELLOW; ctx.lineWidth = 3; ctx.strokeRect(sx + i * bw, 440, bw, 24); }
+        const cx = sx + i * bw + bw / 2, on = i === s.color;
+        ctx.save();
+        if (on) { ctx.shadowColor = bc.color; ctx.shadowBlur = 12; }
+        const g = ctx.createRadialGradient(cx - 3, 449, 1, cx, 452, 11);
+        g.addColorStop(0, ui.mix(bc.color, "#ffffff", 0.5)); g.addColorStop(1, bc.color);
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, 452, on ? 11 : 9, 0, Math.PI * 2); ctx.fill();
+        if (on) { ctx.strokeStyle = G.UI.goldHi; ctx.lineWidth = 2; ctx.stroke(); }
+        ctx.restore();
       });
       ui.text(ctx, G.BODY_COLORS[s.color].name + (colorMode ? "  ◀▶でへんこう" : "  C / Xボタン:カラー"),
         300, 492, colorMode ? FC.CYAN : "#505070", 14, "center");
 
       // 右：性能（順に伸びるバー）
-      ctx.fillStyle = "#12121f"; ctx.fillRect(580, 80, 580, 430);
-      ctx.strokeStyle = "#2a2a4a"; ctx.strokeRect(580, 80, 580, 430);
-      ui.text(ctx, "PARAMETERS", 870, 112, FC.WHITE, 14, "center");
+      ui.panel(ctx, 580, 86, 580, 424, {});
+      ui.text(ctx, "PARAMETERS", 870, 118, G.UI.gold, 13, "center");
       PARAMS.forEach(([key, jp, col], i) => {
         const y = 130 + i * 50, v = d[key];
         const k = Math.max(0, Math.min(1, (anim - i * 3) / 15)), e = 1 - Math.pow(1 - k, 3);
         ctx.globalAlpha = e; ui.text(ctx, jp, 610, y + 25, "#9090a0", 16); ctx.globalAlpha = 1;
-        ctx.fillStyle = "#1a1a2a"; ctx.fillRect(760, y + 8, 300, 24);
-        ctx.fillStyle = col; ctx.fillRect(760, y + 8, 300 * v / 10 * e, 24);
-        ctx.strokeStyle = "#0a0a12"; ctx.lineWidth = 2;
-        for (let q = 1; q < 10; q++) { ctx.beginPath(); ctx.moveTo(760 + q * 30, y + 8); ctx.lineTo(760 + q * 30, y + 32); ctx.stroke(); }
+        for (let q = 0; q < 10; q++) ui.cell(ctx, 760 + q * 30, y + 10, 26, 20, col, q < Math.round(v * e) ? "on" : "off");
         ui.text(ctx, Math.round(v * e), 1080, y + 28, col, 18);
       });
       // ひとことタイプ
       const type = d.attack + d.durability >= 14 ? "つぶし屋タイプ" : d.speed >= 8 ? "スピードタイプ" : d.handling >= 8 ? "テクニックタイプ" : "バランスタイプ";
-      ui.text(ctx, type, 870, 500, FC.YELLOW, 18, "center");
+      ui.title(ctx, type, 870, 494, G.UI.gold, 22, "center");
 
       // 下：一覧
-      ctx.fillStyle = "#101018"; ctx.fillRect(0, 525, G.W, 320);
-      ctx.fillStyle = FC.CYAN; ctx.fillRect(0, 525, G.W, 1);
+      ui.panel(ctx, 20, 528, G.W - 40, 312, { flat: true });
       const tw = 78, x0 = (G.W - COLS * tw) / 2;
       G.CARS.forEach((c, i) => {
         const x = x0 + (i % COLS) * tw + tw / 2, y = 590 + Math.floor(i / COLS) * 120;
         const isSel = i === s.car;
-        if (isSel) {
-          ctx.fillStyle = `rgba(248,216,0,${0.3 + Math.sin(t * 0.1) * 0.2})`; ctx.fillRect(x - 33, y - 38, 66, 76);
-          ctx.strokeStyle = FC.YELLOW; ctx.lineWidth = 2; ctx.strokeRect(x - 33, y - 38, 66, 76);
-        }
+        if (isSel) ui.panel(ctx, x - 34, y - 40, 68, 80, { selected: true, accent: G.UI.gold });
         ctx.globalAlpha = isSel ? 1 : 0.55;
         ui.carSprite(ctx, i, isSel ? s.color : 1, x, y, 1.5, 0);
         ctx.globalAlpha = 1;

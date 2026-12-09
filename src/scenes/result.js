@@ -62,12 +62,17 @@
       ["POS", "", "MACHINE", "TIME", "KO", "じゅんい", "KO", "TOTAL"].forEach((h, i) =>
         ui.text(ctx, h, cols[i], 150, FC.GRAY, 12, i >= 3 ? "center" : "left"));
       rows.forEach((r, i) => {
-        if (t < 20 + i * 10) return;
+        // 下位から順に右から滑り込むカード。1位は金色に光る
+        const k = Math.max(0, Math.min(1, (t - 12 - (rows.length - 1 - i) * 7) / 16));
+        if (k <= 0) return;
+        const e = 1 - Math.pow(1 - k, 3), dx = (1 - e) * 260;
         const y = 200 + i * 80, c = r.car;
-        ctx.fillStyle = c.human ? "rgba(200,48,40,0.18)" : "rgba(255,255,255,0.04)";
-        ctx.fillRect(60, y - 40, G.W - 120, 70);
-        ui.shadowText(ctx, `${i + 1}`, cols[0], y + 8, i === 0 ? FC.YELLOW : FC.WHITE, 34);
-        ui.carSprite(ctx, c.carIdx, c.colorIdx, cols[1] + 30, y - 5, 1.25, 0);
+        ctx.save();
+        ctx.globalAlpha = e;
+        ctx.translate(dx, 0);
+        ui.panel(ctx, 60, y - 40, G.W - 120, 70, i === 0 ? { selected: true, accent: G.UI.gold } : c.human ? { accent: G.playerColor(c) } : { flat: true });
+        ui.shadowText(ctx, `${i + 1}`, cols[0], y + 12, i === 0 ? G.UI.gold : i < 3 ? "#d8e4f0" : "#9aa3b8", 40);
+        ui.showcase(ctx, c.carIdx, c.colorIdx, cols[1] + 30, y - 2, 1.5, { pedestal: false, angle: -Math.PI / 2 });
         ui.text(ctx, G.labelOf(c), cols[2], y - 10, c.human ? G.playerColor(c) : FC.GRAY, 14);
         ui.text(ctx, c.name, cols[2], y + 16, FC.WHITE, 15);
         const time = r.time != null ? (r.time - G.RULES.countdown) / 60 : null;
@@ -75,14 +80,15 @@
         ui.text(ctx, r.kos, cols[4], y + 8, FC.PINK, 18, "center");
         ui.text(ctx, "+" + r.racePts, cols[5], y + 8, FC.WHITE, 16, "center");
         ui.text(ctx, "+" + r.koPts, cols[6], y + 8, FC.PINK, 16, "center");
-        ui.shadowText(ctx, r.points + "pt", cols[7], y + 10, FC.YELLOW, 22, "center");
+        ui.shadowText(ctx, r.points + "pt", cols[7], y + 10, G.UI.gold, 26, "center");
+        ctx.restore();
       });
       if (reward) {
         const r = reward, y = 690;
-        ui.window(ctx, 200, y, G.W - 400, 130, r.league.color, "#0c0c16");
+        ui.panel(ctx, 200, y, G.W - 400, 130, { selected: true, accent: r.league.color });
         ui.text(ctx, `${r.league.name}リーグ  ${r.rank + 1}位` + (r.newBest ? "  ベスト更新！" : ""), 230, y + 34, r.league.color, 18);
         ui.text(ctx, `じゅんい賞金 ${r.prize} G   KO賞金 ${r.koPrize} G（${r.kos}回）`, 230, y + 66, FC.WHITE, 17);
-        ui.shadowText(ctx, `+${r.prize + r.koPrize} G`, G.W - 230, y + 70, FC.YELLOW, 36, "right");
+        ui.shadowText(ctx, `+${Math.round((r.prize + r.koPrize) * Math.min(1, Math.max(0, (t - 50) / 40)))} G`, G.W - 230, y + 72, G.UI.gold, 40, "right");   // 数字がカウントアップ
         ui.text(ctx, `しょじきん ${G.career.data.money} G`, G.W - 230, y + 104, FC.GRAY, 15, "right");
         if (r.unlocked) {
           const txt = r.unlocked === "champion" ? "★ 全リーグ制覇！ チャンピオン！ ★" : `${r.unlocked}リーグが ひらいた！`;

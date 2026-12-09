@@ -172,11 +172,27 @@
       }
       const b = overlay.banner;
       if (b) {
-        const k = b.t < 15 ? b.t / 15 : b.t > 90 ? (110 - b.t) / 20 : 1;
-        const x = b.t < 15 ? G.W * (1 - k) : b.t > 90 ? -G.W * (1 - k) : 0;
-        ctx.fillStyle = "rgba(0,0,0,0.65)"; ctx.fillRect(x, G.H / 2 - 120, G.W, 70);
-        ctx.fillStyle = b.color; ctx.fillRect(x, G.H / 2 - 120, G.W, 4); ctx.fillRect(x, G.H / 2 - 54, G.W, 4);
-        G.ui.shadowText(ctx, b.text, x + G.W / 2, G.H / 2 - 72, b.color, 44, "center");
+        // リボン：中央から左右へ開き、文字は光りながら定位置へ。消えるときは薄れて上へ
+        const open = Math.min(1, b.t / 12), e = 1 - Math.pow(1 - open, 3);
+        const fade = b.t > 90 ? (110 - b.t) / 20 : 1, cy = G.H / 2 - 90 - (1 - fade) * 20;
+        const half = G.W / 2 * e;
+        ctx.save();
+        ctx.globalAlpha = fade;
+        const g = ctx.createLinearGradient(G.W / 2 - half, 0, G.W / 2 + half, 0);
+        g.addColorStop(0, "rgba(6,8,18,0)"); g.addColorStop(0.2, "rgba(6,8,18,0.82)");
+        g.addColorStop(0.8, "rgba(6,8,18,0.82)"); g.addColorStop(1, "rgba(6,8,18,0)");
+        ctx.fillStyle = g; ctx.fillRect(G.W / 2 - half, cy - 38, half * 2, 76);
+        const lg = ctx.createLinearGradient(G.W / 2 - half, 0, G.W / 2 + half, 0);
+        lg.addColorStop(0, G.ui.rgba(b.color, 0)); lg.addColorStop(0.5, G.ui.rgba(b.color, 1)); lg.addColorStop(1, G.ui.rgba(b.color, 0));
+        ctx.fillStyle = lg; ctx.fillRect(G.W / 2 - half, cy - 38, half * 2, 2); ctx.fillRect(G.W / 2 - half, cy + 36, half * 2, 2);
+        // 文字の後ろの光
+        const fl = ctx.createRadialGradient(G.W / 2, cy, 0, G.W / 2, cy, 260);
+        fl.addColorStop(0, G.ui.rgba(b.color, 0.28 * (b.t < 20 ? 2 - b.t / 20 : 1))); fl.addColorStop(1, G.ui.rgba(b.color, 0));
+        ctx.fillStyle = fl; ctx.fillRect(G.W / 2 - 260, cy - 38, 520, 76);
+        const sc = 1 + Math.max(0, 1 - b.t / 10) * 0.35;
+        ctx.translate(G.W / 2, cy + 16); ctx.scale(sc, sc);
+        G.ui.title(ctx, b.text, 0, 0, b.color, 46, "center");
+        ctx.restore();
       }
     },
   };
@@ -307,7 +323,7 @@
     }
     ctx.restore();
     ctx.globalAlpha = 1;
-    if (crashed) return;
+    if (crashed || c.showcase) return;               // 展示用（メニューの車）はHPバーなし
 
     // HPバーとタグ（車体の高さに合わせて上下）
     const top = p.y - p.z - p.h + 22 * (1 - S), bw = 36, hpR = c.hp / G.RULES.maxHp;

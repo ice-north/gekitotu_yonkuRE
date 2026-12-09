@@ -147,6 +147,11 @@
     }
 
     // 5. 漂う光の粒（ピントが合っている）と、手前の玉ボケ
+    particles(ctx);
+    ctx.restore();
+  }
+
+  function particles(ctx) {
     ctx.globalCompositeOperation = "lighter";
     for (let i = 0; i < motes.length; i++) {
       const m = motes[i];
@@ -163,6 +168,20 @@
       ctx.globalAlpha = b.a * (0.7 + 0.3 * Math.sin(t * 0.02 + b.ph));
       ctx.drawImage(glow, b.x - b.r, b.y - b.r, b.r * 2, b.r * 2);
     }
+  }
+
+  // メニュー画面の背景用：光の筋・光の粒・玉ボケ・ビネット（HD-2DのON/OFFに関係なく使う）
+  function ambient(ctx, tt) {
+    if (!ready) init();
+    t++;
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    ctx.globalAlpha = 0.5 + Math.sin(tt * 0.01) * 0.15;
+    ctx.drawImage(rays, Math.sin(tt * 0.004) * 24, 0);
+    particles(ctx);
+    ctx.globalCompositeOperation = "multiply";
+    ctx.globalAlpha = 1;
+    ctx.drawImage(vignette, 0, 0);
     ctx.restore();
   }
 
@@ -184,7 +203,7 @@
 
   G.hd2d = {
     get on() { return on; },
-    apply, bake,
+    apply, bake, ambient,
     toggle() {
       on = !on;
       try { localStorage.setItem("hd2d", on ? "1" : "0"); } catch (e) { /* 保存できなくても切り替えは効く */ }

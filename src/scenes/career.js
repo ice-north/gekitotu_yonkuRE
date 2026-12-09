@@ -159,7 +159,7 @@
       const d = career.data;
       // 上：マシンと所持金
       ui.window(ctx, 60, 80, G.W - 120, 150, FC.CYAN, "#0c0c16");
-      ui.carSprite(ctx, d.car, d.color, 150, 155, 2.2, Math.floor(t / 12) % 2);
+      ui.showcase(ctx, d.car, d.color, 150, 162, 1.9, { pedestal: false });
       ui.shadowText(ctx, G.CARS[d.car].name, 240, 130, FC.WHITE, 24);
       const ups = STATS.reduce((s, k) => s + d.up[k], 0);
       const upMax = STATS.reduce((s, k) => s + career.capOf(k) - G.CARS[d.car][k], 0);   // 上限は車ごと（オフロードは10まで）

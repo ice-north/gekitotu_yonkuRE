@@ -32,7 +32,9 @@
       ui.header(ctx, isFree() ? "FREE RUN - COURSE" : "COURSE SELECT");
       const courses = list(), idx = getIdx(), c = courses[idx], tr = trackOf(c);
       const art = G.courseArt.get(tr);
-      const pw = 640, ph = 480, px = (G.W - pw) / 2, py = 80;
+      ui.setBackdrop(G.COURSES.indexOf(c));            // 背景もそのコースのジオラマに
+      const pw = 640, ph = 480, px = (G.W - pw) / 2, py = 84;
+      ui.panel(ctx, px - 10, py - 10, pw + 20, ph + 20, { accent: G.UI.gold });
       ctx.drawImage(art.base, px, py, pw, ph);
       if (art.bridge) ctx.drawImage(art.bridge, px, py, pw, ph);
       const k = pw / G.W;
@@ -40,7 +42,6 @@
       tr.rocks.forEach(r => G.drawRock(ctx, r));
       tr.boxes.forEach(b => G.drawBox(ctx, b, t));
       ctx.restore();
-      ctx.strokeStyle = FC.CYAN; ctx.lineWidth = 2; ctx.strokeRect(px, py, pw, ph);
 
       ui.window(ctx, 200, 580, G.W - 400, 150, FC.YELLOW);
       ui.shadowText(ctx, c.name, G.W / 2, 625, FC.YELLOW, 30, "center");
@@ -51,8 +52,8 @@
       const bw = Math.min(170, Math.floor((G.W - 20) / courses.length)), x0 = (G.W - courses.length * bw) / 2;
       courses.forEach((cc, i) => {
         const x = x0 + i * bw, sel = i === idx;
-        if (sel) { ctx.fillStyle = FC.YELLOW; ctx.fillRect(x + 4, 750, bw - 8, 34); }
-        ui.text(ctx, `${i + 1}. ${cc.name}`, x + bw / 2, 773, sel ? FC.BLACK : FC.GRAY, 12, "center");
+        ui.panel(ctx, x + 4, 748, bw - 8, 38, sel ? { selected: true, accent: G.UI.gold } : { flat: true });
+        ui.text(ctx, `${i + 1}. ${cc.name}`, x + bw / 2, 772, sel ? G.UI.gold : G.UI.dim, 11, "center");
       });
       ui.footer(ctx, "◀▶:コース  Enter:スタート  ESC:もどる");
     },

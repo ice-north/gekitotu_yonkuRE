@@ -135,7 +135,7 @@
         ui.window(ctx, x, y, 300, 110, p ? col : "#2a2a3a", "#0f0f18");
         ui.shadowText(ctx, (s + 1) + "P", x + 18, y + 40, p ? col : "#404050", 26);
         if (p) {
-          ui.carSprite(ctx, p.car, p.color, x + 250, y + 55, 1.4, Math.floor(t / 10) % 2);
+          ui.showcase(ctx, p.car, p.color, x + 245, y + 60, 1.5, { pedestal: false });
           ui.text(ctx, G.CARS[p.car].name.replace("BATTLE ", "").replace("BATLE ", ""), x + 18, y + 72, FC.WHITE, 14);
           if (p.id === "host") ui.text(ctx, "ホスト", x + 18, y + 96, FC.YELLOW, 12);
           if (p.id === (on.isHost ? "host" : net.myId)) ui.text(ctx, "あなた", x + 80, y + 96, FC.CYAN, 12);

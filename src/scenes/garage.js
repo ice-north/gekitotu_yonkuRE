@@ -31,28 +31,27 @@
       ui.header(ctx, "GARAGE");
       const d = cr.data, s = cr.stats();
       // 左：マシン
-      ui.window(ctx, 40, 80, 340, 420, FC.CYAN, "#0c0c16");
-      ui.shadowText(ctx, G.CARS[d.car].name.replace("BATTLE ", "").replace("BATLE ", ""), 210, 125, FC.WHITE, 20, "center");
-      ctx.save();
-      if (flash > 0) { ctx.globalAlpha = 0.4 + 0.6 * Math.abs(Math.sin(flash * 0.4)); }
-      ui.carSprite(ctx, d.car, d.color, 210, 290, 4.2, Math.floor(t / 10) % 2);
-      ctx.restore();
-      ui.text(ctx, "しょじきん", 210, 445, FC.GRAY, 14, "center");
-      ui.shadowText(ctx, `${d.money} G`, 210, 482, FC.YELLOW, 30, "center");
+      ui.panel(ctx, 40, 86, 340, 414, {});
+      ui.shadowText(ctx, G.CARS[d.car].name.replace("BATTLE ", "").replace("BATLE ", ""), 210, 134, G.UI.gold, 26, "center");
+      ui.showcase(ctx, d.car, d.color, 210, 310, 3.8);
+      if (flash > 0) {                       // パワーアップした瞬間：台座から光が立ちのぼる
+        const a = flash / 30, g = ctx.createRadialGradient(210, 290, 0, 210, 290, 160);
+        g.addColorStop(0, `rgba(255,240,190,${0.55 * a})`); g.addColorStop(1, "rgba(255,240,190,0)");
+        ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.fillStyle = g; ctx.fillRect(50, 130, 320, 320); ctx.restore();
+      }
+      ui.text(ctx, "しょじきん", 210, 438, G.UI.dim, 14, "center");
+      ui.shadowText(ctx, `${d.money} G`, 210, 482, G.UI.gold, 34, "center");
 
       // 右：項目
-      ui.window(ctx, 400, 80, G.W - 440, 560, FC.YELLOW, "#0c0c16");
+      ui.panel(ctx, 400, 86, G.W - 440, 554, {});
       cr.STATS.forEach((k, i) => {
         const y = 125 + i * 66, sel = i === idx;
-        if (sel) { ctx.fillStyle = "rgba(248,216,0,0.12)"; ctx.fillRect(410, y - 28, G.W - 460, 60); }
-        ui.text(ctx, cr.STAT_JP[k], 430, y, sel ? FC.YELLOW : FC.WHITE, 18);
+        if (sel) ui.panel(ctx, 412, y - 30, G.W - 464, 62, { selected: true, accent: G.UI.gold });
+        ui.text(ctx, cr.STAT_JP[k], 430, y, sel ? G.UI.gold : G.UI.text, 18);
         // バー：もとの値＋パワーアップ分（明るく）＋上限まで（枠）
         const base = G.CARS[d.car][k], cap = cr.capOf(k);
         for (let v = 0; v < cr.STAT_MAX; v++) {
-          const x = 560 + v * 26;
-          ctx.fillStyle = v < base ? COLORS[k] : v < s[k] ? "#ffffff" : v < cap ? "#2a2a3a" : "#121218";
-          ctx.fillRect(x, y - 16, 22, 18);
-          if (v >= base && v < s[k]) { ctx.fillStyle = COLORS[k]; ctx.fillRect(x + 3, y - 13, 16, 12); }
+          ui.cell(ctx, 560 + v * 26, y - 16, 22, 18, COLORS[k], v < base ? "on" : v < s[k] ? "up" : v < cap ? "room" : "off");
         }
         ui.text(ctx, String(s[k]), 885, y, COLORS[k], 18);
         const can = cr.canUp(k), cost = cr.upCost(k);
@@ -65,7 +64,7 @@
       ui.shadowText(ctx, "もどる", 760, yb + 4, selB ? FC.YELLOW : FC.WHITE, 20, "center");
 
       if (msg) ui.text(ctx, msg, 210, 560, flash > 0 ? FC.GREEN : FC.CYAN, 18, "center");
-      ui.text(ctx, "白いマス＝パワーアップした分", 210, 600, FC.GRAY, 13, "center");
+      ui.text(ctx, "光るマス＝パワーアップした分　うすいマス＝のびしろ", 210, 600, G.UI.dim, 12, "center");
       ui.footer(ctx, "▲▼:えらぶ  Enter:パワーアップ  ESC:もどる");
     },
   });

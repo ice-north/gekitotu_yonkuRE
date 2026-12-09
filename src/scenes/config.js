@@ -43,7 +43,7 @@
         G.input.padCount() ? FC.GREEN : FC.GRAY, 16, "center");
       ROWS.forEach(([key, label], i) => {
         const y = 150 + i * 46, sel = i === idx;
-        if (sel) { ctx.fillStyle = "rgba(248,216,0,0.15)"; ctx.fillRect(250, y - 30, 700, 42); }
+        if (sel) ui.panel(ctx, 250, y - 31, 700, 44, { selected: true, accent: G.UI.gold });
         ui.text(ctx, label, 290, y, sel ? FC.YELLOW : FC.WHITE, 20);
         if (pc[key] || G.input.ACTIONS.includes(key)) {
           const txt = sel && waiting ? (t % 30 < 15 ? "ボタンをおしてね" : "") : bindText(pc[key]);
