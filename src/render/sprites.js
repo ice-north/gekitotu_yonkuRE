@@ -221,6 +221,17 @@
     ctx.restore();
   }
 
+  // 1枚絵（スライス）用
+  function layer1(ctx, img, x, y, ang, sx, sy) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(ang + Math.PI / 2);
+    ctx.scale(sx, sy);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(img, -img.width / 2, -img.height / 2);
+    ctx.restore();
+  }
+
   // 車体の姿勢（クラッシュ中は少し傾いた残骸）
   function pose(c) {
     const B = G.BODY, b = c.body, H = B.layers * B.layerStep * B.scale;
@@ -268,14 +279,12 @@
     ctx.restore();
   };
 
-  const SIDE_TONES = ["side0", "side1", "side2"];   // 下ほど暗く、上ほど明るい側面
 
   G.drawCar = function (ctx, c, race) {
     if (c.finished) return;
     const img = G.assets.car(c.carIdx, c.colorIdx);
-    const sides = SIDE_TONES.map(k => G.assets.carShade(c.carIdx, c.colorIdx, k));
-    const rim = G.assets.carShade(c.carIdx, c.colorIdx, "rim");
-    if (!img || sides.some(s => !s) || !rim) return;
+    const vox = G.voxel.get(c.carIdx, c.colorIdx);        // ドット絵から作った立体の断面（スライス）
+    if (!img || !vox) return;
     const S = G.BODY.scale, p = pose(c), crashed = c.crashed > 0;
     const fx = Math.cos(c.angle), fy = Math.sin(c.angle), rx = -fy, ry = fx;
     const zs = S * (1 + p.z * 0.01);  // 高く飛ぶほど手前（大きく）
@@ -309,17 +318,20 @@
       return [p.x + (rx * p.roll - fx * p.pitch) * t, p.y + (ry * p.roll - fy * p.pitch) * t - h,
         zs * (1 - Math.abs(p.roll) * 0.015 * t)];
     };
-    for (let i = 0; i < p.n; i++) {               // 側面（下ほど暗い）
-      const t = i / p.n, [x, y, sx] = at(t);
-      layer(ctx, sides[Math.min(2, Math.floor(t * 3))], 0, x, y, c.angle, sx, zs);
-    }
-    // 天面のフチのハイライト（左上から光が当たる想定で、本体の1px左上に明るい版）
-    {
-      const [x, y, sx] = at(1);
-      layer(ctx, rim, 0, x - 1, y - 1, c.angle, sx, zs);
-      if (c.star > 0) { ctx.shadowColor = `hsl(${(race.time * 12) % 360},100%,60%)`; ctx.shadowBlur = 18; }
-      else if (c.specialTime > 0) { ctx.shadowColor = FC.YELLOW; ctx.shadowBlur = 12; }
-      layer(ctx, img, crashed ? 0 : frameOf(c, race.time), x, y, c.angle, sx, zs);
+    // 立体：下の段から順に、その高さにある断面だけを重ねる（天面の色・側面の色はスライス側に焼き込み済み）。
+    // 拡大表示（メニューの展示）では段のすき間が開かないよう、1段を何回かに分けて描く
+    const slices = vox[crashed ? 0 : frameOf(c, race.time)], NS = slices.length;
+    const scr = Math.abs(ctx.getTransform().a) || 1;
+    const sub = Math.max(1, Math.ceil(p.h * scr / NS / 1.2));
+    for (let i = 0; i < NS; i++) {
+      for (let s = 1; s <= sub; s++) {
+        const [x, y, sx] = at((i + s / sub) / NS);
+        if (i === NS - 1 && s === sub) {
+          if (c.star > 0) { ctx.shadowColor = `hsl(${(race.time * 12) % 360},100%,60%)`; ctx.shadowBlur = 18; }
+          else if (c.specialTime > 0) { ctx.shadowColor = FC.YELLOW; ctx.shadowBlur = 12; }
+        }
+        layer1(ctx, slices[i], x, y, c.angle, sx, zs);
+      }
     }
     ctx.restore();
     ctx.globalAlpha = 1;

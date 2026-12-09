@@ -11,7 +11,8 @@
   }
   function ready(img) { return img && img.complete && img.naturalWidth > 0; }
 
-  G.CARS.forEach(c => carImgs.push(load(c.img)));
+  // 車は埋め込みデータ（data URL）から読む：file:// で開いてもピクセルを読めるように（立体化に必要）
+  G.CARS.forEach((c, i) => carImgs.push(load((G.CAR_IMAGE_DATA && G.CAR_IMAGE_DATA[i]) || c.img)));
   // assets/items は maps/ の画像の緑背景（34,177,76）を透明にしたもの
   const SPRITE_FILES = {
     turbo: "assets/items/turbo.png", oil: "assets/items/oil.png", star: "assets/items/star.png",
