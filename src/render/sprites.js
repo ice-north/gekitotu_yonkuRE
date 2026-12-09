@@ -224,6 +224,21 @@
     const S = G.BODY.scale, p = pose(c);
     const k = Math.max(0.55, 1 - p.z * 0.02), a = 0.55 * Math.max(0.3, 1 - p.z / 30);
     const len = 22 * S * k, wid = 18 * S * k;   // 前後・左右の半径（車の大きさに合わせる）
+    if (G.hd2d.on) {
+      // 左上からの光による落ち影：右下へずれる。高く跳ぶほど遠くへ離れて薄くなる
+      const ox = 5 + p.z * 0.6, oy = 7 + p.z * 0.8, a2 = 0.26 * Math.max(0.3, 1 - p.z / 40);
+      ctx.save();
+      ctx.translate(p.x + ox, p.y + oy);
+      ctx.rotate(c.angle);
+      ctx.scale(len * 1.05, wid * 1.05);
+      const g2 = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+      g2.addColorStop(0, `rgba(20,10,40,${a2})`);
+      g2.addColorStop(0.7, `rgba(20,10,40,${a2 * 0.7})`);
+      g2.addColorStop(1, "rgba(20,10,40,0)");
+      ctx.fillStyle = g2;
+      ctx.beginPath(); ctx.arc(0, 0, 1, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
     ctx.save();
     ctx.translate(p.x, p.y + 1);
     ctx.rotate(c.angle);
@@ -331,6 +346,11 @@
     const x = r.x + shake, y = r.y;
     ctx.globalAlpha = k;
     ctx.fillStyle = "rgba(0,0,0,0.35)";
+    if (G.hd2d.on) {   // 左上からの光で右下へ伸びる落ち影
+      ctx.fillStyle = "rgba(20,10,40,0.22)";
+      ctx.beginPath(); ctx.ellipse(r.x + 7, r.y + 9, 17 * k, 13 * k, 0.6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "rgba(0,0,0,0.35)";
+    }
     ctx.beginPath(); ctx.ellipse(r.x + 1, r.y + 3, 16 * k, 12 * k, 0, 0, Math.PI * 2); ctx.fill();
     sprite(ctx, "rock", x, y, 1.15 * (0.6 + 0.4 * k));
     // ヒビ（耐久が減るほど増える）

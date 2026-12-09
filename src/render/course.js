@@ -66,6 +66,12 @@
       bridge.width = W; bridge.height = H;
       drawTrackLayer(bridge.getContext("2d"), course, pts, true);
     }
+    // HD-2D：左上からの光で、枠（壁）の影が路面に落ちる＋光の色調・ビネットを焼き込む
+    if (G.hd2d.on) {
+      wallShadow(oc, pts, 9, 13);
+      G.hd2d.bake(oc, false);
+      if (bridge) G.hd2d.bake(bridge.getContext("2d"), true);
+    }
     return { base: offCanvas, bridge };
   }
   
@@ -234,6 +240,29 @@
     }
   }
   
+  // 枠の落ち影：路面のうち「光の来る側（左上）にずらすと路面でなくなる所」＝壁の陰になる所を暗くする
+  function wallShadow(oc, pts, dx, dy) {
+    const W = G.W, H = G.H, L = pts.length;
+    const sh = document.createElement("canvas"); sh.width = W; sh.height = H;
+    const c = sh.getContext("2d");
+    const road = (ox, oy) => {
+      c.lineCap = "round"; c.strokeStyle = "#000";
+      for (let i = 0; i < L; i++) {
+        const p1 = pts[i], p2 = pts[(i + 1) % L];
+        c.lineWidth = p1.w;
+        c.beginPath(); c.moveTo(p1.x + ox, p1.y + oy); c.lineTo(p2.x + ox, p2.y + oy); c.stroke();
+      }
+    };
+    c.fillStyle = "#000"; c.fillRect(0, 0, W, H);
+    c.globalCompositeOperation = "destination-out"; road(dx, dy);
+    c.globalCompositeOperation = "destination-in"; road(0, 0);
+    oc.save();
+    oc.globalAlpha = 0.4;
+    if (typeof oc.filter === "string") oc.filter = "blur(3px)";
+    oc.drawImage(sh, 0, 0);
+    oc.restore();
+  }
+
   // スタート/ゴールライン（道路を横切るチェッカー）
   function drawStartLine(oc, pts) {
     const sp = pts[0], sp2 = pts[1];
@@ -257,7 +286,7 @@
   G.courseArt = {
     // コースの絵（{ base, bridge }）。初回だけ描いて使い回す
     get(track) {
-      const key = G.COURSES.indexOf(track.course);
+      const key = G.COURSES.indexOf(track.course) + (G.hd2d.on ? "h" : "");
       if (!cache[key]) cache[key] = buildArt(track);
       return cache[key];
     },

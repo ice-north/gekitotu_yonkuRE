@@ -92,7 +92,7 @@
   function drawFreeFooter(ctx, tunes, note) {
     ctx.fillStyle = "rgba(10,10,18,0.85)"; ctx.fillRect(220, G.H - 64, G.W - 440, 58);
     ctx.strokeStyle = "#3a3a5a"; ctx.lineWidth = 2; ctx.strokeRect(220, G.H - 64, G.W - 440, 58);
-    ui.text(ctx, "R:スタートへ  T:ダミー車  H:パネル  C:タックル  Z:アイテム  X:スペシャル  Esc:ポーズ", G.W / 2, G.H - 42, FC.WHITE, 14, "center");
+    ui.text(ctx, "R:スタートへ  T:ダミー車  H:パネル  G:HD-2D  C:タックル  Z:アイテム  X:スペシャル  Esc:ポーズ", G.W / 2, G.H - 42, FC.WHITE, 14, "center");
     ui.text(ctx, tunes.map(u => `${u.keys}:${u.label} ${u.fmt(u.get())}`).join("    "), G.W / 2, G.H - 16, FC.YELLOW, 15, "center");
     if (note && note.t > 0) ui.shadowText(ctx, note.text, G.W / 2, 110, FC.YELLOW, 22, "center");
   }

@@ -48,6 +48,7 @@
         say(`${u.label} ${u.fmt(u.get())}`);
       }
 
+      if (I.keyPressed("KeyG")) G.hd2d.toggle();
       race.update();
       G.cam.update();
       if (me.air > 0 && !me.rebound) { me.lastAir = me.airMax; me.lastSkew = me.jumpSkew; }

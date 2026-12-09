@@ -38,6 +38,7 @@
     race.bombs.forEach(b => G.drawBomb(ctx, b, race.time));
     G.fx.draw(ctx);
     ctx.restore();
+    G.hd2d.apply(ctx);                   // HD-2D風の光とボケ（HUDより前）
   };
 
   G.scene.register("race", {
@@ -54,6 +55,7 @@
         else if (I.pausePressed() || I.menu("confirm")) paused = false; // Enter／START：再開
         return;
       }
+      if (I.keyPressed("KeyG")) G.hd2d.toggle();
       if (I.pausePressed() && race.countdown <= 0 && !race.over) { paused = true; return; }
       race.update();
       G.cam.update();
