@@ -188,7 +188,7 @@
     return Math.floor(time / Math.max(2, Math.floor(12 - s * 2))) % 2;
   }
   // プレイヤーの識別色
-  G.playerColor = (c) => !c.human ? "#a0a0a0" : c.player === 0 ? FC.RED : "#3070e8";
+  G.playerColor = (c) => !c.human ? "#a0a0a0" : c.netSlot != null ? G.NET_COLORS[c.netSlot] : c.player === 0 ? FC.RED : "#3070e8";
 
   // ===== 擬似立体の車 =====
   // 真上から見た1枚スプライトを「暗い側面レイヤー×数枚 ＋ 本体」で積み重ねて厚みを出す。
@@ -317,7 +317,7 @@
     if (c.human) {
       ctx.fillStyle = G.playerColor(c);
       ctx.fillRect(p.x - 13, top - 42, 26, 13);
-      G.ui.text(ctx, (c.player + 1) + "P", p.x, top - 32, FC.WHITE, 12, "center");
+      G.ui.text(ctx, c.label || (c.player + 1) + "P", p.x, top - 32, FC.WHITE, 12, "center");
     }
   };
 

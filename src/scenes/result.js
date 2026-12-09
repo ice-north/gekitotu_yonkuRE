@@ -4,7 +4,7 @@
   let rows = [], course = null, t = 0;
 
   const keyOf = (c) => c.human ? "P" + c.player : "C" + c.carIdx;
-  G.labelOf = (c) => c.human ? (c.player + 1) + "P" : "CPU";
+  G.labelOf = (c) => c.human ? c.label || (c.player + 1) + "P" : "CPU";
 
   // グランプリ開始
   G.startGrandPrix = function () {
@@ -32,6 +32,12 @@
       t++;
       const I = G.input, gp = G.session.gp;
       if (t < 30) return;
+      if (G.session.mode === "online") {
+        // オンライン：ホストがロビーへ戻すと全員ロビーへ。参加者はホストを待つ
+        if (I.menu("confirm") && G.online.isHost) { G.scene.go("online", { lobby: true }); G.online.broadcastLobby(); }
+        if (I.menu("cancel")) { G.online.leave(); G.scene.go("title"); }
+        return;
+      }
       if (I.menu("confirm")) {
         if (G.session.mode === "gp") {
           gp.round++;
@@ -66,7 +72,9 @@
         ui.text(ctx, "+" + r.koPts, cols[6], y + 8, FC.PINK, 16, "center");
         ui.shadowText(ctx, r.points + "pt", cols[7], y + 10, FC.YELLOW, 22, "center");
       });
-      ui.footer(ctx, gp ? "Enter:つぎへ" : "Enter:コースセレクト  ESC:タイトル");
+      const online = G.session.mode === "online";
+      ui.footer(ctx, online ? (G.online.isHost ? "Enter:ロビーへ  ESC:へやを とじる" : "ホストが ロビーに もどるのを まっています…  ESC:ぬける")
+        : gp ? "Enter:つぎへ" : "Enter:コースセレクト  ESC:タイトル");
     },
   });
 })(window.GAME);

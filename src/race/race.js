@@ -49,7 +49,7 @@
     if (this.countdown > 0) this.countdown--;
 
     for (const c of this.cars) {
-      if (c.human) G.readHumanCtrl(c);
+      if (c.human) { if (!c.remote) G.readHumanCtrl(c); }   // remote＝オンラインの相手（操作は通信で届く）
       else G.ai.think(c, this);
     }
     for (const c of this.cars) {

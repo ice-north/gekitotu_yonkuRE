@@ -31,12 +31,14 @@
     const ctx = canvas.getContext("2d");
     G.ctx = ctx;
     const STEP = 1000 / G.FPS;
+    G.frameNo = 0;
     let last = performance.now(), acc = 0;
     function frame(now) {
       acc += Math.min(now - last, 250);
       last = now;
       while (acc >= STEP) {
         G.input.update();
+        if (G.net) G.net.tick(++G.frameNo);        // オンライン：生存確認と切断検出
         if (current && current.update) current.update();
         acc -= STEP;
       }

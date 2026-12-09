@@ -5,7 +5,7 @@
   function playerPanel(ctx, race, c, x) {
     const w = 250, h = 132;
     ui.window(ctx, x, 6, w, h, G.playerColor(c), "rgba(15,15,15,0.85)");
-    ui.text(ctx, (c.player + 1) + "P", x + 14, 30, G.playerColor(c), 16);
+    ui.text(ctx, c.label || (c.player + 1) + "P", x + 14, 30, G.playerColor(c), 16);
     ui.text(ctx, `LAP ${race.track.lapOf(c)}/${race.track.laps}`, x + 60, 30, FC.WHITE, 14);
     ui.shadowText(ctx, `${c.rank + 1}`, x + w - 56, 46, c.rank === 0 ? FC.YELLOW : FC.WHITE, 40, "right");
     ui.text(ctx, `/${race.cars.length}`, x + w - 52, 46, FC.GRAY, 14);
@@ -53,7 +53,7 @@
       ctx.fillStyle = G.BODY_COLORS[c.colorIdx].color; ctx.fillRect(x + 34, ry - 11, 12, 12);
       if (c.human) {
         ctx.fillStyle = G.playerColor(c); ctx.fillRect(x + 52, ry - 12, 30, 14);
-        ui.text(ctx, (c.player + 1) + "P", x + 67, ry, FC.WHITE, 11, "center");
+        ui.text(ctx, c.label || (c.player + 1) + "P", x + 67, ry, FC.WHITE, 11, "center");
       } else ui.text(ctx, "CPU", x + 52, ry, "#808080", 10);
       ui.text(ctx, `KO${c.kos}`, x + 92, ry, FC.PINK, 10);
       const st = c.finished ? "GOAL" : c.crashed > 0 ? "CRASH" : `L${race.track.lapOf(c)}`;
@@ -66,7 +66,7 @@
     items.forEach((e, i) => {
       const y = 30 + i * 26;
       ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fillRect(G.W / 2 - 180, y - 18, 360, 24);
-      const who = (c) => c.human ? (c.player + 1) + "P" : c.name.replace("BATTLE ", "").replace("BATLE ", "");
+      const who = (c) => c.human ? c.label || (c.player + 1) + "P" : c.name.replace("BATTLE ", "").replace("BATLE ", "");
       ui.text(ctx, `${who(e.by)} > ${who(e.victim)}  KO!`, G.W / 2, y, FC.PINK, 14, "center");
     });
   }
@@ -99,7 +99,7 @@
 
   G.hud = {
     draw(ctx, race) {
-      const humans = race.cars.filter(c => c.human);
+      const humans = race.cars.filter(c => c.human && c.player >= 0);   // オンラインの相手（player=-1）はパネルなし
       humans.forEach((c, i) => playerPanel(ctx, race, c, i === 0 ? 8 : G.W - 258));
       rankingPanel(ctx, race);
       koFeed(ctx, race);
