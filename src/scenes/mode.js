@@ -2,7 +2,7 @@
 (function (G) {
   const FC = G.FC, ui = G.ui;
   const MODES = [
-    { id: "single", label: "1P レース",   desc: ["すきなコースで1レース。", "CPU5台と はしって ぶつけあう！"] },
+    { id: "career", label: "1P キャリア", desc: ["レースで賞金をかせいで マシンをパワーアップ。", "リーグを勝ちあがって チャンピオンをめざせ！"] },
     { id: "vs",     label: "2P たいせん", desc: ["ふたりで同時プレイ（キーボード2人 or パッド2台）。", "CPU4台もまじって らんせんに！"] },
     { id: "gp",     label: "グランプリ",  desc: ["全6コースを連戦。", "じゅんいポイント＋KOボーナスで そうごう優勝をめざせ！"] },
     { id: "online", label: "オンライン",  desc: ["インターネットで友だちと対戦（さいだい6人）。", "部屋コードを つたえて あつまろう！"] },
@@ -21,6 +21,7 @@
       if (I.menu("confirm")) {
         G.session.mode = MODES[idx].id;
         G.input.players = MODES[idx].id === "vs" ? 2 : 1;
+        if (MODES[idx].id === "career" && G.career.hasSave()) { G.scene.go("career", { start: true }); return; }
         G.scene.go("carSelect", { player: 0 });
       }
     },

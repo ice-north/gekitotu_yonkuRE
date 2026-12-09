@@ -15,8 +15,10 @@
   }
 
   G.createCar = function (carIdx, colorIdx, opts) {
-    const d = G.CARS[carIdx];
+    // 性能：ふだんは車データのまま。キャリアモードではパワーアップ込みの値（opts.stats）を使う
+    const d = Object.assign({}, G.CARS[carIdx], opts.stats || {});
     const car = {
+      stats: d,
       id: nextId++, carIdx, colorIdx, name: d.name,
       human: !!opts.human, player: opts.human ? opts.player : -1,
       x: 0, y: 0, vx: 0, vy: 0, angle: 0, speed: 0,
@@ -45,7 +47,7 @@
 
   // 性能を車データ＋全体のスピード倍率から計算（フリーランで倍率を変えたときにも呼ぶ）
   G.applyStats = function (c) {
-    const d = G.CARS[c.carIdx];
+    const d = c.stats || G.CARS[c.carIdx];
     // 最高速の差は控えめ（speed5→9で約11%）。加速の差は広め（低速車の取り柄）
     c.maxSpeed = (3.7 + d.speed * 0.12) * G.SPEED_SCALE;
     c.accelRate = (0.014 + d.accel * 0.02) * G.SPEED_SCALE;

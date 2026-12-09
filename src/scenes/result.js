@@ -1,7 +1,7 @@
 // src/scenes/result.js - レース結果（順位pt＋KOボーナス）
 (function (G) {
   const FC = G.FC, ui = G.ui;
-  let rows = [], course = null, t = 0;
+  let rows = [], course = null, t = 0, reward = null;
 
   const keyOf = (c) => c.human ? "P" + c.player : "C" + c.carIdx;
   G.labelOf = (c) => c.human ? c.label || (c.player + 1) + "P" : "CPU";
@@ -18,6 +18,7 @@
       t = 0;
       rows = p.race.results();
       course = p.race.course;
+      reward = G.session.mode === "career" ? G.career.reward(rows) : null;   // キャリア：賞金を受け取る
       const gp = G.session.gp;
       if (G.session.mode === "gp" && gp) {
         for (const r of rows) {
@@ -32,6 +33,10 @@
       t++;
       const I = G.input, gp = G.session.gp;
       if (t < 30) return;
+      if (G.session.mode === "career") {
+        if (I.menu("confirm") || I.menu("cancel")) G.scene.go("career", { races: true });
+        return;
+      }
       if (G.session.mode === "online") {
         // オンライン：ホストがロビーへ戻すと全員ロビーへ。参加者はホストを待つ
         if (I.menu("confirm") && G.online.isHost) { G.scene.go("online", { lobby: true }); G.online.broadcastLobby(); }
@@ -72,8 +77,20 @@
         ui.text(ctx, "+" + r.koPts, cols[6], y + 8, FC.PINK, 16, "center");
         ui.shadowText(ctx, r.points + "pt", cols[7], y + 10, FC.YELLOW, 22, "center");
       });
+      if (reward) {
+        const r = reward, y = 690;
+        ui.window(ctx, 200, y, G.W - 400, 130, r.league.color, "#0c0c16");
+        ui.text(ctx, `${r.league.name}リーグ  ${r.rank + 1}位` + (r.newBest ? "  ベスト更新！" : ""), 230, y + 34, r.league.color, 18);
+        ui.text(ctx, `じゅんい賞金 ${r.prize} G   KO賞金 ${r.koPrize} G（${r.kos}回）`, 230, y + 66, FC.WHITE, 17);
+        ui.shadowText(ctx, `+${r.prize + r.koPrize} G`, G.W - 230, y + 70, FC.YELLOW, 36, "right");
+        ui.text(ctx, `しょじきん ${G.career.data.money} G`, G.W - 230, y + 104, FC.GRAY, 15, "right");
+        if (r.unlocked) {
+          const txt = r.unlocked === "champion" ? "★ 全リーグ制覇！ チャンピオン！ ★" : `${r.unlocked}リーグが ひらいた！`;
+          if (t % 40 < 30) ui.shadowText(ctx, txt, G.W / 2, y + 104, FC.CYAN, 20, "center");
+        }
+      }
       const online = G.session.mode === "online";
-      ui.footer(ctx, online ? (G.online.isHost ? "Enter:ロビーへ  ESC:へやを とじる" : "ホストが ロビーに もどるのを まっています…  ESC:ぬける")
+      ui.footer(ctx, reward ? "Enter:つぎへ" : online ? (G.online.isHost ? "Enter:ロビーへ  ESC:へやを とじる" : "ホストが ロビーに もどるのを まっています…  ESC:ぬける")
         : gp ? "Enter:つぎへ" : "Enter:コースセレクト  ESC:タイトル");
     },
   });

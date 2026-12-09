@@ -5,6 +5,10 @@
 
   function humans() {
     const s = G.session;
+    if (s.mode === "career") {   // キャリア：パワーアップ込みのマシン
+      const d = G.career.data;
+      return [{ car: d.car, color: d.color, player: 0, stats: G.career.stats() }];
+    }
     const list = [{ car: s.players[0].car, color: s.players[0].color, player: 0 }];
     if (s.mode === "vs") list.push({ car: s.players[1].car, color: s.players[1].color, player: 1 });
     return list;
@@ -51,7 +55,7 @@
     update() {
       const I = G.input;
       if (paused) {
-        if (I.menu("cancel")) G.scene.go("title");                  // Esc／Bボタン：タイトルへ
+        if (I.menu("cancel")) G.scene.go(G.session.mode === "career" ? "career" : "title");   // Esc／Bボタン：やめる
         else if (I.pausePressed() || I.menu("confirm")) paused = false; // Enter／START：再開
         return;
       }
@@ -82,7 +86,7 @@
       if (paused) {
         ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fillRect(0, 0, G.W, G.H);
         ui.shadowText(ctx, "PAUSE", G.W / 2, G.H / 2 - 20, FC.WHITE, 48, "center");
-        ui.text(ctx, "Enter:さいかい  ESC:タイトルへ", G.W / 2, G.H / 2 + 40, FC.GRAY, 18, "center");
+        ui.text(ctx, G.session.mode === "career" ? "Enter:さいかい  ESC:リタイア（賞金なし）" : "Enter:さいかい  ESC:タイトルへ", G.W / 2, G.H / 2 + 40, FC.GRAY, 18, "center");
       }
     },
   });

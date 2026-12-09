@@ -112,7 +112,7 @@
 
       // 速度：先のカーブがきついほど手前で減速。滑る路面ほど早めに
       const s = t.surface(c);
-      const curv2 = t.curveAhead(c.trackIdx + 4, Math.round(12 + Math.max(0, c.speed) * 2 * (1.15 - G.CARS[c.carIdx].brake * 0.03)));
+      const curv2 = t.curveAhead(c.trackIdx + 4, Math.round(12 + Math.max(0, c.speed) * 2 * (1.15 - c.stats.brake * 0.03)));
       const grip = s === "ice" ? 0.7 : s === "offroad" ? 0.85 : 1;
       const cornerF = 1 - Math.min(curv2 / 1.6, 1) * (1 - 0.45 * grip);
       let boost = 1;

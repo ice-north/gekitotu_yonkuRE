@@ -22,11 +22,12 @@
     G.trails.init();
 
     // 参加車：人間＋CPU（opts.ais があればその顔ぶれ。グランプリは毎戦同じライバル）
-    const humans = opts.humans.map(h => G.createCar(h.car, h.color, { human: true, player: h.player }));
+    const humans = opts.humans.map(h => G.createCar(h.car, h.color, { human: true, player: h.player, stats: h.stats }));
     const roster = this.free ? [] : opts.ais || G.pickRivals(opts.humans.map(h => h.car), R.totalCars - humans.length);
     const ais = roster.map(r => {
-      const car = G.createCar(r.car, r.color, {});
+      const car = G.createCar(r.car, r.color, { stats: r.stats });
       G.ai.init(car);
+      if (r.skill) car.ai.skill = r.skill;          // キャリアの上位リーグはCPUの腕も上がる
       return car;
     });
     // グリッド：人間は中団スタート（前を抜き、後ろから狙われる）
