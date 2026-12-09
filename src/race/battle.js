@@ -39,7 +39,7 @@
           const nx = dx / dist, ny = dy / dist, overlap = R2 - dist;
 
           // 重いほど押し負けない（耐久力を重さとして扱う）
-          const ma = 4 + a.durability, mb = 4 + b.durability;
+          const ma = 6 + a.durability * 0.5, mb = 6 + b.durability * 0.5;
           a.x -= nx * overlap * mb / (ma + mb); a.y -= ny * overlap * mb / (ma + mb);
           b.x += nx * overlap * ma / (ma + mb); b.y += ny * overlap * ma / (ma + mb);
 
@@ -70,8 +70,8 @@
           const base = closing * 7 / G.SPEED_SCALE;
           // 1発の上限 R.maxHitDamage（一撃KOにならないように。スターだけは上限なし）
           const cap = (x, atk) => atk.star > 0 ? x : Math.min(R.maxHitDamage, x);
-          const toB = cap(base * shareA * powerMul(a) * (0.6 + a.attack * 0.08) / (0.6 + b.durability * 0.08), a);
-          const toA = cap(base * shareB * powerMul(b) * (0.6 + b.attack * 0.08) / (0.6 + a.durability * 0.08), b);
+          const toB = cap(base * shareA * powerMul(a) * (1 + a.attack * 0.07) / (1 + b.durability * 0.07), a);
+          const toA = cap(base * shareB * powerMul(b) * (1 + b.attack * 0.07) / (1 + a.durability * 0.07), b);
           // 横・後ろから当てられた側はスピン
           if (toB > 6) b.spin += (Math.random() < 0.5 ? -1 : 1) * Math.min(0.35, toB * 0.012);
           if (toA > 6) a.spin += (Math.random() < 0.5 ? -1 : 1) * Math.min(0.35, toA * 0.012);

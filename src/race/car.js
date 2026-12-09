@@ -46,9 +46,13 @@
   // 性能を車データ＋全体のスピード倍率から計算（フリーランで倍率を変えたときにも呼ぶ）
   G.applyStats = function (c) {
     const d = G.CARS[c.carIdx];
-    c.maxSpeed = (1.6 + d.speed * 0.42) * G.SPEED_SCALE;
-    c.accelRate = (0.035 + d.accel * 0.016) * G.SPEED_SCALE;
-    c.brakeRate = 0.05 + d.brake * 0.015;
+    // 最高速の差は控えめ（speed5→9で約11%）。加速の差は広め（低速車の取り柄）
+    c.maxSpeed = (3.7 + d.speed * 0.12) * G.SPEED_SCALE;
+    c.accelRate = (0.014 + d.accel * 0.02) * G.SPEED_SCALE;
+    c.brakeRate = 0.04 + d.brake * 0.02;
+    // ブレーキが良いほど、スピンやノックバックから早く立て直せる
+    c.spinDecay = 0.93 - (d.brake - 5) * 0.01;
+    c.kbDecay = 0.82 - (d.brake - 5) * 0.015;
     c.offroadRate = 0.3 + d.offroad * 0.07;
     c.handleRate = 0.022 + d.handling * 0.0045;
   };
@@ -168,14 +172,14 @@
     // スピン（オイル・衝突）
     if (Math.abs(c.spin) > 0.002) {
       c.angle += c.spin;
-      c.spin *= 0.92;
+      c.spin *= c.spinDecay;
     } else c.spin = 0;
 
     // 慣性：速度ベクトルを向きへ徐々に合わせる
     c.vx += (Math.cos(c.angle) * c.speed - c.vx) * inertia;
     c.vy += (Math.sin(c.angle) * c.speed - c.vy) * inertia;
     c.vx += c.kbx; c.vy += c.kby;
-    c.kbx *= 0.82; c.kby *= 0.82;
+    c.kbx *= c.kbDecay; c.kby *= c.kbDecay;
     if (Math.abs(c.kbx) < 0.01) c.kbx = 0;
     if (Math.abs(c.kby) < 0.01) c.kby = 0;
     c.x += c.vx;

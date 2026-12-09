@@ -94,7 +94,7 @@
         ui.text(ctx, Math.round(v * e), 1080, y + 28, col, 18);
       });
       // ひとことタイプ
-      const type = d.attack + d.durability >= 15 ? "つぶし屋タイプ" : d.speed >= 8 ? "スピードタイプ" : d.handling >= 8 ? "テクニックタイプ" : "バランスタイプ";
+      const type = d.attack + d.durability >= 14 ? "つぶし屋タイプ" : d.speed >= 8 ? "スピードタイプ" : d.handling >= 8 ? "テクニックタイプ" : "バランスタイプ";
       ui.text(ctx, type, 870, 500, FC.YELLOW, 18, "center");
 
       // 下：一覧
