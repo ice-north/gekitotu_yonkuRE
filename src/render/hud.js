@@ -159,7 +159,9 @@
       row(3, "ロール", b.roll.toFixed(1), FC.WHITE); bar(3, b.roll, G.BODY.maxRoll, "#40c0ff");
       row(4, "ピッチ", b.pitch.toFixed(1), FC.WHITE); bar(4, b.pitch, G.BODY.maxPitch, "#40e080");
       row(5, "ヒーブ", b.heave.toFixed(1), FC.WHITE); bar(5, b.heave, G.BODY.maxHeave, "#ff8040");
-      row(6, "たいくう", c.air > 0 ? `${c.air}f  (高さ${b.z.toFixed(0)})` : `前回 ${c.lastAir || 0}f`, c.air > 0 ? FC.YELLOW : FC.WHITE);
+      const skewTxt = `ななめ${Math.abs(c.lastSkew || 0).toFixed(2)}`;   // 0＝まっすぐ、0.15以上で着地が乱れる
+      row(6, "たいくう", c.air > 0 ? `${c.air}f  ${skewTxt}` : `前回 ${c.lastAir || 0}f  ${skewTxt}`,
+        Math.abs(c.lastSkew || 0) >= 0.15 ? FC.ORANGE : c.air > 0 ? FC.YELLOW : FC.WHITE);
       const sec = (f) => f == null ? "--" : (f / 60).toFixed(2);
       row(7, "ラップ", sec(Math.max(0, race.time - c.lapStart)), FC.WHITE);
       row(8, "ぜんかい／ベスト", `${sec(c.lapTimes[c.lapTimes.length - 1])} / ${sec(c.bestLap)}`, FC.CYAN);

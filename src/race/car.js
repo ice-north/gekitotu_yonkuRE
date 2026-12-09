@@ -30,6 +30,7 @@
       attack: d.attack, durability: d.durability,
       rubber: 1,
       bumpDist: 0,                      // でこぼこ道で次に跳ねるまでの距離
+      jumpSkew: 0, rebound: false, wobble: 0, // ジャンプの斜め度・2回目のバウンド中・着地後の不安定時間
       dashTime: 0, dashCd: 0, dashSide: 0, // タックル（体当たりダッシュ）：残り時間・再使用まで・横方向
       ghosts: [],                       // 残像（タックル・スター・ターボ中）
       slip: 0,                          // 横すべり量（毎フレーム計算。描画が先に来ても困らないよう初期値）
@@ -62,12 +63,33 @@
   };
 
   // 着地：サスが沈んで数回バウンド、砂煙、人間なら画面ゆれ
+  // 着地。まっすぐ入ったジャンプはきれいに着地、斜めに入ったジャンプは跳ねて乱れる
   function landing(c) {
-    c.speed *= 0.9;
-    const k = c.airMax / 40;
-    G.bump(c, (Math.random() - 0.5) * 3 * k, -3 * k, -6 * k);
+    const k = c.airMax / 40, s = c.jumpSkew || 0, a = Math.abs(s);
     G.fx.landRing(c.x, c.y, Math.min(1.5, k));
-    if (c.human && G.cam) G.cam.shake(2 + 3 * k);
+    if (a < 0.15) {
+      // きれいな着地：減速が少ない（まっすぐ飛べたご褒美）
+      c.speed *= a < 0.08 ? 0.97 : 0.92;
+      G.bump(c, (Math.random() - 0.5) * 3 * k, -3 * k, -6 * k);
+      if (c.human && G.cam) G.cam.shake(2 + 3 * k);
+      c.jumpSkew = 0;
+      return;
+    }
+    // 乱れた着地：斜めの向きへ大きく傾いて弾み、横へ流れて減速、しばらくハンドルが効きにくい
+    const fx = Math.cos(c.angle), fy = Math.sin(c.angle);
+    c.speed *= 1 - 0.35 * a;
+    c.spin += s * 0.12;
+    c.kbx += -fy * s * 2.2; c.kby += fx * s * 2.2;
+    c.wobble = Math.round(25 + 45 * a);
+    G.bump(c, s * 14, -4, -8 * k);
+    G.fx.dust(c.x, c.y); G.fx.dust(c.x, c.y);
+    if (c.human) { G.fx.text(c.x, c.y - 34, "グラッ!", "#ffb040"); if (G.cam) G.cam.shake(3 + 4 * a); }
+    // もう一度小さく跳ねる（2回目のバウンド）。その着地はきれい扱いにならないよう斜め度を残す
+    if (!c.rebound) {
+      c.rebound = true;
+      c.airMax = c.air = Math.round(6 + 10 * a);
+      c.jumpSkew = s * 0.4;
+    } else { c.rebound = false; c.jumpSkew = 0; }
   }
 
   function updateBody(c, track, prevAngle) {
@@ -82,7 +104,7 @@
       // 空中：上りはノーズアップ、下りはノーズダウン
       const phase = 1 - c.air / c.airMax;
       b.z = Math.sin(Math.PI * phase) * c.airMax * B.jumpHeight;
-      tRoll = 0;
+      tRoll = (c.jumpSkew || 0) * B.maxRoll * 1.4;   // 斜めに入ると傾いたまま飛ぶ
       tPitch = Math.cos(Math.PI * phase) * 3.5;
     } else {
       b.z = 0;
@@ -112,7 +134,14 @@
   G.stepCar = function (c, race) {
     if (c.finished || c.crashed > 0) return;
     const track = race.track, ctrl = c.ctrl;
-    const [fric, turnMul, inertia] = surfaceParams(c, track.surface(c));
+    let [fric, turnMul, inertia] = surfaceParams(c, track.surface(c));
+    // 乱れた着地の直後：ハンドルが効きにくく、滑りやすい（車体もグラグラ揺れる）
+    if (c.wobble > 0) {
+      const w = Math.min(1, c.wobble / 30);
+      turnMul *= 1 - 0.55 * w; inertia *= 1 - 0.5 * w;
+      if (c.wobble % 6 === 0) G.bump(c, (Math.random() - 0.5) * 4 * w, 0, 0.8 * w);
+      c.wobble--;
+    }
 
     let boost = 1;
     if (c.turbo > 0) boost *= 1.4;
@@ -164,9 +193,19 @@
       if (c.jumpCd > 0) c.jumpCd--;
       if (p.jump && c.jumpCd <= 0 && c.speed > 1.2) {
         // 速いほど・台が強いほど長く飛ぶ（小0.6〜大1.6）
-        c.airMax = c.air = Math.round((10 + c.speed * 3.5) * p.jumpPower);
+        // 斜め度：車の向きと台（コース）の向きのずれ。sin で -1〜1（0＝まっすぐ）
+        let skew = c.angle - track.dir(c.trackIdx);
+        while (skew > Math.PI) skew -= Math.PI * 2;
+        while (skew < -Math.PI) skew += Math.PI * 2;
+        const s = Math.sin(skew), a = Math.abs(s);
+        c.jumpSkew = s; c.rebound = false;
+        c.airMax = c.air = Math.round((10 + c.speed * 3.5) * p.jumpPower * (1 - a * 0.35)); // 斜めは飛距離が短い
         c.jumpCd = 12;                       // 同じ台での二重発動だけ防ぐ（着地後の短い時間）
-        G.bump(c, 0, 3 + p.jumpPower * 2, 2);  // 踏み切りでノーズアップ
+        G.bump(c, s * 10, 3 + p.jumpPower * 2, 2);  // 踏み切りでノーズアップ（斜めなら傾く）
+        if (a > 0.15) {                      // 斜めに踏み切ると空中で回りながら横へ流れる
+          c.spin += s * 0.05 * p.jumpPower;
+          c.kbx += -Math.sin(c.angle) * s * 1.5; c.kby += Math.cos(c.angle) * s * 1.5;
+        }
       }
       // でこぼこ道（洗濯板）：段差を越えるたびに車体が跳ね、少し減速
       if (p.bumps && Math.abs(c.speed) > 0.3) {

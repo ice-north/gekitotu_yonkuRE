@@ -50,7 +50,7 @@
 
       race.update();
       G.cam.update();
-      if (me.air > 0) me.lastAir = me.airMax;
+      if (me.air > 0 && !me.rebound) { me.lastAir = me.airMax; me.lastSkew = me.jumpSkew; }
       if (note.t > 0) note.t--;
     },
     draw(ctx) {

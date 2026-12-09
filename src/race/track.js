@@ -29,13 +29,14 @@
   }
 
   // 道幅を広げてもマットからはみ出さないよう、必要なら中心線を内側へ縮める（縦横別々）
-  function fitToMat(pts) {
-    const M = 46, PAD = 26; // マットの内側マージン、枠の太さ
+  // wk：配置を決めるときに使う道幅の倍率（広げすぎた道幅でコース全体が縮まないように）
+  const M = 46, PAD = 26; // マットの内側マージン、枠の太さ
+  function fitToMat(pts, wk) {
     for (const axis of ["x", "y"]) {
       const size = axis === "x" ? G.W : G.H;
       let lo = Infinity, hi = -Infinity, cLo = Infinity, cHi = -Infinity;
       for (const p of pts) {
-        lo = Math.min(lo, p[axis] - p.w / 2 - PAD); hi = Math.max(hi, p[axis] + p.w / 2 + PAD);
+        lo = Math.min(lo, p[axis] - p.w * wk / 2 - PAD); hi = Math.max(hi, p[axis] + p.w * wk / 2 + PAD);
         cLo = Math.min(cLo, p[axis]); cHi = Math.max(cHi, p[axis]);
       }
       const avail = size - M * 2, pad = (cLo - lo) + (hi - cHi);
@@ -46,9 +47,34 @@
     return pts;
   }
 
+  // 道幅の自動調整：広げた道幅に上限をかけ、道どうしが重ならない・マットからはみ出さないようにする
+  //  ・コース上で離れた区間（前後30点より外）との距離から、間に枠の分(WALL)が残る幅まで
+  //  ・立体交差（橋の上と下）は重なって正しいので対象外
+  //  ・急に細くならないよう、前後でなめらかにする
+  function capWidths(pts) {
+    const L = pts.length, WALL = 40, MIN_W = 70, NEAR = 30;
+    const cap = pts.map((p, i) => {
+      let w = p.w;
+      w = Math.min(w, 2 * (Math.min(p.x - M, G.W - M - p.x, p.y - M, G.H - M - p.y) - PAD)); // マットの端
+      for (let j = 0; j < L; j++) {
+        const di = Math.abs(i - j), ring = Math.min(di, L - di);
+        if (ring <= NEAR || pts[j].bridge !== p.bridge) continue;
+        const d = Math.hypot(pts[j].x - p.x, pts[j].y - p.y);
+        if (d - WALL < w) w = d - WALL;
+      }
+      return Math.max(MIN_W, w);
+    });
+    // 前後6点の最小値 → 前後6点の平均（なめらかに細くなる）
+    const R = 6, at = (a, i) => a[((i % L) + L) % L];
+    const mins = cap.map((_, i) => { let m = Infinity; for (let k = -R; k <= R; k++) m = Math.min(m, at(cap, i + k)); return m; });
+    pts.forEach((p, i) => { let s = 0; for (let k = -R; k <= R; k++) s += at(mins, i + k); p.w = s / (R * 2 + 1); });
+    return pts;
+  }
+
   function Track(course) {
     this.course = course;
-    this.pts = fitToMat(buildPoints(course, G.COURSE_RES));
+    // 配置は従来の道幅（ROAD_SCALE_LAYOUT 倍）で決め、道幅だけ ROAD_SCALE 倍に広げてから重ならないよう調整
+    this.pts = capWidths(fitToMat(buildPoints(course, G.COURSE_RES), G.ROAD_SCALE_LAYOUT / G.ROAD_SCALE));
     this.L = this.pts.length;
     this.cpLen = Math.floor(this.L / 8);         // 復帰地点（チェックポイント）の間隔
     this.laps = course.laps;
