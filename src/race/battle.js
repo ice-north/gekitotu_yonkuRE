@@ -121,6 +121,8 @@
       for (const c of race.cars) {
         if (c.finished || c.crashed > 0 || c.air > 0) continue;
         const lv = race.track.level(c);
+        // 岩の壁は岩が密集しているので、1フレームに何個当たっても「跳ね返り」は一番強い1回だけにする
+        let hit = null;
         for (const r of race.track.rocks) {
           if (r.level !== lv || r.broken) continue;
           const dx = c.x - r.x, dy = c.y - r.y, d = Math.hypot(dx, dy), min = r.r + radius() - 2;
@@ -134,15 +136,20 @@
             const dmg = vd * (0.5 + c.attack * 0.06) / G.SPEED_SCALE * 0.6;
             if (this.hitRock(race, r, dmg, c)) { c.speed *= 0.8; shakeBody(c, nx, ny, vd * 2); continue; }
           }
-          c.x = r.x + nx * min; c.y = r.y + ny * min;
-          if (vd > 0) { c.vx += nx * vd * 1.4; c.vy += ny * vd * 1.4; }
-          if (vd > 0.5) shakeBody(c, nx, ny, vd * 1.5);
-          if (vd > 1.5) {
-            this.damage(race, c, vd * 2.5, null);
-            c.spin += (Math.random() < 0.5 ? -1 : 1) * 0.15;
-            G.fx.sparks(r.x + nx * r.r, r.y + ny * r.r, 1);
-          }
-          c.speed *= 0.6;
+          c.x = r.x + nx * min; c.y = r.y + ny * min;      // めり込みはどの岩からも押し出す
+          if (!hit || vd > hit.vd) hit = { r, nx, ny, vd };
+        }
+        if (!hit || hit.vd <= 0) continue;
+        const { r, nx, ny, vd } = hit;
+        // 岩に向かう速さを打ち消し、ほんの少しだけ跳ね返る（ほぼその場で止まる）
+        c.vx += nx * vd * 1.15; c.vy += ny * vd * 1.15;
+        c.kbx *= 0.3; c.kby *= 0.3;
+        c.speed *= 0.65;
+        if (vd > 0.5) shakeBody(c, nx, ny, vd * 0.8);
+        if (vd > 1.5) {
+          this.damage(race, c, vd * 2.5, null);
+          if (vd > 2.2) c.spin += (Math.random() < 0.5 ? -1 : 1) * 0.05;
+          G.fx.sparks(r.x + nx * r.r, r.y + ny * r.r, 0.8);
         }
       }
     },
