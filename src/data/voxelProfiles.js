@@ -33,13 +33,21 @@
     for (const [x, y] of o.shocks || []) parts.push({ r: [x, y, x, y], top: o.shockTop || 0.95, sym: true });
     if (o.driver) parts.push({ r: o.driver, dome: true, top: 1.0, base: 0.8 });
     return {
-      type: "buggy",
+      type: o.type || "buggy",
       body: Object.assign({ edge: 0.46, mid: 0.64, center: 0.8 }, o.body || {}),
       canopy: o.driver ? null : (o.canopy || "auto"), canopyTop: o.canopyTop, canopyBase: o.canopyBase, canopyArea: o.canopyArea,
       frontTire: o.frontTire, rearTire: o.rearTire,
       parts: parts.concat(o.parts || []),
     };
   }
+
+  // 同じ形を使う車（金メッキ版など）
+  const THUNDER_SHOT = buggy({ wing: "flush", wingTop: 0.66, frontTire: 0.58, body: { edge: 0.52, mid: 0.7, center: 0.82 } });
+  const SUPER_DRAGON = buggy({ wing: "flush", wingTop: 0.72, canopyArea: [5, 5, 12, 13], body: { mid: 0.6, center: 0.72 } });
+  const FIRE_DRAGON = buggy({ wing: false, canopyArea: [5, 2, 12, 9],
+    parts: [{ r: [3, 16, 14, 19], top: 0.6 }, { r: [3, 17, 4, 19], top: 0.9, sym: true }] });      // 尾の左右に反り上がる角
+  const THUNDER_DRAGON = buggy({ wing: "flush", wingTop: 0.6, canopyArea: [5, 2, 12, 10], canopyTop: 0.78, canopyBase: 0.66,
+    noseTop: 0.38, body: { edge: 0.4, mid: 0.54, center: 0.64 } });
 
   G.VOXEL_PROFILES = {
     // ブーメランJr.：低いくさび形のノーズ→中ほどのキャノピー→ステーで浮いたウイング
@@ -51,16 +59,34 @@
     // スーパーセイバーJr.：丸く低い車体、ウイングは低め
     3: buggy({ wingTop: 0.8, wingBot: 0.7, body: { mid: 0.6, center: 0.74 } }),
     // サンダーショットJr.：ごつい箱型。大きく曲がったキャノピーがいちばん高く、スポイラーは小さく一体型。前後のタイヤがほぼ同じ
-    4: buggy({ wing: "flush", wingTop: 0.66, frontTire: 0.58, body: { edge: 0.52, mid: 0.7, center: 0.82 } }),
-    // スーパードラゴンJr.：キャノピーが後ろ寄り、前にモノショック（ダンパー1本）の飾り
-    5: buggy({ canopyArea: [5, 6, 12, 14], parts: [{ r: [8, 3, 9, 4], top: 0.95 }] }),
-    // ファイヤードラゴンJr.：キャノピーが前寄り、ノーズに2本のダンパー、背の高いウイング
-    6: buggy({ canopyArea: [5, 2, 12, 9], shocks: [[6, 3]], wingTop: 0.98, wingBot: 0.84 }),
-    // サンダードラゴンJr.：大きく浮いたウイング
-    7: buggy({ wingTop: 0.96, wingBot: 0.82 }),
+    4: THUNDER_SHOT,
+    // スーパードラゴンJr.：竜の頭のような細い車体、中ほどのバブルキャノピー、ウイングはなく尾が少し反り上がる
+    5: SUPER_DRAGON,
+    // ファイヤードラゴンJr.：キャノピーが前寄り、尾が左右に分かれた「竜の角」のフィン（ウイングなし）
+    6: FIRE_DRAGON,
+    // サンダードラゴンJr.：3台でいちばん低く平たいくさび形。前半分をおおう平たい大きなキャノピー、ウイングなし
+    7: THUNDER_DRAGON,
     // ダッシュ1号 皇帝：張り出したサイドポンツーン、キャノピーの上にエアインテーク、大型ウイング
-    8: buggy({ wingTop: 0.96, wingBot: 0.8, parts: [{ r: [8, 9, 9, 10], top: 1.0, max: true }] }),
-    9: buggy(), 10: buggy(), 11: buggy(), 12: buggy(), 13: buggy(), 14: buggy(), 15: buggy(), 16: buggy(), 17: buggy(),
+    8: buggy({ wingTop: 0.96, wingBot: 0.8, parts: [{ r: [8, 9, 9, 10], top: 0.92, max: true }] }),
+    // ダッシュ2号 太陽：装甲車のようなごつい箱型。3面窓の四角いキャブの横に縦のフィン、ウイングなし
+    9: buggy({ wing: "flush", wingTop: 0.62, canopyTop: 0.92, canopyBase: 0.82, noseTop: 0.52,
+      body: { edge: 0.54, mid: 0.68, center: 0.74 }, parts: [{ r: [5, 7, 5, 9], top: 0.95, sym: true }] }),
+    // ダッシュ3号 流星：前寄りのキャノピー、その後ろの大きな丸いエアインテークがいちばん高い、小さな一体型スポイラー
+    10: buggy({ wing: "flush", wingTop: 0.64, canopyArea: [5, 2, 12, 8],
+      parts: [{ r: [6, 9, 11, 13], dome: true, top: 1.0, base: 0.7, max: true }] }),
+    // ダッシュ4号 弾丸：ロングノーズ・ショートデッキのスポーツカー。キャビンは後ろ寄りで低め、テールに低いスポイラー
+    11: buggy({ type: "onroad", wingTop: 0.66, wingBot: 0.58, canopyArea: [5, 6, 12, 14], canopyTop: 0.78, canopyBase: 0.64,
+      body: { edge: 0.38, mid: 0.52, center: 0.6 }, noseTop: 0.42 }),
+    // ダッシュ5号 ダンシングドール：直線的なエアロ。コックピットの後ろのダクトファンがいちばん高い、縦のフィン、リアウイング
+    12: buggy({ type: "onroad", wingTop: 0.82, wingBot: 0.7, canopyArea: [5, 2, 12, 8],
+      parts: [{ r: [6, 9, 11, 13], dome: true, top: 1.0, base: 0.72, max: true }, { r: [4, 2, 4, 3], top: 0.8, sym: true }] }),
+    // ドラゴンSP1〜3：ドラゴン3台の金メッキ版（懸賞品）と見て、形はもとの車と同じ
+    13: SUPER_DRAGON, 14: FIRE_DRAGON, 15: THUNDER_DRAGON,
+    // サンダーSP：サンダーショットJr.の金メッキ版と見て、形は同じ
+    16: THUNDER_SHOT,
+    // アバンテSP：アバンテJr.の特別仕上げ。オンロード（スリックタイヤ）、クリアのバブルキャノピー、
+    //   サイドのフィンで支えた大きなリアウイング（下にすき間）
+    17: buggy({ type: "onroad", wing: "edge", wingTop: 0.92, wingBot: 0.78, canopyTop: 0.9 }),
     // ホットショットJr.：屋根つきの丸いキャブが中ほどで高い。前後にダンパーの飾り、大きなウイング
     18: buggy({ canopyTop: 1.0, canopyBase: 0.72, shocks: [[5, 3]], wingTop: 0.94, wingBot: 0.8 }),
     // ホーネットJr.：細いバスタブ型。オープンコックピットでドライバーのヘルメットが高い、細く低いノーズ
