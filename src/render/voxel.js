@@ -11,6 +11,7 @@
   const ART = 2;                 // スプライト上の1マス＝2ピクセル
   const cache = {};
   const RUBBER = [34, 34, 40], HUB = [236, 236, 242];   // タイヤのゴム（黒）とホイール（白）
+  const GLASS = [40, 50, 78];                            // 窓ガラスの側面（青みがかった濃い色）
   const HUB_HALF = 0.42;                                // ホイール（正方形）の半分の大きさ。タイヤ（円）の直径に対する比
   const isHub = (t, dz) => Math.abs(t) < HUB_HALF && Math.abs(dz) < HUB_HALF;   // 横から見て正方形のホイール
 
@@ -54,7 +55,8 @@
       }
       return size >= 5 ? top : null;
     };
-    return best(1) || best(2);
+    const d = best(1);
+    return d ? { r: d, dark: true } : (best(2) ? { r: best(2), dark: false } : null);
   }
 
   function buildFrame(d, stride, ox, w, h, prof) {
@@ -116,9 +118,27 @@
     }
     // キャノピー（運転席の屋根）の自動検出：中央の範囲で、いちばん大きい黒（なければ白）のかたまり
     const parts = CHASSIS.parts.concat(prof.parts || []);
+    // 窓（ガラス）：キャノピーの範囲の黒いドットと、その中の白い光沢の線。側面はガラス色にする（白い筋を出さない）
+    const glass = new Uint8Array(n);
     if (prof.canopy) {
-      let r = Array.isArray(prof.canopy) ? prof.canopy : findCanopy(cls, op, w, h, prof.canopyArea || [5, 2, 12, 14]);
-      if (r) parts.push({ r, dome: true, top: prof.canopyTop || 1.0, base: prof.canopyBase != null ? prof.canopyBase : B.mid, max: true });
+      const f = Array.isArray(prof.canopy) ? { r: prof.canopy, dark: true } : findCanopy(cls, op, w, h, prof.canopyArea || [5, 2, 12, 14]);
+      if (f) {
+        const r = f.r;
+        parts.push({ r, dome: true, top: prof.canopyTop || 1.0, base: prof.canopyBase != null ? prof.canopyBase : B.mid, max: true });
+        if (f.dark) {
+          const cellCls = (ax, ay) => (ax < r[0] || ay < r[1] || ax > r[2] || ay > r[3]) ? 0 : cls[(ay * ART) * w + ax * ART];
+          for (let ay = r[1]; ay <= r[3]; ay++) for (let ax = r[0]; ax <= r[2]; ax++) {
+            const c0 = cellCls(ax, ay);
+            let isGlass = c0 === 1;
+            if (c0 === 2) {        // 白：まわりを黒に挟まれていれば光沢の線
+              const dk = (dx, dy) => cellCls(ax + dx, ay + dy) === 1 || cellCls(ax + 2 * dx, ay + 2 * dy) === 1;
+              isGlass = (dk(-1, 0) && dk(1, 0)) || (dk(0, -1) && dk(0, 1));
+            }
+            if (!isGlass) continue;
+            for (let yy = ay * ART; yy < (ay + 1) * ART; yy++) for (let xx = ax * ART; xx < (ax + 1) * ART; xx++) glass[yy * w + xx] = 1;
+          }
+        }
+      }
     }
     // 部分ごとの指定（共通→車ごとの順に上書き）。sym:true で左右対称に、dome:true で楕円の盛り上がり
     for (const p of parts) {
@@ -158,6 +178,7 @@
       const i = y * w + x; if (!op[i]) continue;
       // タイヤの側面は黒いゴム（上から見た白い線は光沢なので、横には出さない）
       if (wheel[i]) { side[i] = RUBBER; continue; }
+      if (glass[i]) { side[i] = GLASS; continue; }                     // 窓の側面（光沢の白い線は天面だけ）
       if (lum[i] >= 55) { side[i] = col[i]; continue; }
       let r = 0, g = 0, b = 0, k = 0;
       for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
@@ -211,13 +232,13 @@
     // 調整用の横・正面からの図に使う（タイヤはホイールの色分けも同じに）
     const wth = new Float32Array(n);
     for (let i = 0; i < n; i++) if (wheel[i]) wth[i] = wheel[i] === 1 ? (prof.frontTire || T.front) : (prof.rearTire || T.rear);
-    slices.meta = { w, h, lo, hi, col, side, wt, wth };
+    slices.meta = { w, h, lo, hi, col, side, wt, wth, glass };
     return slices;
   }
 
   // 調整用：横から（side）・正面から（front）見た図。真上からのスプライトにない視点で形を確かめる
   function elevation(meta, view, px, hScale) {
-    const { w, h, lo, hi, col, side, wt, wth } = meta;
+    const { w, h, lo, hi, col, side, wt, wth, glass } = meta;
     const len = view === "side" ? h : w, depth = view === "side" ? w : h;
     const cv = document.createElement("canvas"); cv.width = len * px; cv.height = Math.ceil(N * hScale * px);
     const c = cv.getContext("2d");
@@ -230,6 +251,7 @@
       if (found < 0) continue;
       let k = s === hi[found] ? 1 : 0.42 + 0.4 * (s / (N - 1));
       let cc = s === hi[found] ? col[found] : side[found];
+      if (glass[found]) { cc = GLASS; k = s === hi[found] ? 1.25 : 0.8 + 0.25 * (s / (N - 1)); }   // 窓：横からはガラス色
       if (wth[found]) {                                      // タイヤの側面：黒いゴム、中心に白いホイール（光沢の線は描かない）
         const dz = ((s + 0.5) / N - wth[found] / 2) / (wth[found] / 2);
         const hub = isHub(wt[found], dz);
