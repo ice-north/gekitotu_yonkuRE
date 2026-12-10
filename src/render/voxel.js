@@ -66,11 +66,14 @@
     const inRect = (x, y, r) => { const ax = Math.floor(x / ART), ay = Math.floor(y / ART); return ax >= r[0] && ay >= r[1] && ax <= r[2] && ay <= r[3]; };
     // タイヤ：共通シャシーの位置（車ごとの指定で変えることもできる）
     const wheel = new Uint8Array(n);       // 1=前 2=後
+    const wt = new Float32Array(n);        // タイヤの前後方向の位置（-1=前の端 … 0=中心 … 1=後ろの端）。丸いタイヤを作るのに使う
     const fr = prof.frontWheels || CHASSIS.front, rr = prof.rearWheels || CHASSIS.rear;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = y * w + x; if (!op[i]) continue;
-      if (fr.some(r => inRect(x, y, r))) wheel[i] = 1;
-      else if (rr.some(r => inRect(x, y, r))) wheel[i] = 2;
+      let r = fr.find(q => inRect(x, y, q));
+      if (r) wheel[i] = 1;
+      else if ((r = rr.find(q => inRect(x, y, q)))) wheel[i] = 2;
+      if (r) { const y0 = r[1] * ART, y1 = (r[3] + 1) * ART; wt[i] = (y + 0.5 - (y0 + y1) / 2) / ((y1 - y0) / 2); }
     }
     // 車体の「内側への距離」（2パスの簡易距離変換）
     const INF = 1e9, dist = new Float32Array(n);
@@ -92,7 +95,13 @@
     const top = new Float32Array(n), bot = new Float32Array(n);
     for (let i = 0; i < n; i++) {
       if (!op[i]) { top[i] = -1; continue; }
-      if (wheel[i]) { top[i] = wheel[i] === 1 ? (prof.frontTire || T.front) : (prof.rearTire || T.rear); bot[i] = 0; continue; }
+      if (wheel[i]) {
+        // 丸いタイヤ：横から見ると円になるよう、前後の端ほど上下が縮む（真ん中だけ地面に接する）
+        const th = wheel[i] === 1 ? (prof.frontTire || T.front) : (prof.rearTire || T.rear);
+        const half = Math.sqrt(Math.max(0, 1 - wt[i] * wt[i])) * th / 2;
+        top[i] = th / 2 + half; bot[i] = Math.max(0, th / 2 - half);
+        continue;
+      }
       const dn = dist[i] / maxD;
       top[i] = dist[i] <= 1.5 * ART / 2 ? B.edge : dn < 0.55 ? B.mid : B.center;
       bot[i] = B.bottom;
@@ -169,6 +178,13 @@
           }
           const k = edge ? 1.12 : 1;
           rgb = [col[i][0] * k, col[i][1] * k, col[i][2] * k];
+        } else if (wheel[i]) {
+          // タイヤの側面：中心にホイール（明るいグレー）、まわりはゴム
+          const th = wheel[i] === 1 ? (prof.frontTire || T.front) : (prof.rearTire || T.rear);
+          const dz = ((s + 0.5) / N - th / 2) / (th / 2);
+          const hub = wt[i] * wt[i] + dz * dz < 0.3;
+          const base = hub ? [190, 190, 200] : side[i], k = hub ? 0.75 + 0.2 * (s / (N - 1)) : shade;
+          rgb = [base[0] * k, base[1] * k, base[2] * (k + 0.03)];
         } else if (s === lo[i] && lo[i] > 0 && lo[i] >= 3) {
           // 浮いた部品（ウイングなど）の裏側は暗く
           const sc = side[i];
@@ -183,13 +199,16 @@
       c.putImageData(img, 0, 0);
       slices.push(cv);
     }
-    slices.meta = { w, h, lo, hi, col, side };          // 調整用の横・正面からの図に使う
+    // 調整用の横・正面からの図に使う（タイヤはホイールの色分けも同じに）
+    const wth = new Float32Array(n);
+    for (let i = 0; i < n; i++) if (wheel[i]) wth[i] = wheel[i] === 1 ? (prof.frontTire || T.front) : (prof.rearTire || T.rear);
+    slices.meta = { w, h, lo, hi, col, side, wt, wth };
     return slices;
   }
 
   // 調整用：横から（side）・正面から（front）見た図。真上からのスプライトにない視点で形を確かめる
   function elevation(meta, view, px, hScale) {
-    const { w, h, lo, hi, col, side } = meta;
+    const { w, h, lo, hi, col, side, wt, wth } = meta;
     const len = view === "side" ? h : w, depth = view === "side" ? w : h;
     const cv = document.createElement("canvas"); cv.width = len * px; cv.height = Math.ceil(N * hScale * px);
     const c = cv.getContext("2d");
@@ -200,8 +219,12 @@
         if (hi[i] >= 0 && s >= lo[i] && s <= hi[i]) found = i;
       }
       if (found < 0) continue;
-      const k = s === hi[found] ? 1 : 0.42 + 0.4 * (s / (N - 1));
-      const cc = s === hi[found] ? col[found] : side[found];
+      let k = s === hi[found] ? 1 : 0.42 + 0.4 * (s / (N - 1));
+      let cc = s === hi[found] ? col[found] : side[found];
+      if (wth[found] && s !== hi[found]) {                   // タイヤの側面：中心にホイール
+        const dz = ((s + 0.5) / N - wth[found] / 2) / (wth[found] / 2);
+        if (wt[found] * wt[found] + dz * dz < 0.3) { cc = [190, 190, 200]; k = 0.75 + 0.2 * (s / (N - 1)); }
+      }
       c.fillStyle = `rgb(${cc[0] * k | 0},${cc[1] * k | 0},${cc[2] * k | 0})`;
       // 横からの図は左＝前
       c.fillRect(a * px, cv.height - (s + 1) * hScale * px, px, Math.ceil(hScale * px));
