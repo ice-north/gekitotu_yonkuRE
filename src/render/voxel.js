@@ -1,42 +1,76 @@
-// src/render/voxel.js - ドット絵の車を自動で立体（ボクセル）にする
+// src/render/voxel.js - ドット絵の車を立体（ボクセル）にする
 // 真上から見たスプライトを解析して、ドットごとに「底の高さ」「天面の高さ」「側面の色」を決め、
 // 高さごとの断面（スライス）画像を作る。描画側は下のスライスから順に少しずつ上へずらして重ねる。
-//   ・タイヤ：横幅のある行の外側のドット。地面から高さ0.5まで（接地する）
-//   ・車体：地面から浮かせ（底0.2）、ふち・中段・中央の3段で、中央ほど高い（内側への距離で決める）
+//   1) 自動：共通シャシーのタイヤ位置＝タイヤ（接地）、車体は地面から浮かせて ふち・中段・中央 の3段
+//   2) 車ごとの指定（src/data/voxelProfiles.js）：車のタイプ（オンロード／バギー）、タイヤの高さ、
+//      部分ごとの高さ（キャノピーのドーム、浮いたリアウイングとステー、バンパー など）で上書き
 //   ・側面の色：自分の色を高さに応じて暗く。黒い縁取りは近くの車体の色、タイヤの黒はゴムの濃いグレーに
-// 車×色ごとに初回だけ作ってキャッシュする
+// 座標は「ドット絵の1マス」（スプライト 36×42 は 2倍に描かれた 18×21 マス）。車×色ごとに初回だけ作ってキャッシュ
 (function (G) {
-  const N = 10;                  // スライス数（高さの段数）
-  const WHEEL_TOP = 0.5, BODY_BOTTOM = 0.2;
+  const N = 12;                  // スライス数（高さの段数）
+  const ART = 2;                 // スプライト上の1マス＝2ピクセル
   const cache = {};
 
-  function buildFrame(d, stride, ox, w, h) {
-    const n = w * h;
-    const op = new Uint8Array(n), col = new Array(n), lum = new Float32Array(n);
+  // 車のタイプごとの基準
+  const TYPES = {
+    onroad: { front: 0.42, rear: 0.46, bottom: 0.14, edge: 0.36, mid: 0.58, center: 0.78 },
+    buggy:  { front: 0.5, rear: 0.62, bottom: 0.26, edge: 0.48, mid: 0.7, center: 0.9 },
+  };
+  // 共通シャシー（全車同じ）：タイヤと前後のバンパー
+  const CHASSIS = {
+    front: [[1, 2, 3, 7], [14, 2, 16, 7]],
+    rear: [[0, 13, 3, 19], [14, 13, 17, 19]],
+    parts: [
+      { r: [3, 0, 14, 0], top: 0.3, bot: 0.14 },         // フロントバンパー（低く薄い）
+      { r: [5, 20, 12, 20], top: 0.32, bot: 0.08 },      // リアのローラー
+    ],
+  };
+
+  // ドット絵のマス単位で、範囲内の黒（なければ白）のいちばん大きいかたまりの外枠を返す
+  function findCanopy(cls, op, w, h, area) {
+    const aw = w / ART, ah = h / ART;
+    const cell = (ax, ay) => cls[(ay * ART) * w + ax * ART];
+    const best = (want) => {
+      const seen = new Uint8Array(aw * ah); let top = null, size = 0;
+      for (let ay = area[1]; ay <= area[3]; ay++) for (let ax = area[0]; ax <= area[2]; ax++) {
+        if (seen[ay * aw + ax] || cell(ax, ay) !== want || !op[(ay * ART) * w + ax * ART]) continue;
+        const st = [[ax, ay]], bb = [ax, ay, ax, ay]; let n = 0; seen[ay * aw + ax] = 1;
+        while (st.length) {
+          const [x, y] = st.pop(); n++;
+          bb[0] = Math.min(bb[0], x); bb[1] = Math.min(bb[1], y); bb[2] = Math.max(bb[2], x); bb[3] = Math.max(bb[3], y);
+          for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const nx = x + dx, ny = y + dy;
+            if (nx < area[0] || ny < area[1] || nx > area[2] || ny > area[3] || seen[ny * aw + nx]) continue;
+            if (cell(nx, ny) !== want || !op[(ny * ART) * w + nx * ART]) continue;
+            seen[ny * aw + nx] = 1; st.push([nx, ny]);
+          }
+        }
+        if (n > size) { size = n; top = bb; }
+      }
+      return size >= 5 ? top : null;
+    };
+    return best(1) || best(2);
+  }
+
+  function buildFrame(d, stride, ox, w, h, prof) {
+    const n = w * h, T = TYPES[prof.type || "onroad"];
+    const op = new Uint8Array(n), col = new Array(n), lum = new Float32Array(n), cls = new Uint8Array(n);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = y * w + x, j = (y * stride + ox + x) * 4;
       op[i] = d[j + 3] >= 128 ? 1 : 0;
       col[i] = [d[j], d[j + 1], d[j + 2]];
       lum[i] = (d[j] + d[j + 1] + d[j + 2]) / 3;
+      const sat = Math.max(d[j], d[j + 1], d[j + 2]) - Math.min(d[j], d[j + 1], d[j + 2]);
+      cls[i] = lum[i] < 50 ? 1 : sat < 40 ? 2 : 3;          // 1=黒っぽい 2=白・灰 3=色
     }
-    // 全体の左右の広がりと、行ごとの幅
-    let minX = w, maxX = -1;
-    const rowW = new Int16Array(h);
-    for (let y = 0; y < h; y++) {
-      let a = w, b = -1;
-      for (let x = 0; x < w; x++) if (op[y * w + x]) { if (x < a) a = x; if (x > b) b = x; }
-      rowW[y] = b >= a ? b - a + 1 : 0;
-      if (b >= a) { minX = Math.min(minX, a); maxX = Math.max(maxX, b); }
-    }
-    const fullW = maxX - minX + 1, band = Math.max(2, Math.round(fullW * 0.22));
-    // タイヤ：幅の広い行の、外側の帯にあるドット
-    const wheel = new Uint8Array(n);
-    for (let y = 0; y < h; y++) {
-      if (rowW[y] < fullW * 0.8) continue;
-      for (let x = 0; x < w; x++) {
-        const i = y * w + x;
-        if (op[i] && (x < minX + band || x > maxX - band)) wheel[i] = 1;
-      }
+    const inRect = (x, y, r) => { const ax = Math.floor(x / ART), ay = Math.floor(y / ART); return ax >= r[0] && ay >= r[1] && ax <= r[2] && ay <= r[3]; };
+    // タイヤ：共通シャシーの位置（車ごとの指定で変えることもできる）
+    const wheel = new Uint8Array(n);       // 1=前 2=後
+    const fr = prof.frontWheels || CHASSIS.front, rr = prof.rearWheels || CHASSIS.rear;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x; if (!op[i]) continue;
+      if (fr.some(r => inRect(x, y, r))) wheel[i] = 1;
+      else if (rr.some(r => inRect(x, y, r))) wheel[i] = 2;
     }
     // 車体の「内側への距離」（2パスの簡易距離変換）
     const INF = 1e9, dist = new Float32Array(n);
@@ -52,16 +86,54 @@
     }
     let maxD = 1;
     for (let i = 0; i < n; i++) if (dist[i] < INF && dist[i] > maxD) maxD = dist[i];
-    // 高さ（スライスの段）
+
+    // 高さ（0〜1）。まず自動の3段
+    const B = Object.assign({}, T, prof.body || {});
+    const top = new Float32Array(n), bot = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      if (!op[i]) { top[i] = -1; continue; }
+      if (wheel[i]) { top[i] = wheel[i] === 1 ? (prof.frontTire || T.front) : (prof.rearTire || T.rear); bot[i] = 0; continue; }
+      const dn = dist[i] / maxD;
+      top[i] = dist[i] <= 1.5 * ART / 2 ? B.edge : dn < 0.55 ? B.mid : B.center;
+      bot[i] = B.bottom;
+    }
+    // キャノピー（運転席の屋根）の自動検出：中央の範囲で、いちばん大きい黒（なければ白）のかたまり
+    const parts = CHASSIS.parts.concat(prof.parts || []);
+    if (prof.canopy) {
+      let r = Array.isArray(prof.canopy) ? prof.canopy : findCanopy(cls, op, w, h, prof.canopyArea || [5, 2, 12, 14]);
+      if (r) parts.push({ r, dome: true, top: prof.canopyTop || 1.0, base: prof.canopyBase != null ? prof.canopyBase : B.mid, max: true });
+    }
+    // 部分ごとの指定（共通→車ごとの順に上書き）。sym:true で左右対称に、dome:true で楕円の盛り上がり
+    for (const p of parts) {
+      const rects = [p.r];
+      if (p.sym) rects.push([17 - p.r[2], p.r[1], 17 - p.r[0], p.r[3]]);
+      for (const r of rects) {
+        const cx = (r[0] + r[2] + 1) / 2 * ART, cy = (r[1] + r[3] + 1) / 2 * ART;
+        const rx = (r[2] - r[0] + 1) / 2 * ART, ry = (r[3] - r[1] + 1) / 2 * ART;
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+          const i = y * w + x;
+          if (!op[i] || (wheel[i] && !p.wheel) || !inRect(x, y, r)) continue;
+          if (p.only === "dark" && cls[i] !== 1) continue;
+          if (p.only === "light" && cls[i] !== 2) continue;
+          if (p.only === "color" && cls[i] !== 3) continue;
+          if (p.only === "bright" && cls[i] === 1) continue;
+          let t = p.top;
+          if (p.dome) {                               // 中心ほど高い（楕円）
+            const ex = (x + 0.5 - cx) / rx, ey = (y + 0.5 - cy) / ry, e = Math.max(0, 1 - ex * ex - ey * ey);
+            t = (p.base != null ? p.base : B.mid) + (p.top - (p.base != null ? p.base : B.mid)) * Math.sqrt(e);
+            if (e <= 0 && p.base == null) continue;
+          }
+          if (p.top != null) top[i] = p.max ? Math.max(top[i], t) : t;
+          if (p.bot != null) bot[i] = p.bot;
+        }
+      }
+    }
+    // 段に変換
     const lo = new Int8Array(n), hi = new Int8Array(n);
     for (let i = 0; i < n; i++) {
-      if (!op[i]) { hi[i] = -1; continue; }
-      // 車体は3段（ふち・中段・中央）の段々にする。なめらかな丸みより、プラモデルのような面になる
-      const dn = dist[i] / maxD;
-      const top = wheel[i] ? WHEEL_TOP : dist[i] <= 1.5 ? 0.46 : dn < 0.55 ? 0.72 : 1.0;
-      const bot = wheel[i] ? 0 : BODY_BOTTOM;
-      lo[i] = Math.floor(bot * N);
-      hi[i] = Math.max(lo[i], Math.min(N - 1, Math.ceil(top * N) - 1));
+      if (top[i] < 0) { hi[i] = -1; continue; }
+      lo[i] = Math.max(0, Math.floor(bot[i] * N));
+      hi[i] = Math.max(lo[i], Math.min(N - 1, Math.ceil(top[i] * N) - 1));
     }
     // 側面の色：暗いドットはタイヤならゴム色、縁取りなら近くの明るい車体色
     const side = new Array(n);
@@ -97,6 +169,10 @@
           }
           const k = edge ? 1.12 : 1;
           rgb = [col[i][0] * k, col[i][1] * k, col[i][2] * k];
+        } else if (s === lo[i] && lo[i] > 0 && lo[i] >= 3) {
+          // 浮いた部品（ウイングなど）の裏側は暗く
+          const sc = side[i];
+          rgb = [sc[0] * 0.35, sc[1] * 0.35, sc[2] * 0.4];
         } else {
           const sc = side[i];
           rgb = [sc[0] * shade, sc[1] * shade, sc[2] * (shade + 0.04)];   // 影側はほんの少し青く
@@ -107,21 +183,50 @@
       c.putImageData(img, 0, 0);
       slices.push(cv);
     }
+    slices.meta = { w, h, lo, hi, col, side };          // 調整用の横・正面からの図に使う
     return slices;
   }
 
+  // 調整用：横から（side）・正面から（front）見た図。真上からのスプライトにない視点で形を確かめる
+  function elevation(meta, view, px, hScale) {
+    const { w, h, lo, hi, col, side } = meta;
+    const len = view === "side" ? h : w, depth = view === "side" ? w : h;
+    const cv = document.createElement("canvas"); cv.width = len * px; cv.height = Math.ceil(N * hScale * px);
+    const c = cv.getContext("2d");
+    for (let a = 0; a < len; a++) for (let s = 0; s < N; s++) {
+      let found = -1;
+      for (let b = 0; b < depth && found < 0; b++) {       // 手前から奥へ、最初に当たったドット
+        const i = view === "side" ? a * w + b : b * w + a;
+        if (hi[i] >= 0 && s >= lo[i] && s <= hi[i]) found = i;
+      }
+      if (found < 0) continue;
+      const k = s === hi[found] ? 1 : 0.42 + 0.4 * (s / (N - 1));
+      const cc = s === hi[found] ? col[found] : side[found];
+      c.fillStyle = `rgb(${cc[0] * k | 0},${cc[1] * k | 0},${cc[2] * k | 0})`;
+      // 横からの図は左＝前
+      c.fillRect(a * px, cv.height - (s + 1) * hScale * px, px, Math.ceil(hScale * px));
+    }
+    return cv;
+  }
+
   G.voxel = {
-    N,
+    N, TYPES, CHASSIS,
     // 車×色のスライス（[コマ][段]）。画像が未読込なら null
     get(carIdx, colorIdx) {
       const key = carIdx + "_" + colorIdx;
       if (cache[key]) return cache[key];
       const src = G.assets.car(carIdx, colorIdx);
       if (!src) return null;
+      const prof = (G.VOXEL_PROFILES && G.VOXEL_PROFILES[carIdx]) || {};
       const w2 = src.width / 2, h = src.height;
       const d = src.getContext("2d").getImageData(0, 0, src.width, h).data;
-      cache[key] = [buildFrame(d, src.width, 0, w2, h), buildFrame(d, src.width, w2, w2, h)];
+      cache[key] = [buildFrame(d, src.width, 0, w2, h, prof), buildFrame(d, src.width, w2, w2, h, prof)];
       return cache[key];
+    },
+    clear() { for (const k in cache) delete cache[k]; },   // 形の調整用
+    elevation(carIdx, colorIdx, view, px, hScale) {
+      const v = this.get(carIdx, colorIdx);
+      return v ? elevation(v[0].meta, view, px || 4, hScale || 1) : null;
     },
   };
 })(window.GAME);
