@@ -20,7 +20,8 @@
     const wing = o.wing == null ? "stays" : o.wing;
     const wt = o.wingTop != null ? o.wingTop : 0.9, wb = o.wingBot != null ? o.wingBot : 0.78;
     const parts = [
-      { r: [4, 1, 13, 2], top: o.noseTop || 0.46 },                       // 低いノーズ
+      { r: [4, 1, 13, 1], top: o.noseTop || 0.42 },                       // 低いノーズ（先端から後ろへなだらかに上がる）
+      { r: [4, 2, 13, 2], top: (o.noseTop || 0.42) + 0.05 },
       { r: [5, 13, 12, 15], top: 0.6 },                                   // ギアボックス・モーターの出っぱり
     ];
     if (wing === "flush") parts.push({ r: [3, 16, 14, 19], top: o.wingTop || 0.68 });

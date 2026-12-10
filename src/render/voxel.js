@@ -11,6 +11,7 @@
   const ART = 2;                 // スプライト上の1マス＝2ピクセル
   const cache = {};
   const RUBBER = [34, 34, 40], HUB = [236, 236, 242];   // タイヤのゴム（黒）とホイール（白）
+  const HUB_R2 = 0.3;                                   // ホイールの大きさ（半径の2乗。0.3＝タイヤ直径の約55%：公式写真の比率）
 
   // 車のタイプごとの基準
   const TYPES = {
@@ -105,8 +106,11 @@
         top[i] = th / 2 + half; bot[i] = Math.max(0, th / 2 - half);
         continue;
       }
-      const dn = dist[i] / maxD;
-      top[i] = dist[i] <= 1.5 * ART / 2 ? B.edge : dn < 0.55 ? B.mid : B.center;
+      // 流線形：内側ほどなめらかに高くなる丸み（段々にしない）＋ノーズからコックピットへ上がるくさび形
+      const dn = Math.min(1, dist[i] / (maxD * 0.8)), sm = dn * dn * (3 - 2 * dn);
+      const ay = Math.floor(Math.floor(i / w) / ART);
+      const wedge = ay < 9 ? 0.7 + 0.3 * (ay / 9) : ay > 15 ? 0.92 : 1;
+      top[i] = B.bottom + (B.edge + (B.center - B.edge) * sm - B.bottom) * wedge;
       bot[i] = B.bottom;
     }
     // キャノピー（運転席の屋根）の自動検出：中央の範囲で、いちばん大きい黒（なければ白）のかたまり
@@ -186,7 +190,7 @@
           // タイヤの側面：中心にホイール（明るいグレー）、まわりはゴム
           const th = wheel[i] === 1 ? (prof.frontTire || T.front) : (prof.rearTire || T.rear);
           const dz = ((s + 0.5) / N - th / 2) / (th / 2);
-          const hub = wt[i] * wt[i] + dz * dz < 0.5;
+          const hub = wt[i] * wt[i] + dz * dz < HUB_R2;
           const base = hub ? HUB : RUBBER, k = hub ? 0.8 + 0.2 * (s / (N - 1)) : 0.7 + 0.3 * (s / (N - 1));
           rgb = [base[0] * k, base[1] * k, base[2] * (k + 0.03)];
         } else if (s === lo[i] && lo[i] > 0 && lo[i] >= 3) {
@@ -227,7 +231,7 @@
       let cc = s === hi[found] ? col[found] : side[found];
       if (wth[found]) {                                      // タイヤの側面：黒いゴム、中心に白いホイール（光沢の線は描かない）
         const dz = ((s + 0.5) / N - wth[found] / 2) / (wth[found] / 2);
-        const hub = wt[found] * wt[found] + dz * dz < 0.5;
+        const hub = wt[found] * wt[found] + dz * dz < HUB_R2;
         cc = hub ? HUB : RUBBER; k = hub ? 0.8 + 0.2 * (s / (N - 1)) : 0.7 + 0.3 * (s / (N - 1));
       }
       c.fillStyle = `rgb(${cc[0] * k | 0},${cc[1] * k | 0},${cc[2] * k | 0})`;
