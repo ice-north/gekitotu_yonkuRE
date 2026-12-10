@@ -221,6 +221,11 @@
     ctx.restore();
   }
 
+  // HD-2D用：車1台ぶんの下書きキャンバス（ジャンプの高さまで入る大きさ）
+  const CAR_BUF = 128;
+  const mkBuf = () => { const c = document.createElement("canvas"); c.width = CAR_BUF; c.height = CAR_BUF; return c; };
+  const carBuf = mkBuf(), rimBuf = mkBuf();
+
   // 1枚絵（スライス）用
   function layer1(ctx, img, x, y, ang, sx, sy) {
     ctx.save();
@@ -309,10 +314,10 @@
       ctx.fill();
     }
 
-    ctx.save();
-    if (crashed) ctx.globalAlpha = 0.55;
-    else if (c.invincible > 0 && Math.floor(c.invincible / 4) % 2) ctx.globalAlpha = 0.35;
-    else if (c.hp < G.RULES.maxHp * 0.25) ctx.globalAlpha = 0.65 + Math.sin(race.time * 0.4) * 0.35;
+    let alpha = 1;
+    if (crashed) alpha = 0.55;
+    else if (c.invincible > 0 && Math.floor(c.invincible / 4) % 2) alpha = 0.35;
+    else if (c.hp < G.RULES.maxHp * 0.25) alpha = 0.65 + Math.sin(race.time * 0.4) * 0.35;
     const at = (t) => {                           // 高さ割合 t（0=下 … 1=天面）での描画位置
       const h = p.z + p.h * t;
       return [p.x + (rx * p.roll - fx * p.pitch) * t, p.y + (ry * p.roll - fy * p.pitch) * t - h,
@@ -323,18 +328,68 @@
     const slices = vox[crashed ? 0 : frameOf(c, race.time)], NS = slices.length;
     const scr = Math.abs(ctx.getTransform().a) || 1;
     const sub = Math.max(1, Math.ceil(p.h * scr / NS / 1.2));
-    for (let i = 0; i < NS; i++) {
-      for (let s = 1; s <= sub; s++) {
+    const drawBody = (g) => {
+      for (let i = 0; i < NS; i++) for (let s = 1; s <= sub; s++) {
         const [x, y, sx] = at((i + s / sub) / NS);
-        if (i === NS - 1 && s === sub) {
-          if (c.star > 0) { ctx.shadowColor = `hsl(${(race.time * 12) % 360},100%,60%)`; ctx.shadowBlur = 18; }
-          else if (c.specialTime > 0) { ctx.shadowColor = FC.YELLOW; ctx.shadowBlur = 12; }
-        }
-        layer1(ctx, slices[i], x, y, c.angle, sx, zs);
+        layer1(g, slices[i], x, y, c.angle, sx, zs);
+      }
+    };
+    const glow = !crashed && (c.star > 0 || c.specialTime > 0);
+    const hd = G.hd2d && G.hd2d.on && scr === 1 && !c.showcase;
+
+    if (!hd) {
+      // ふつうの描き方（メニューの展示・HD-2D OFF）
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      if (glow) { ctx.shadowColor = c.star > 0 ? `hsl(${(race.time * 12) % 360},100%,60%)` : FC.YELLOW; ctx.shadowBlur = c.star > 0 ? 18 : 12; }
+      drawBody(ctx);
+      ctx.restore();
+    } else {
+      // HD-2D：車を小さなキャンバスに描いてから貼る。リムライト・映り込み・スポットライトを足しやすくするため
+      const R = CAR_BUF / 2, cx = Math.round(p.x), cy = Math.round(p.y - p.z - p.h * 0.5);
+      const bc = carBuf.getContext("2d");
+      bc.setTransform(1, 0, 0, 1, 0, 0); bc.clearRect(0, 0, CAR_BUF, CAR_BUF);
+      bc.setTransform(1, 0, 0, 1, R - cx, R - cy);
+      drawBody(bc);
+      bc.setTransform(1, 0, 0, 1, 0, 0);
+      // 氷の上：床に車がうっすら映る（上下を返して下へ）
+      if (!crashed && p.z < 2 && race.track && race.track.surface(c) === "ice") {
+        ctx.save();
+        ctx.globalAlpha = 0.3 * alpha;
+        ctx.translate(cx, p.y + 1); ctx.scale(1, -0.8);            // 接地線（車の真下）を境に上下を返す
+        ctx.drawImage(carBuf, -R, cy - R - (p.y + 1));
+        ctx.restore();
+      }
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      if (glow) { ctx.shadowColor = c.star > 0 ? `hsl(${(race.time * 12) % 360},100%,60%)` : FC.YELLOW; ctx.shadowBlur = c.star > 0 ? 18 : 12; }
+      ctx.drawImage(carBuf, cx - R, cy - R);
+      ctx.restore();
+      // リムライト：左上からの光で、車の輪郭の左上側が細く光る（右下へずらした自分で消して、ふちだけ残す）
+      const rc = rimBuf.getContext("2d");
+      rc.globalCompositeOperation = "copy"; rc.drawImage(carBuf, 0, 0);
+      rc.globalCompositeOperation = "destination-out"; rc.drawImage(carBuf, 1, 1);
+      rc.globalCompositeOperation = "source-in"; rc.fillStyle = "#fff2d8"; rc.fillRect(0, 0, CAR_BUF, CAR_BUF);
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = 0.55 * alpha;
+      ctx.drawImage(rimBuf, cx - R, cy - R);
+      // スポットライト：光だまりの下を通ると車も明るく照らされる
+      const lit = G.hd2d.lightAt ? G.hd2d.lightAt(p.x, p.y) : 0;
+      if (lit > 0.02) { ctx.globalAlpha = lit * 0.38 * alpha; ctx.drawImage(carBuf, cx - R, cy - R); }
+      ctx.restore();
+      // きらめき：ときどき車体の上でキラッと光る（ブルームでにじむ）
+      const ph = (race.time + c.id * 53) % 170;
+      if (!crashed && ph < 14) {
+        const k = Math.sin(ph / 14 * Math.PI), [tx, ty] = at(1);
+        const gx = tx - fx * 2 + rx * 2, gy = ty - fy * 2 + ry * 2, L = 5 + 6 * k;
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = k * alpha;
+        ctx.fillStyle = "#fffbe8";
+        ctx.fillRect(gx - L, gy - 0.5, L * 2, 1); ctx.fillRect(gx - 0.5, gy - L, 1, L * 2);
+        ctx.fillRect(gx - 1, gy - 1, 2, 2);
+        ctx.restore();
       }
     }
-    ctx.restore();
-    ctx.globalAlpha = 1;
     if (crashed || c.showcase) return;               // 展示用（メニューの車）はHPバーなし
 
     // HPバーとタグ（車体の高さに合わせて上下）

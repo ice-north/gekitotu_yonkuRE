@@ -185,9 +185,24 @@
     ctx.restore();
   }
 
+  // スポットライト（コース上の光だまり）：コースに沿って4か所。地面には焼き込み、車は lightAt で明るさを足す
+  let pools = [], poolsFor = null;
+  function usePools(track) {
+    if (!track || poolsFor === track.course) return;
+    poolsFor = track.course;
+    const L = track.pts.length;
+    pools = [0, 1, 2, 3].map(k => { const q = track.pts[Math.floor(L * (k + 0.35) / 4) % L]; return { x: q.x, y: q.y, r: 150 }; });
+  }
+  function lightAt(x, y) {
+    let v = 0;
+    for (const p of pools) { const d = Math.hypot(x - p.x, y - p.y) / p.r; if (d < 1) v = Math.max(v, (1 - d * d)); }
+    return v;
+  }
+
   // 動かない背景（コースの絵）に、光の色調とビネットを焼き込む（毎フレームの負荷ゼロ）
-  function bake(oc, overlay) {
+  function bake(oc, overlay, track) {
     if (!ready) init();
+    if (track) usePools(track);
     oc.save();
     if (overlay) {
       // 橋（透明部分のある絵）：絵のある所だけ同じ色味に寄せる
@@ -197,13 +212,20 @@
       oc.globalCompositeOperation = "soft-light"; oc.globalAlpha = 0.9; oc.drawImage(grade, 0, 0);
       oc.globalCompositeOperation = "screen"; oc.globalAlpha = 1; oc.drawImage(rays, 0, 0);
       oc.globalCompositeOperation = "multiply"; oc.drawImage(vignette, 0, 0);
+      // 光だまり（暖かいスポットライト）
+      oc.globalCompositeOperation = "screen";
+      for (const p of pools) {
+        const g = oc.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
+        g.addColorStop(0, "rgba(255,226,170,0.32)"); g.addColorStop(0.6, "rgba(255,210,150,0.12)"); g.addColorStop(1, "rgba(255,200,140,0)");
+        oc.fillStyle = g; oc.fillRect(p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
+      }
     }
     oc.restore();
   }
 
   G.hd2d = {
     get on() { return on; },
-    apply, bake, ambient,
+    apply, bake, ambient, usePools, lightAt,
     toggle() {
       on = !on;
       try { localStorage.setItem("hd2d", on ? "1" : "0"); } catch (e) { /* 保存できなくても切り替えは効く */ }

@@ -69,7 +69,7 @@
     // HD-2D：左上からの光で、枠（壁）の影が路面に落ちる＋光の色調・ビネットを焼き込む
     if (G.hd2d.on) {
       wallShadow(oc, pts, 9, 13);
-      G.hd2d.bake(oc, false);
+      G.hd2d.bake(oc, false, track);
       if (bridge) G.hd2d.bake(bridge.getContext("2d"), true);
     }
     return { base: offCanvas, bridge };

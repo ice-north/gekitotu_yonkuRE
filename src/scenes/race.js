@@ -29,6 +29,7 @@
   // コースと車（HUD以外）を描く。フリーラン画面でも使う
   G.drawRaceWorld = function (ctx, race) {
     const art = G.courseArt.get(race.track);
+    if (G.hd2d.on) G.hd2d.usePools(race.track);   // 車を照らすスポットライトの位置（コースごと）
     ctx.fillStyle = "#000"; ctx.fillRect(0, 0, G.W, G.H);
     ctx.save();
     ctx.translate(G.cam.x, G.cam.y);     // 画面ゆれ（コースと車だけ。HUDは揺らさない）
