@@ -25,6 +25,8 @@
   //     ram＝与えるダメージ(倍率)  guard＝受けるダメージ(倍率)  rock＝岩を砕く力(倍率)  sp＝SPの溜まり(倍率)
   //     dashCd＝タックル再使用(倍率)  regen＝HP回復/フレーム  magnet＝アイテムを拾う範囲(倍率)  grip＝オイルで滑らない
   //     launch＝スタートの瞬間のターボ(フレーム)
+  //     push＝体当たりで相手をはじく強さ(倍率)  dashPush＝タックル中だけの push(倍率)
+  //     tough＝当たったときのスピン・よろけ(倍率。小さいほど打たれ強い)
   const PARTS = [
     // モーター
     { id: "torque", slot: "motor", tag: "speed", name: "トルクチューン", desc: "立ち上がりが速い", price: 800, league: 0, mods: { accel: 2 },
@@ -52,28 +54,36 @@
     { id: "bearing", slot: "roller", tag: "stable", name: "ベアリングローラー", desc: "コーナーとブレーキが安定", price: 900, league: 0, mods: { handling: 1, brake: 1 },
       perks: { stable: true }, perkText: "スピン・はじかれから早く立ち直る" },
     { id: "alu", slot: "roller", tag: "stable", name: "アルミローラー", desc: "コーナーがよく曲がる", price: 3000, league: 2, mods: { handling: 2, brake: 1 },
-      perks: { stable: true, anchor: 0.85 }, perkText: "早く立ち直る・はじかれにくい" },
+      perks: { stable: true, anchor: 0.85 }, perkText: "早く立ち直る・はじかれ-15%" },
     // バンパー
     { id: "frp", slot: "bumper", tag: "crash", name: "FRPプレート", desc: "体当たりに強くなる", price: 800, league: 0, mods: { attack: 1, durability: 1 },
-      perks: { guard: 0.85 }, perkText: "受けるダメージ-15%" },
+      perks: { guard: 0.85, tough: 0.8 }, perkText: "受けるダメージ-15%・打たれ強さ（スピン-20%）" },
     { id: "stabi", slot: "bumper", tag: "stable", name: "スタビ付きバンパー", desc: "止まりやすく、こわれにくい", price: 2000, league: 1, mods: { brake: 2, durability: 1 },
       perks: { stable: true, damper: true }, perkText: "早く立ち直る・着地が安定" },
     { id: "carbon", slot: "bumper", tag: "crash", name: "カーボン強化バンパー", desc: "体当たりが強烈", price: 4500, league: 2, mods: { attack: 3, durability: 1 },
-      perks: { ram: 1.25, rock: 1.5 }, perkText: "与えるダメージ+25%・岩を砕きやすい" },
+      perks: { ram: 1.25, rock: 1.5, push: 1.3 }, perkText: "与えるダメージ+25%・ふっとばし+30%・岩を砕きやすい" },
+    { id: "ram", slot: "bumper", tag: "crash", name: "ヘビーラムバンパー", desc: "相手を大きく ふっとばす", price: 2400, league: 1, mods: { attack: 1, accel: -1 },
+      perks: { push: 1.6 }, perkText: "ふっとばし+60%" },
     // ボディ
     { id: "light", slot: "body", tag: "speed", name: "軽量化ボディ", desc: "加速が良くなる。少しもろい", price: 1000, league: 0, mods: { accel: 2, durability: -1 },
-      perks: { anchor: 1.15 }, perkText: "軽くて はじかれやすい" },
+      perks: { anchor: 1.15 }, perkText: "軽くて はじかれ+15%" },
     { id: "armor", slot: "body", tag: "crash", name: "アーマーボディ", desc: "とても頑丈。少し重い", price: 2600, league: 1, mods: { durability: 3, accel: -1 },
-      perks: { guard: 0.8, anchor: 0.75 }, perkText: "受けるダメージ-20%・はじかれにくい" },
+      perks: { guard: 0.8, anchor: 0.75, tough: 0.6 }, perkText: "受けるダメージ-20%・はじかれ-25%・打たれ強さ（スピン-40%）" },
+    { id: "heavy", slot: "body", tag: "crash", name: "ヘビーウエイトボディ", desc: "ずっしり重く、まず吹き飛ばない", price: 5200, league: 2, mods: { durability: 2, accel: -2 },
+      perks: { anchor: 0.45, tough: 0.5 }, perkText: "吹き飛ばない（はじかれ・爆風-55%）・打たれ強さ（スピン-50%）" },
     { id: "polyca", slot: "body", tag: "speed", name: "ポリカボディ", desc: "軽くて速い。もろい", price: 4000, league: 2, mods: { speed: 1, accel: 2, durability: -2 },
-      perks: { anchor: 1.2 }, perkText: "軽くて はじかれやすい" },
+      perks: { anchor: 1.2 }, perkText: "軽くて はじかれ+20%" },
     // オプション（特殊能力）
     { id: "launcher", slot: "option", tag: "special", name: "スタートブースター", desc: "GO! の瞬間にターボ", price: 1200, league: 0, mods: {},
       perks: { launch: 110 }, perkText: "スタートで約2秒のターボ" },
     { id: "magnet", slot: "option", tag: "special", name: "アイテムマグネット", desc: "アイテムを遠くから拾う", price: 1500, league: 0, mods: {},
       perks: { magnet: 1.8 }, perkText: "アイテムを拾える範囲1.8倍" },
     { id: "massdamper", slot: "option", tag: "stable", name: "マスダンパー", desc: "車体を落ち着かせる重り", price: 2200, league: 1, mods: { accel: -1 },
-      perks: { damper: true, anchor: 0.7, stable: true }, perkText: "着地が安定・はじかれにくい・早く立ち直る" },
+      perks: { damper: true, anchor: 0.7, stable: true }, perkText: "着地が安定・はじかれ-30%・早く立ち直る" },
+    { id: "absorber", slot: "option", tag: "stable", name: "ショックアブソーバー", desc: "衝撃を吸収して平気な顔", price: 2400, league: 1, mods: {},
+      perks: { tough: 0.4, guard: 0.9 }, perkText: "打たれ強さ（スピン・よろけ-60%）・受けるダメージ-10%" },
+    { id: "boostbumper", slot: "option", tag: "crash", name: "ブーストバンパー", desc: "タックルの一撃が重い", price: 4200, league: 2, mods: {},
+      perks: { dashPush: 2 }, perkText: "タックルのふっとばし×2" },
     { id: "dashbooster", slot: "option", tag: "crash", name: "ダッシュブースター", desc: "タックルを連発できる", price: 2800, league: 1, mods: {},
       perks: { dashCd: 0.6 }, perkText: "タックルの再使用-40%" },
     { id: "spcharger", slot: "option", tag: "special", name: "SPチャージャー", desc: "バトルダッシュが早くたまる", price: 3500, league: 2, mods: {},

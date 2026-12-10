@@ -14,6 +14,7 @@
   }
   // 押された向き(px,py)を車の左右・前後に分けて、車体を揺らす（見た目だけ）
   function shakeBody(c, px, py, mag) {
+    mag *= (c.perks && c.perks.tough) || 1;            // 打たれ強さ：車体のよろけも小さい
     const fx = Math.cos(c.angle), fy = Math.sin(c.angle);
     const lat = px * -fy + py * fx, lon = px * fx + py * fy;
     G.bump(c, lat * mag, lon * mag * 0.8, mag * 0.3);
@@ -51,7 +52,9 @@
           // はじき合い
           const dashing = a.dashTime > 0 || b.dashTime > 0;
           const imp = (closing * 0.55 + 0.4) * (dashing ? 1.5 : 1);   // タックルははじき飛ばしも強い
-          const ka = a.perks.anchor || 1, kb = b.perks.anchor || 1;      // 重りのパーツ：はじかれにくい
+          // 重りのパーツ：はじかれにくい（anchor）／ふっとばしパーツ：相手を遠くへはじく（push。タックル中は dashPush も）
+          const pushOf = (c) => (c.perks.push || 1) * (c.dashTime > 0 ? (c.perks.dashPush || 1) : 1);
+          const ka = (a.perks.anchor || 1) * pushOf(b), kb = (b.perks.anchor || 1) * pushOf(a);
           a.kbx -= nx * imp * mb / (ma + mb) * 2 * ka; a.kby -= ny * imp * mb / (ma + mb) * 2 * ka;
           b.kbx += nx * imp * ma / (ma + mb) * 2 * kb; b.kby += ny * imp * ma / (ma + mb) * 2 * kb;
           a.speed *= 0.85; b.speed *= 0.85;
@@ -75,8 +78,9 @@
           const toB = cap(base * shareA * powerMul(a) * (1 + a.attack * 0.07) / (1 + b.durability * 0.07) * (a.perks.ram || 1) * (b.perks.guard || 1), a);
           const toA = cap(base * shareB * powerMul(b) * (1 + b.attack * 0.07) / (1 + a.durability * 0.07) * (b.perks.ram || 1) * (a.perks.guard || 1), b);
           // 横・後ろから当てられた側はスピン
-          if (toB > 6) b.spin += (Math.random() < 0.5 ? -1 : 1) * Math.min(0.35, toB * 0.012);
-          if (toA > 6) a.spin += (Math.random() < 0.5 ? -1 : 1) * Math.min(0.35, toA * 0.012);
+          // 打たれ強さ（tough）：当たったときのスピンが小さい
+          if (toB > 6) b.spin += (Math.random() < 0.5 ? -1 : 1) * Math.min(0.35, toB * 0.012) * (b.perks.tough || 1);
+          if (toA > 6) a.spin += (Math.random() < 0.5 ? -1 : 1) * Math.min(0.35, toA * 0.012) * (a.perks.tough || 1);
           // 当たった場所にダメージ数字、強く当てたら車の色の破片が飛び、ゲームが一瞬止まる（ヒットストップ）
           for (const [v, dmg] of [[b, toB], [a, toA]]) {
             if (dmg < 2 || v.invincible > 0 || v.star > 0) continue;

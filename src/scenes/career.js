@@ -81,7 +81,7 @@
     // 装着パーツの特殊能力をまとめる（倍率は掛け合わせ、回復は足す、スタートは大きいほう、あり／なしは どれか1つで有効）
     perksOf(car, equip) {
       const eq = equip || this.equipOf(car), out = {};
-      const MUL = ["anchor", "ram", "guard", "rock", "sp", "dashCd", "magnet"];
+      const MUL = ["anchor", "ram", "guard", "rock", "sp", "dashCd", "magnet", "push", "tough", "dashPush"];
       for (const slot in eq) {
         const p = CD.part(eq[slot]);
         if (!p || !p.perks) continue;
@@ -93,6 +93,8 @@
           else out[k] = out[k] || v;
         }
       }
+      if (out.anchor) out.anchor = Math.max(0.35, out.anchor);   // 重ね付けしても完全には止まらない
+      if (out.tough) out.tough = Math.max(0.3, out.tough);
       return out;
     },
     baseStats(car) {                       // パーツなし（もと＋素性ボーナス）

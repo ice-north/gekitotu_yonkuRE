@@ -40,10 +40,11 @@
       const dx = c.x - b.x, dy = c.y - b.y, d = Math.hypot(dx, dy);
       if (d > 95) continue;
       const nx = d > 0.1 ? dx / d : 1, ny = d > 0.1 ? dy / d : 0;
-      c.kbx += nx * 5; c.kby += ny * 5;
+      const an = c.perks.anchor || 1, tg = c.perks.tough || 1;   // 吹き飛ばない／打たれ強いパーツは爆風にも効く
+      c.kbx += nx * 5 * an; c.kby += ny * 5 * an;
       G.shakeBody(c, nx, ny, 6);
       G.bump(c, 0, 0, 5);                     // 爆風で浮き上がる
-      c.spin += (Math.random() < 0.5 ? -1 : 1) * 0.3;
+      c.spin += (Math.random() < 0.5 ? -1 : 1) * 0.3 * tg;
       c.speed *= 0.4;
       G.battle.damage(race, c, 32 * (1 - d / 190), b.owner);
     }
