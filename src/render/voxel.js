@@ -15,8 +15,9 @@
   // 車のタイプごとの基準
   const TYPES = {
     // 公式写真：前後のタイヤは同じ大きさで大径（車体とほぼ同じ高さ）。車体はタイヤの間に低く収まる
-    onroad: { front: 0.6, rear: 0.6, bottom: 0.2, edge: 0.4, mid: 0.56, center: 0.7 },
-    buggy:  { front: 0.66, rear: 0.66, bottom: 0.28, edge: 0.5, mid: 0.66, center: 0.78 },
+    // 高さ1.0＝ウイングの上端あたり（実車で約45〜50mm）。タイヤ（直径約26mm）はその0.55〜0.6
+    onroad: { front: 0.56, rear: 0.56, bottom: 0.18, edge: 0.38, mid: 0.52, center: 0.64 },
+    buggy:  { front: 0.6, rear: 0.6, bottom: 0.22, edge: 0.44, mid: 0.58, center: 0.7 },
   };
   // 共通シャシー（全車同じ）：タイヤと前後のバンパー
   const CHASSIS = {

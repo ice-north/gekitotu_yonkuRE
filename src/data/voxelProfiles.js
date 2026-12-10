@@ -93,8 +93,17 @@
     17: buggy({ type: "onroad", wing: "edge", wingTop: 0.92, wingBot: 0.78, canopyTop: 0.9 }),
     // ホットショットJr.：屋根つきの丸いキャブが中ほどで高い。前後にダンパーの飾り、大きなウイング
     18: buggy({ canopyTop: 0.92, canopyBase: 0.72, shocks: [[5, 3]], wingTop: 1.0, wingBot: 0.86 }),
-    // ホーネットJr.：細いバスタブ型。オープンコックピットでドライバーのヘルメットが高い、細く低いノーズ
-    19: buggy({ driver: [7, 4, 10, 6], wingTop: 0.98, wingBot: 0.84, body: { edge: 0.42, mid: 0.56, center: 0.64 }, noseTop: 0.4 }),
+    // ホーネットJr.（公式写真）：前に下がった低いボンネット（白い四角は「HORNET／7」のマーク）、
+    //   中ほどにロールバーで囲んだコックピットとドライバー、後ろのデッキがせり上がって、幅の広い大きなウイングが高く浮く
+    19: buggy({ canopy: [6, 8, 11, 12], canopyTop: 0.82, canopyBase: 0.62, wingTop: 1.0, wingBot: 0.88, noseTop: 0.4,
+      body: { edge: 0.42, mid: 0.54, center: 0.6 },
+      parts: [
+        { r: [5, 1, 12, 6], top: 0.5 },                      // 低いボンネット
+        { r: [6, 8, 6, 12], top: 0.88, sym: true },          // ロールバー（左右の柱）
+        { r: [6, 8, 11, 8], top: 0.88 },                     // ロールバー（前の横棒）
+        { r: [5, 13, 12, 15], top: 0.72 },                   // せり上がる後ろのデッキ
+        { r: [6, 17, 6, 18], top: 0.9, bot: 0.3, sym: true },
+      ] }),
     // ビッグウイッグJr.：キャブの後ろに屋根のエアインテーク、ウイングの翼端板が車体の横とつながる
     20: buggy({ wing: "edge", wingTop: 0.98, wingBot: 0.82, parts: [{ r: [8, 14, 9, 14], top: 0.9, max: true }] }),
     // グラスホッパーIIJr.：ホーネットに近い。オープンコックピットのドライバーとロールバー
