@@ -5,7 +5,7 @@
     { id: "motor", jp: "モーター" },
     { id: "gear", jp: "ギア" },
     { id: "tire", jp: "タイヤ" },
-    { id: "roller", jp: "ローラー" },
+    { id: "susp", jp: "サスペンション" },
     { id: "bumper", jp: "バンパー" },
     { id: "body", jp: "ボディ" },
     { id: "option", jp: "オプション" },
@@ -28,7 +28,7 @@
   //     push＝体当たりで相手をはじく強さ(倍率)  dashPush＝タックル中だけの push(倍率)
   //     tough＝当たったときのスピン・よろけ(倍率。小さいほど打たれ強い)
   //     dashMax＝タックルをためておける回数  iceGrip／mudGrip＝氷／ダート・草で舗装に近づける割合(0〜1)
-  //     jumpStable＝斜めジャンプの乱れを抑える
+  //     jumpStable＝斜めジャンプの乱れを抑える  bodyRoll＝見た目だけ：車体の傾き・沈み込みの倍率（サスペンション）
   const PARTS = [
     // モーター
     { id: "torque", slot: "motor", tag: "speed", name: "トルクチューン", desc: "立ち上がりが速い", price: 800, league: 0, mods: { accel: 2 },
@@ -66,17 +66,23 @@
     { id: "superhard", slot: "tire", tag: "speed", name: "スーパーハードタイヤ", desc: "舗装で速くよく曲がる", price: 5000, league: 3, mods: { speed: 2, handling: 1, offroad: -2 } },
     { id: "large", slot: "tire", tag: "speed", name: "大径タイヤ", desc: "最高速が伸びる。曲がりにくい", price: 4200, league: 2, mods: { speed: 2, offroad: 1, handling: -1 },
       perks: { damper: true, jumpStable: true }, perkText: "ジャンプ安定（斜めでも乱れにくい）" },
-    // ローラー
-    { id: "plaring", slot: "roller", tag: "stable", name: "プラリング付きローラー", desc: "安くて丈夫", price: 500, league: 0, mods: { durability: 1 },
-      perks: { tough: 0.85 }, perkText: "打たれ強さ（スピン-15%）" },
-    { id: "bearing", slot: "roller", tag: "stable", name: "ベアリングローラー", desc: "コーナーとブレーキが安定", price: 900, league: 0, mods: { handling: 1, brake: 1 },
-      perks: { stable: true }, perkText: "スピン・はじかれから早く立ち直る" },
-    { id: "alu", slot: "roller", tag: "stable", name: "アルミローラー", desc: "コーナーがよく曲がる", price: 3000, league: 2, mods: { handling: 2, brake: 1 },
-      perks: { stable: true, anchor: 0.85 }, perkText: "早く立ち直る・はじかれ-15%" },
-    { id: "alu13", slot: "roller", tag: "stable", name: "13mmオールアルミベアリング", desc: "最高峰のコーナリング", price: 6500, league: 3, mods: { handling: 3, brake: 1 },
-      perks: { stable: true, anchor: 0.8 }, perkText: "早く立ち直る・はじかれ-20%" },
-    { id: "jumpstab", slot: "roller", tag: "stable", name: "ジャンプスタビライザー", desc: "ジャンプ台で姿勢をくずさない", price: 3400, league: 2, mods: { handling: 1 },
-      perks: { jumpStable: true, damper: true }, perkText: "ジャンプ安定（斜め踏み切りの傾き-65%・着地の減速半分・バウンドなし）" },
+    // サスペンション（bodyRoll＝見た目の車体の揺れ方の倍率：大きいほどよく沈んで跳ねる）
+    { id: "s_soft", slot: "susp", tag: "stable", name: "ソフトサスペンション", desc: "よく沈んで路面をつかむ", price: 600, league: 0, mods: { offroad: 1, handling: -1 },
+      perks: { mudGrip: 0.2, damper: true, bodyRoll: 1.5 }, perkText: "でこぼこ・ダートに少し強い（泥に強い20%）・着地が安定" },
+    { id: "s_hard", slot: "susp", tag: "stable", name: "ハードサスペンション", desc: "キビキビ曲がる。でこぼこは苦手", price: 900, league: 0, mods: { handling: 1, brake: 1, offroad: -1 },
+      perks: { stable: true, bodyRoll: 0.6 }, perkText: "スピンから早く立ち直る" },
+    { id: "s_oil", slot: "susp", tag: "stable", name: "オイルダンパー", desc: "ジャンプの着地でもブレない", price: 2200, league: 1, mods: { brake: 1 },
+      perks: { jumpStable: true, damper: true, bodyRoll: 0.9 }, perkText: "ジャンプ安定・着地が安定" },
+    { id: "s_long", slot: "susp", tag: "stable", name: "ロングストロークサス", desc: "でこぼこ道とジャンプに強い", price: 2600, league: 1, mods: { offroad: 2, speed: -1 },
+      perks: { mudGrip: 0.4, jumpStable: true, bodyRoll: 1.7 }, perkText: "泥に強い40%（でこぼこの跳ねも小さい）・ジャンプ安定" },
+    { id: "s_stabi", slot: "susp", tag: "stable", name: "スタビライザー", desc: "コーナーで車体が傾かない", price: 3000, league: 2, mods: { handling: 2, brake: 1 },
+      perks: { stable: true, anchor: 0.85, bodyRoll: 0.5 }, perkText: "早く立ち直る・はじかれ-15%" },
+    { id: "s_low", slot: "susp", tag: "speed", name: "ローダウンサス", desc: "車高を下げて舗装で速い", price: 3400, league: 2, mods: { handling: 2, speed: 1, offroad: -2 },
+      perks: { bodyRoll: 0.55 } },
+    { id: "s_coil", slot: "susp", tag: "crash", name: "強化コイルスプリング", desc: "ぶつかってもふんばる", price: 3200, league: 2, mods: { durability: 1, handling: 1 },
+      perks: { tough: 0.7, bodyRoll: 0.8 }, perkText: "打たれ強さ（スピン-30%）" },
+    { id: "s_full", slot: "susp", tag: "stable", name: "フルアジャスタブルサス", desc: "レース用。すべてが高い次元", price: 6500, league: 3, mods: { handling: 3, brake: 1 },
+      perks: { stable: true, anchor: 0.8, damper: true, bodyRoll: 0.7 }, perkText: "早く立ち直る・はじかれ-20%・着地が安定" },
     // バンパー
     { id: "frp", slot: "bumper", tag: "crash", name: "FRPプレート", desc: "体当たりに強くなる", price: 800, league: 0, mods: { attack: 1, durability: 1 },
       perks: { guard: 0.85, tough: 0.8 }, perkText: "受けるダメージ-15%・打たれ強さ（スピン-20%）" },

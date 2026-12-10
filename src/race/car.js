@@ -73,8 +73,8 @@
 
   // 衝撃を加える（roll=右へ、pitch=ノーズアップ、heave=持ち上げ が正）
   G.bump = function (c, roll, pitch, heave) {
-    const b = c.body;
-    b.vRoll += roll; b.vPitch += pitch; b.vHeave += heave;
+    const b = c.body, k = (c.perks && c.perks.bodyRoll) || 1;   // サスペンション：柔らかいほど大きく揺れる（見た目だけ）
+    b.vRoll += roll * k; b.vPitch += pitch * k; b.vHeave += heave * k;
   };
 
   // 着地：サスが沈んで数回バウンド、砂煙、人間なら画面ゆれ
@@ -125,7 +125,7 @@
     } else {
       b.z = 0;
       // 横G（旋回の速さ×速度）で外側へ傾く。曲がる向きと反対側へ
-      tRoll = -yaw * speed * B.roll * (1 + Math.min(c.slip, 3) * 0.25);
+      tRoll = -yaw * speed * B.roll * (1 + Math.min(c.slip, 3) * 0.25) * ((c.perks && c.perks.bodyRoll) || 1);   // サスで傾き方が変わる
       // 前後G：アクセルでノーズアップ、ブレーキでダイブ（壁・衝突の減速は bump で別に揺らす）
       const ctl = c.ctrl;
       tPitch = ctl.brake && c.speed > 0.5 ? -B.pitch * Math.min(1, c.speed / 2)
@@ -141,9 +141,10 @@
     b.vRoll += (tRoll - b.roll) * B.stiff - b.vRoll * B.damp;
     b.vPitch += (tPitch - b.pitch) * B.stiff - b.vPitch * B.damp;
     b.vHeave += (0 - b.heave) * B.stiff - b.vHeave * B.damp;
-    b.roll = clamp(b.roll + b.vRoll, B.maxRoll);
-    b.pitch = clamp(b.pitch + b.vPitch, B.maxPitch);
-    b.heave = clamp(b.heave + b.vHeave, B.maxHeave);
+    const sk = Math.max(1, Math.min(1.4, (c.perks && c.perks.bodyRoll) || 1));   // 柔らかいサスは傾きの上限も少し大きい
+    b.roll = clamp(b.roll + b.vRoll, B.maxRoll * sk);
+    b.pitch = clamp(b.pitch + b.vPitch, B.maxPitch * sk);
+    b.heave = clamp(b.heave + b.vHeave, B.maxHeave * sk);
   }
 
   // 1フレームぶんの移動

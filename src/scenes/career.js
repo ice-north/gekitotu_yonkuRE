@@ -55,6 +55,15 @@
         return false;
       });
       for (const car in d.equip) for (const slot in d.equip[car]) if (MOVED[d.equip[car][slot]]) delete d.equip[car][slot];
+      // ローラーは廃止 → 近い性格のサスペンションに置き換え（持っていた分・付けていた分とも）
+      const ROLLER = { plaring: "s_soft", bearing: "s_hard", alu: "s_stabi", jumpstab: "s_oil", alu13: "s_full" };
+      const parts = [];
+      for (const id of d.parts) { const nid = ROLLER[id] || id; if (nid !== id) changed = true; if (!parts.includes(nid)) parts.push(nid); }
+      d.parts = parts;
+      for (const car in d.equip) {
+        const eq = d.equip[car];
+        if (eq.roller) { eq.susp = ROLLER[eq.roller] || eq.roller; delete eq.roller; changed = true; }
+      }
       if (changed) this.save();
     },
     // 前の形式（1台＋項目ごとの強化）のセーブを引き継ぐ：マシンはそのまま、強化に使った分は賞金で返す
@@ -97,7 +106,7 @@
     // 装着パーツの特殊能力をまとめる（倍率は掛け合わせ、回復は足す、スタートは大きいほう、あり／なしは どれか1つで有効）
     perksOf(car, equip) {
       const eq = equip || this.equipOf(car), out = {};
-      const MUL = ["anchor", "ram", "guard", "rock", "sp", "dashCd", "magnet", "push", "tough", "dashPush"];
+      const MUL = ["anchor", "ram", "guard", "rock", "sp", "dashCd", "magnet", "push", "tough", "dashPush", "bodyRoll"];
       for (const slot in eq) {
         const p = CD.part(eq[slot]);
         if (!p || !p.perks) continue;
