@@ -11,7 +11,8 @@
   const ART = 2;                 // スプライト上の1マス＝2ピクセル
   const cache = {};
   const RUBBER = [34, 34, 40], HUB = [236, 236, 242];   // タイヤのゴム（黒）とホイール（白）
-  const HUB_R2 = 0.3;                                   // ホイールの大きさ（半径の2乗。0.3＝タイヤ直径の約55%：公式写真の比率）
+  const HUB_HALF = 0.42;                                // ホイール（正方形）の半分の大きさ。タイヤ（円）の直径に対する比
+  const isHub = (t, dz) => Math.abs(t) < HUB_HALF && Math.abs(dz) < HUB_HALF;   // 横から見て正方形のホイール
 
   // 車のタイプごとの基準
   const TYPES = {
@@ -190,7 +191,7 @@
           // タイヤの側面：中心にホイール（明るいグレー）、まわりはゴム
           const th = wheel[i] === 1 ? (prof.frontTire || T.front) : (prof.rearTire || T.rear);
           const dz = ((s + 0.5) / N - th / 2) / (th / 2);
-          const hub = wt[i] * wt[i] + dz * dz < HUB_R2;
+          const hub = isHub(wt[i], dz);
           const base = hub ? HUB : RUBBER, k = hub ? 0.8 + 0.2 * (s / (N - 1)) : 0.7 + 0.3 * (s / (N - 1));
           rgb = [base[0] * k, base[1] * k, base[2] * (k + 0.03)];
         } else if (s === lo[i] && lo[i] > 0 && lo[i] >= 3) {
@@ -231,7 +232,7 @@
       let cc = s === hi[found] ? col[found] : side[found];
       if (wth[found]) {                                      // タイヤの側面：黒いゴム、中心に白いホイール（光沢の線は描かない）
         const dz = ((s + 0.5) / N - wth[found] / 2) / (wth[found] / 2);
-        const hub = wt[found] * wt[found] + dz * dz < HUB_R2;
+        const hub = isHub(wt[found], dz);
         cc = hub ? HUB : RUBBER; k = hub ? 0.8 + 0.2 * (s / (N - 1)) : 0.7 + 0.3 * (s / (N - 1));
       }
       c.fillStyle = `rgb(${cc[0] * k | 0},${cc[1] * k | 0},${cc[2] * k | 0})`;
