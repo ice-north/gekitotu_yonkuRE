@@ -1,0 +1,150 @@
+<title>パーツ効果一覧</title>
+<meta name="claude:search" content="激突四駆REの1Pキャリアで買える装備品と消費アイテムの効果一覧。スロットごとの表に、個性タグ・性能の増減・特殊能力・値段・解放リーグが並び、タグやリーグで絞り込んだり名前で検索したりできる。ゲームのパーツカタログ、アイテム図鑑のようなページ。">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a game's parts catalogue, read like a reference
+   IDEA a pit-garage parts rack: every part a coloured tag on its shelf
+   PICTURE the rack: 7 shelves (slots), one chip per part coloured by its character tag
+   COLOUR deep green ground for the top band, white below; tag colours red/blue/pink/gold
+   TYPE Inter Tight + Noto Sans JP
+   LAYOUT title + counts left, rack right on laptop; stacked on phone; then filters and tables */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1513);--ink:light-dark(#14201c,#e6efe9);--dim:light-dark(#5d6b65,#9db0a7);--line:light-dark(#dfe6e2,#25312c);--panel:light-dark(#f4f8f6,#16201c);--top:#00463c;--topInk:#f2fbf6;--lime:#e6f5c8;--plus:light-dark(#0b7a3b,#6be39a);--minus:light-dark(#c2302f,#ff7d73);
+--t-speed:#e5484d;--t-stable:#2f7de1;--t-crash:#d9418f;--t-special:#c99300}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans JP","Hiragino Sans",sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,52px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--top);color:var(--topInk);margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + clamp(28px,4vw,52px))}
+.top .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:40px;align-items:center}
+h1{font:700 clamp(32px,4.4vw,48px)/1.08 "Inter Tight","Noto Sans JP",sans-serif;letter-spacing:-.02em;margin:0 0 14px}
+.lead{color:var(--lime);margin:0 0 20px;max-width:34em}
+.counts{display:flex;gap:28px;flex-wrap:wrap}
+.counts b{display:block;font:700 40px/1 "Inter Tight",sans-serif}
+.counts span{font-size:13px;color:#bfe0d2}
+.rack{display:grid;gap:9px}
+.shelf{display:grid;grid-template-columns:5.5em minmax(0,1fr) 2.2em;align-items:center;gap:10px;font-size:13px}
+.shelf .chips{display:flex;gap:4px;flex-wrap:wrap;border-bottom:2px solid rgba(255,255,255,.25);padding-bottom:4px}
+.chip{width:26px;height:18px;border-radius:4px;box-shadow:inset 0 -3px 0 rgba(0,0,0,.25)}
+.shelf .n{text-align:right;font:600 14px "Inter Tight",sans-serif;color:#bfe0d2}
+.legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;font-size:13px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.tools{position:sticky;top:env(safe-area-inset-top,0px);z-index:2;background:var(--bg);border-bottom:1px solid var(--line);padding-block:12px}
+.tools .wrap{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.tools button{font:500 14px "Noto Sans JP",sans-serif;padding:8px 12px;min-height:40px;border-radius:20px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.tools button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tools select,.tools input{font:16px "Noto Sans JP",sans-serif;padding:8px 10px;min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.tools input{flex:1 1 12em}
+.hits{font-size:13px;color:var(--dim)}
+h2{font:700 30px/1.1 "Inter Tight","Noto Sans JP",sans-serif;letter-spacing:-.02em;margin:8px 0 6px}
+h3{font-size:19px;margin:28px 0 8px;display:flex;align-items:baseline;gap:10px}
+h3 small{font-size:13px;color:var(--dim);font-weight:400}
+.note{color:var(--dim);font-size:14px;margin:0 0 6px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-weight:500;color:var(--dim);font-size:13px;border-bottom:1px solid var(--line);padding:8px 10px}
+td{border-bottom:1px solid var(--line);padding:9px 10px;vertical-align:top}
+td.name{font-weight:700;white-space:nowrap}
+td.name small{display:block;font-weight:400;color:var(--dim);font-size:13px;white-space:normal}
+td.price{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:10px;color:#fff;white-space:nowrap}
+.m{white-space:nowrap;margin-right:8px}.m.p{color:var(--plus)}.m.n{color:var(--minus)}
+.perk{color:var(--ink)}.perk:before{content:"★ ";color:var(--t-special)}
+.lg{white-space:nowrap;font-size:13px}
+.empty{color:var(--dim);padding:14px 0}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px}
+.help td:first-child{white-space:nowrap;font-weight:700}
+@media(max-width:900px){.top .wrap{grid-template-columns:minmax(0,1fr);gap:24px}.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:grid;grid-template-columns:5.5em minmax(0,1fr);column-gap:8px;row-gap:2px;border:0;padding:3px 0;text-align:left;justify-items:start}.stack td::before{content:attr(data-l);color:var(--dim);grid-row:1/span 4}td.name{white-space:normal}td.price{text-align:left}.stack td>*{grid-column:2}.help td:first-child{white-space:normal}}
+</style>
+
+<header class="band top"><div class="wrap">
+  <div>
+    <h1>パーツ効果一覧</h1>
+    <p class="lead">1Pキャリアのショップで買える__COUNT__。装備品はずっと使え、消費アイテムは個数を買って使うと減ります。</p>
+    <div class="counts" id="counts"></div>
+  </div>
+  <div>
+    <div class="rack" id="rack"></div>
+    <div class="legend" id="legend"></div>
+  </div>
+</div></header>
+
+<div class="band tools"><div class="wrap">
+  <span id="tagBtns" style="display:contents"></span>
+  <select id="league" aria-label="解放リーグ"><option value="9">すべてのリーグ</option></select>
+  <input id="q" type="search" placeholder="名前・効果で検索（例：氷、ふっとばし）" aria-label="検索">
+  <span class="hits" id="hits"></span>
+</div></div>
+
+<main class="band"><div class="wrap">
+  <h2>装備品</h2>
+  <p class="note">7つのスロットに1つずつ付けられます。一度買えば、持っているどのマシンにも付けられます。</p>
+  <div id="equip"></div>
+  <h2 style="margin-top:44px">消費アイテム</h2>
+  <div class="two">
+    <section><h3>ブースト <small id="bNote"></small></h3><div class="scroll"><table class="stack" id="boosts"></table></div></section>
+    <section><h3>持ち込み <small id="cNote"></small></h3><div class="scroll"><table class="stack" id="carry"></table></div></section>
+  </div>
+  <h2 style="margin-top:44px">特殊能力の読み方</h2>
+  <div class="scroll"><table class="help stack" id="help"></table></div>
+</div></main>
+
+<script>
+{
+const D = /*DATA*/null;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const tagCol = t => `var(--t-${t})`;
+const yen = n => n.toLocaleString("ja-JP") + " G";
+const all = D.slots.flatMap(s => s.parts);
+document.getElementById("counts").innerHTML = [[all.length, "装備品"], [D.boosts.length + D.carry.length, "消費アイテム"], [D.slots.length, "スロット"]]
+  .map(([n, l]) => `<div><b>${n}</b><span>${l}</span></div>`).join("");
+document.getElementById("rack").innerHTML = D.slots.map(s => `<div class="shelf"><span>${esc(s.jp)}</span><div class="chips">${
+  s.parts.map(p => `<span class="chip" title="${esc(p.name)}" style="background:${tagCol(p.tag)}"></span>`).join("")}</div><span class="n">${s.parts.length}</span></div>`).join("");
+const tagIds = Object.keys(D.tags);
+document.getElementById("legend").innerHTML = tagIds.map(t => `<span><i style="background:${tagCol(t)}"></i>${esc(D.tags[t].jp)} ${all.filter(p => p.tag === t).length}</span>`).join("");
+document.getElementById("bNote").textContent = `レース前に使う・そのレースだけ・${D.maxBoost}つまで`;
+document.getElementById("cNote").textContent = `走行中に使う・${D.maxCarry}つまで・余りは戻る`;
+const lgSel = document.getElementById("league");
+lgSel.innerHTML += D.leagues.map((l, i) => `<option value="${i}">${esc(l)}で買えるもの</option>`).join("");
+
+let tagOn = null;
+const btns = document.getElementById("tagBtns");
+btns.innerHTML = `<button id="tag-all" aria-pressed="true">すべて</button>` + tagIds.map(t => `<button id="tag-${t}" aria-pressed="false" style="border-color:${tagCol(t)}">${esc(D.tags[t].jp)}</button>`).join("");
+btns.querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+  tagOn = b.id === "tag-all" ? null : b.id.slice(4);
+  btns.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+  render();
+}));
+
+const modHtml = ms => ms.length ? ms.map(m => `<span class="m ${m.includes("+") ? "p" : "n"}">${esc(m)}</span>`).join("") : `<span class="m" style="color:var(--dim)">—</span>`;
+function render() {
+  const q = document.getElementById("q").value.trim(), lg = +lgSel.value;
+  const hit = p => (!tagOn || p.tag === tagOn) && (lg === 9 || p.league <= lg) &&
+    (!q || (p.name + p.desc + (p.perk || "") + (p.mods || []).join("")).includes(q));
+  let n = 0;
+  document.getElementById("equip").innerHTML = D.slots.map(s => {
+    const rows = s.parts.filter(hit); n += rows.length;
+    return `<h3>${esc(s.jp)} <small>${rows.length} / ${s.parts.length}種</small></h3>` + (rows.length ? `<div class="scroll"><table class="stack"><thead><tr><th>名前</th><th>個性</th><th>性能</th><th>特殊能力</th><th style="text-align:right">値段</th><th>解放</th></tr></thead><tbody>` +
+      rows.map(p => `<tr><td class="name" data-l="名前">${esc(p.name)}<small>${esc(p.desc)}</small></td><td data-l="個性"><span class="tag" style="background:${tagCol(p.tag)}">${esc(D.tags[p.tag].jp)}</span></td><td data-l="性能">${modHtml(p.mods)}</td><td data-l="特殊能力">${p.perk ? `<span class="perk">${esc(p.perk)}</span>` : `<span style="color:var(--dim)">—</span>`}</td><td class="price" data-l="値段">${yen(p.price)}</td><td class="lg" data-l="解放">${esc(D.leagues[p.league])}</td></tr>`).join("") +
+      `</tbody></table></div>` : `<div class="empty">条件に合う装備はありません</div>`);
+  }).join("");
+  const itemRows = (list, id) => {
+    const rows = list.filter(i => (lg === 9 || i.league <= lg) && (!q || (i.name + i.desc).includes(q)) && (!tagOn || tagOn === "special"));
+    n += rows.length;
+    document.getElementById(id).innerHTML = `<thead><tr><th>名前</th><th>効果</th><th style="text-align:right">値段</th><th>解放</th></tr></thead><tbody>` +
+      (rows.length ? rows.map(i => `<tr><td class="name" data-l="名前">${esc(i.name)}</td><td data-l="効果">${esc(i.desc)}</td><td class="price" data-l="値段">${yen(i.price)}</td><td class="lg" data-l="解放">${esc(D.leagues[i.league])}</td></tr>`).join("")
+        : `<tr><td colspan="4" class="empty">条件に合うアイテムはありません</td></tr>`) + `</tbody>`;
+  };
+  itemRows(D.boosts, "boosts"); itemRows(D.carry, "carry");
+  document.getElementById("hits").textContent = `${n}件`;
+}
+document.getElementById("help").innerHTML = `<thead><tr><th>表示</th><th>意味</th></tr></thead><tbody>` +
+  D.help.map(([a, b]) => `<tr><td data-l="表示">${esc(a)}</td><td data-l="意味">${esc(b)}</td></tr>`).join("") + `</tbody>`;
+lgSel.addEventListener("change", render);
+document.getElementById("q").addEventListener("input", render);
+render();
+}
+</script>
