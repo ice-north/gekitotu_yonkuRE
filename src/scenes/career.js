@@ -40,7 +40,22 @@
     load() {
       try { this.data = JSON.parse(localStorage.getItem(SAVE_KEY)) || null; } catch (e) { this.data = null; }
       if (!this.data) this.data = this.migrate();
+      if (this.data) this.upgradeSave(this.data);
       return this.data;
+    },
+    // 装備から消費アイテムへ移ったパーツは、そのアイテム3個に置き換える（付けていた分は外す）
+    upgradeSave(d) {
+      if (!d.items) d.items = {};
+      if (!d.prep) d.prep = { boosts: [], carry: [] };
+      const MOVED = { launcher: "b_start", repair: "b_repair", spcharger: "b_sp" };
+      let changed = false;
+      d.parts = d.parts.filter(id => {
+        if (!MOVED[id]) return true;
+        d.items[MOVED[id]] = (d.items[MOVED[id]] || 0) + 3; changed = true;
+        return false;
+      });
+      for (const car in d.equip) for (const slot in d.equip[car]) if (MOVED[d.equip[car][slot]]) delete d.equip[car][slot];
+      if (changed) this.save();
     },
     // 前の形式（1台＋項目ごとの強化）のセーブを引き継ぐ：マシンはそのまま、強化に使った分は賞金で返す
     migrate() {
@@ -59,6 +74,7 @@
     hasSave() { return !!this.load(); },
     newGame(car, color) {
       this.data = { v: 2, money: START_MONEY, cars: [{ car, color }], active: 0, parts: [], equip: {},
+        items: {}, prep: { boosts: [], carry: [] },
         league: 0, best: {}, races: 0, earned: 0, champion: false };
       this.save();
     },
@@ -136,8 +152,46 @@
         return { car: r.car, color: r.color, stats, skill: L.skill[0] + Math.random() * (L.skill[1] - L.skill[0]) };
       });
     },
+    // ===== 消費アイテム =====
+    itemCount(id) { return this.data.items[id] || 0; },
+    buyItem(id) {
+      const d = this.data, it = CD.item(id);
+      if (!it || d.league < it.league || d.money < it.price) return false;
+      d.money -= it.price; d.items[id] = (d.items[id] || 0) + 1; this.save();
+      return true;
+    },
+    // 準備画面で選んだもの（持っている数を超えないよう整える）
+    prepChoice() {
+      const d = this.data, p = d.prep, cnt = {};
+      const ok = (id) => { cnt[id] = (cnt[id] || 0) + 1; return cnt[id] <= this.itemCount(id); };
+      p.boosts = p.boosts.filter(id => CD.item(id) && ok(id)).slice(0, CD.MAX_BOOST);
+      p.carry = p.carry.filter(id => CD.item(id) && ok(id)).slice(0, CD.MAX_CARRY);
+      return p;
+    },
+    // ブーストの効き目を装備の特殊能力に重ねる
+    racePerks(car, boosts) {
+      const eqPerks = this.perksOf(car), extra = {};
+      for (const id of boosts) { const it = CD.item(id); if (it && it.perks) Object.assign(extra, it.perks); }
+      const out = Object.assign({}, eqPerks);
+      for (const k in extra) {
+        if (k === "guard") out.guard = (out.guard || 1) * extra.guard;
+        else if (k === "regen") out.regen = (out.regen || 0) + extra.regen;
+        else if (k === "launch") out.launch = Math.max(out.launch || 0, extra.launch);
+        else out[k] = extra[k];
+      }
+      return out;
+    },
     startRace(li, ri) {
-      this.current = { league: li, race: ri };
+      const p = this.prepChoice(), d = this.data;
+      // 使う分を在庫から減らす（持ち込みの使わなかった分はレース後に戻す）
+      for (const id of p.boosts.concat(p.carry)) d.items[id]--;
+      this.save();
+      const me = this.active(), boosts = p.boosts.slice(), carry = p.carry.map(id => CD.item(id).item);
+      this.current = { league: li, race: ri, boosts, carryIds: p.carry.slice() };
+      this.raceSetup = {
+        perks: this.racePerks(me.car, boosts), carry,
+        startSpecial: boosts.some(id => (CD.item(id).start || {}).special),
+      };
       G.session.course = LEAGUES[li].courses[ri];
       G.scene.go("race", { course: LEAGUES[li].courses[ri], ais: this.rivals(li) });
     },
@@ -146,8 +200,16 @@
       const d = this.data, cur = this.current;
       if (!cur) return null;
       const L = LEAGUES[cur.league], me = rows.find(r => r.car.human);
-      const prize = Math.round((PRIZE[me.rank] || 0) * L.mult);
-      const koPrize = Math.round(me.kos * KO_PRIZE * L.mult);
+      // ゴールドチケット：賞金倍率
+      const pm = cur.boosts.reduce((m, id) => m * ((CD.item(id) || {}).prize || 1), 1);
+      const prize = Math.round((PRIZE[me.rank] || 0) * L.mult * pm);
+      const koPrize = Math.round(me.kos * KO_PRIZE * L.mult * pm);
+      // 持ち込みアイテムの使わなかった分を戻す
+      const left = (me.car.carry || []).slice(), back = [];
+      for (const id of cur.carryIds) {
+        const k = left.indexOf(CD.item(id).item);
+        if (k >= 0) { left.splice(k, 1); d.items[id] = (d.items[id] || 0) + 1; back.push(id); }
+      }
       const key = cur.league + "-" + cur.race;
       const wasCleared = this.leagueCleared(cur.league);
       const newBest = d.best[key] == null || me.rank < d.best[key];
@@ -160,7 +222,7 @@
       }
       this.save();
       this.current = null;
-      return { prize, koPrize, rank: me.rank, kos: me.kos, newBest, unlocked, league: L };
+      return { prize, koPrize, rank: me.rank, kos: me.kos, newBest, unlocked, league: L, gold: pm > 1, returned: back.length };
     },
   };
   G.career = career;
@@ -207,7 +269,20 @@
     1: "なめらかなボディ。加速とハンドルが得意",
     0: "低いノーズのレーサー。スピードが自慢",
   };
-  let phase = "menu", idx = 0, league = 0, raceIdx = 0, t = 0, startIdx = 0, starterIdx = 0;
+  let phase = "menu", idx = 0, league = 0, raceIdx = 0, t = 0, startIdx = 0, starterIdx = 0, prepRow = 0;
+
+  // ===== レース前の準備（ブースト・持ち込みアイテム） =====
+  const prepRows = () => CD.ITEMS.filter(it => career.itemCount(it.id) > 0);
+  const prepQty = (it) => { const p = career.data.prep, list = it.kind === "boost" ? p.boosts : p.carry; return list.filter(x => x === it.id).length; };
+  function prepAdjust(it, dir) {
+    const p = career.data.prep, list = it.kind === "boost" ? p.boosts : p.carry;
+    const cap = it.kind === "boost" ? CD.MAX_BOOST : CD.MAX_CARRY, q = prepQty(it);
+    if (dir > 0) {
+      if (list.length >= cap || q >= career.itemCount(it.id) || (it.kind === "boost" && q >= 1)) return;
+      list.push(it.id);
+    } else if (q > 0) list.splice(list.lastIndexOf(it.id), 1);
+    career.save();
+  }
 
   G.scene.register("career", {
     enter(p) {
@@ -261,8 +336,20 @@
       if (I.menu("right")) league = Math.min(d.league, league + 1);
       if (I.menu("up")) raceIdx = (raceIdx + 2) % 3;
       if (I.menu("down")) raceIdx = (raceIdx + 1) % 3;
+      if (phase === "prep") {
+        const rows = prepRows(), n = rows.length + 1;      // 最後の行＝しゅっぱつ
+        if (I.menu("up")) prepRow = (prepRow + n - 1) % n;
+        if (I.menu("down")) prepRow = (prepRow + 1) % n;
+        if (prepRow < rows.length) {
+          if (I.menu("left")) prepAdjust(rows[prepRow], -1);
+          if (I.menu("right")) prepAdjust(rows[prepRow], 1);
+        }
+        if (I.menu("cancel")) phase = "races";
+        if (I.menu("confirm")) career.startRace(league, raceIdx);
+        return;
+      }
       if (I.menu("cancel")) phase = "menu";
-      if (I.menu("confirm")) career.startRace(league, raceIdx);
+      if (I.menu("confirm")) { career.prepChoice(); phase = "prep"; prepRow = prepRows().length; }
     },
     draw(ctx) {
       ui.backdrop(ctx);
@@ -316,6 +403,30 @@
         ui.text(ctx, `いまのリーグ：${L.name}`, G.W / 2, 640, L.color, 20, "center");
         ui.text(ctx, "リーグの3レースすべてで 3位以内 に入ると、つぎのリーグへ！ 上のリーグほど強いマシンとパーツが店に並ぶ", G.W / 2, 675, G.UI.dim, 15, "center");
         ui.footer(ctx, "▲▼:えらぶ  Enter:けってい  ESC:タイトル");
+        return;
+      }
+
+      if (phase === "prep") {
+        const L = LEAGUES[league], rows = prepRows(), p = career.data.prep;
+        ui.title(ctx, `${L.name}  RACE ${raceIdx + 1}  ${G.COURSES[L.courses[raceIdx]].name}`, G.W / 2, 282, L.color, 24, "center");
+        ui.text(ctx, `ブースト ${p.boosts.length}/${CD.MAX_BOOST}（このレースだけ効く）   持ち込み ${p.carry.length}/${CD.MAX_CARRY}（走行中にアイテムボタンで使う・使わなければ戻る）`,
+          G.W / 2, 312, G.UI.dim, 14, "center");
+        ui.panel(ctx, 160, 330, G.W - 320, 440, {});
+        if (!rows.length) ui.text(ctx, "消費アイテムを持っていません（ショップの「アイテム」で買えます）", G.W / 2, 520, G.UI.dim, 16, "center");
+        const top = Math.max(0, Math.min(prepRow - 3, rows.length - 6));
+        rows.slice(top, top + 6).forEach((it, j) => {
+          const i = top + j, y = 352 + j * 62, sel = i === prepRow, q = prepQty(it);
+          if (sel) ui.panel(ctx, 175, y - 6, G.W - 350, 56, { selected: true, accent: G.UI.gold });
+          ui.text(ctx, it.kind === "boost" ? "ブースト" : "持ち込み", 200, y + 18, it.kind === "boost" ? "#5cf09a" : "#ffb347", 12);
+          ui.text(ctx, it.name, 290, y + 18, sel ? G.UI.gold : G.UI.text, 17);
+          ui.text(ctx, it.desc, 290, y + 40, G.UI.dim, 12);
+          ui.text(ctx, `もっている ${career.itemCount(it.id)}`, 880, y + 18, G.UI.dim, 12, "right");
+          ui.text(ctx, (sel ? "◀ " : "") + `つかう ${q}` + (sel ? " ▶" : ""), G.W - 200, y + 24, q ? G.UI.gold : G.UI.dim, 16, "right");
+        });
+        const selGo = prepRow === rows.length;
+        ui.panel(ctx, G.W / 2 - 160, 782, 320, 54, selGo ? { selected: true, accent: G.UI.gold } : { flat: true });
+        ui.title(ctx, "しゅっぱつ！", G.W / 2, 818, selGo ? G.UI.gold : "#c8cede", 24, "center", { glow: selGo });
+        ui.footer(ctx, "▲▼:えらぶ  ◀▶:つかう数  Enter:しゅっぱつ  ESC:もどる");
         return;
       }
 

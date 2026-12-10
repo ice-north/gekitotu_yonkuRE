@@ -59,6 +59,18 @@
       else G.drawBombIcon(ctx, cx - 2, cy + 2, 1.6, false);
       ui.text(ctx, c.player === 0 ? "Z" : "Q", cx + r - 2, cy + r - 2, "#ffffff", 9, "right");
     }
+    // 持ち込みアイテム：枠が空なら次に出るものを薄く、残りの数を小さなバッジで
+    if (c.carry && c.carry.length) {
+      const nx = G.ITEMS[c.carry[0]];
+      if (!it && nx) {
+        ctx.save(); ctx.globalAlpha = 0.45;
+        if (nx.sprite) G.drawSprite(ctx, nx.sprite, cx, cy - 2, 0.9); else G.drawBombIcon(ctx, cx - 2, cy + 2, 1.4, false);
+        ctx.restore();
+      }
+      ctx.save(); ui.roundRect(ctx, cx - r - 6, cy + r - 14, 30, 16, 8); ctx.fillStyle = "#2a1c08"; ctx.fill();
+      ctx.strokeStyle = "#ffb347"; ctx.lineWidth = 1; ctx.stroke(); ctx.restore();
+      ui.text(ctx, "+" + c.carry.length, cx - r + 9, cy + r - 2, "#ffb347", 10, "center");
+    }
 
     if (c.crashed > 0) {
       ui.title(ctx, "CRASH!", x + w / 2, y + h + 44, T.red, 30, "center");

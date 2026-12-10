@@ -22,7 +22,7 @@
     G.trails.init();
 
     // 参加車：人間＋CPU（opts.ais があればその顔ぶれ。グランプリは毎戦同じライバル）
-    const humans = opts.humans.map(h => G.createCar(h.car, h.color, { human: true, player: h.player, stats: h.stats, perks: h.perks }));
+    const humans = opts.humans.map(h => G.createCar(h.car, h.color, { human: true, player: h.player, stats: h.stats, perks: h.perks, carry: h.carry, startSpecial: h.startSpecial }));
     const roster = this.free ? [] : opts.ais || G.pickRivals(opts.humans.map(h => h.car), R.totalCars - humans.length);
     const ais = roster.map(r => {
       const car = G.createCar(r.car, r.color, { stats: r.stats });

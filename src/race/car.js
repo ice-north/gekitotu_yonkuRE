@@ -24,6 +24,7 @@
     const car = {
       stats: d,
       perks: opts.perks || {},          // パーツの特殊能力（キャリア）。CPUや他のモードでは空
+      carry: (opts.carry || []).slice(), // 持ち込みアイテム（キャリア）：拾ったアイテムがないとき、アイテムボタンで順に使う
       id: nextId++, carIdx, colorIdx, name: d.name,
       human: !!opts.human, player: opts.human ? opts.player : -1,
       x: 0, y: 0, vx: 0, vy: 0, angle: 0, speed: 0,
@@ -48,6 +49,7 @@
       ai: null,
     };
     G.applyStats(car);
+    if (opts.startSpecial) car.special = G.RULES.specialMax;   // SPドリンク：SPゲージ満タンでスタート
     return car;
   };
 

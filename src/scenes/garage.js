@@ -1,7 +1,7 @@
 // src/scenes/garage.js - ガレージ：持っているマシンの乗り換え（色も）と、パーツの付け替え
 (function (G) {
   const FC = G.FC, ui = G.ui, cr = G.career, CD = G.CAREER_DATA;
-  const TABS = ["マシン", "パーツ"];
+  const TABS = ["マシン", "装備"];
   const RANK_JP = ["初期マシン", "ランク1", "ランク2", "ランク3", "ランク4"];
   let tab = 0, row = 0, t = 0, msg = "", msgT = 0, flash = 0;
 

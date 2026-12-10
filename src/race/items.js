@@ -73,7 +73,9 @@
 
     // 所持アイテムを使う
     use(race, c) {
-      if (!c.ctrl.item || !c.item || c.crashed > 0 || c.finished) return;
+      if (!c.ctrl.item || c.crashed > 0 || c.finished) return;
+      if (!c.item && c.carry && c.carry.length) c.item = c.carry.shift();   // 持ち込みアイテムを取り出す
+      if (!c.item) return;
       const it = c.item, lv = race.track.level(c);
       const fx = Math.cos(c.angle), fy = Math.sin(c.angle);
       c.item = null;

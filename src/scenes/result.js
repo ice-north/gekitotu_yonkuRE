@@ -87,7 +87,8 @@
         const r = reward, y = 690;
         ui.panel(ctx, 200, y, G.W - 400, 130, { selected: true, accent: r.league.color });
         ui.text(ctx, `${r.league.name}リーグ  ${r.rank + 1}位` + (r.newBest ? "  ベスト更新！" : ""), 230, y + 34, r.league.color, 18);
-        ui.text(ctx, `じゅんい賞金 ${r.prize} G   KO賞金 ${r.koPrize} G（${r.kos}回）`, 230, y + 66, FC.WHITE, 17);
+        ui.text(ctx, `じゅんい賞金 ${r.prize} G   KO賞金 ${r.koPrize} G（${r.kos}回）` + (r.gold ? "  ゴールドチケット×1.5" : ""), 230, y + 66, FC.WHITE, 17);
+        if (r.returned) ui.text(ctx, `使わなかった持ち込みアイテム ${r.returned}個を もどしました`, 230, y + 96, G.UI.cyan, 14);
         ui.shadowText(ctx, `+${Math.round((r.prize + r.koPrize) * Math.min(1, Math.max(0, (t - 50) / 40)))} G`, G.W - 230, y + 72, G.UI.gold, 40, "right");   // 数字がカウントアップ
         ui.text(ctx, `しょじきん ${G.career.data.money} G`, G.W - 230, y + 104, FC.GRAY, 15, "right");
         if (r.unlocked) {

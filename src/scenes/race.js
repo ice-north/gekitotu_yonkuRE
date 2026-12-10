@@ -7,7 +7,9 @@
     const s = G.session;
     if (s.mode === "career") {   // キャリア：パワーアップ込みのマシン
       const me = G.career.active();                // 乗っているマシン＋装着パーツの性能
-      return [{ car: me.car, color: me.color, player: 0, stats: G.career.stats(), perks: G.career.perksOf(me.car) }];
+      const rs = G.career.raceSetup || {};          // 準備画面で選んだブースト（perks に合成済み）と持ち込みアイテム
+      return [{ car: me.car, color: me.color, player: 0, stats: G.career.stats(), perks: rs.perks || G.career.perksOf(me.car),
+        carry: rs.carry || [], startSpecial: rs.startSpecial }];
     }
     const list = [{ car: s.players[0].car, color: s.players[0].color, player: 0 }];
     if (s.mode === "vs") list.push({ car: s.players[1].car, color: s.players[1].color, player: 1 });

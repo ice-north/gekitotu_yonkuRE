@@ -1,7 +1,8 @@
-// src/scenes/shop.js - ショップ：新しいマシンとパーツを買う（上のリーグを開けると品ぞろえが増える）
+// src/scenes/shop.js - ショップ：マシン／装備（ずっと使える）／アイテム（個数を買い、使うと減る）
+// 上のリーグを開けると品ぞろえが増える
 (function (G) {
   const FC = G.FC, ui = G.ui, cr = G.career, CD = G.CAREER_DATA;
-  const TABS = ["マシン", "パーツ"];
+  const TABS = ["マシン", "装備", "アイテム"];
   const RANK_JP = ["初期マシン", "ランク1", "ランク2", "ランク3", "ランク4"];
   let tab = 0, row = 0, t = 0, msg = "", msgT = 0, flash = 0;
 
@@ -9,6 +10,8 @@
   // 並び：マシンはランク順、パーツはスロット順
   const machines = () => CD.RANKS.flatMap(r => r.cars);
   const parts = () => CD.SLOTS.flatMap(s => CD.PARTS.filter(p => p.slot === s.id));
+  const items = () => CD.ITEMS.slice();
+  const listOf = (tb) => tb === 0 ? machines() : tb === 1 ? parts() : items();
 
   G.scene.register("shop", {
     enter() { t = 0; msg = ""; row = 0; },
@@ -17,13 +20,14 @@
       if (msgT > 0) msgT--;
       if (flash > 0) flash--;
       const I = G.input, d = cr.data;
-      const list = tab === 0 ? machines() : parts();
+      const list = listOf(tab);
       if (I.menu("up")) row = Math.max(-1, row - 1);
       if (I.menu("down")) row = Math.min(list.length - 1, row + 1);
       if (I.menu("cancel")) { G.scene.go("career"); return; }
       if (row === -1) {
-        if (I.menu("left") || I.menu("right")) tab = 1 - tab;
-        if (I.menu("confirm")) { tab = 1 - tab; row = 0; }
+        if (I.menu("left")) tab = (tab + 2) % 3;
+        if (I.menu("right")) tab = (tab + 1) % 3;
+        if (I.menu("confirm")) row = 0;
         return;
       }
       if (!I.menu("confirm")) return;
@@ -34,6 +38,11 @@
         else if (!cr.machineOpen(car)) say(`${cr.LEAGUES[CD.RANKS[CD.rankOf(car)].league].name}リーグを 開けると買えます`);
         else if (d.money < cr.machinePrice(car)) say("しょじきんが たりません");
         else { cr.buyMachine(car); flash = 40; say(`${short(car)} を 買った！ ガレージで乗りかえよう`); }
+      } else if (tab === 2) {
+        const it = list[row];
+        if (d.league < it.league) say(`${cr.LEAGUES[it.league].name}リーグを 開けると買えます`);
+        else if (d.money < it.price) say("しょじきんが たりません");
+        else { cr.buyItem(it.id); flash = 25; say(`${it.name} を 買った！（${cr.itemCount(it.id)}個）レース前の準備で使おう`); }
       } else {
         const p = list[row];
         if (cr.hasPart(p.id)) say("もう持っています（ガレージで付けかえられます）");
@@ -47,13 +56,13 @@
       ui.header(ctx, "SHOP");
       const d = cr.data, me = cr.active();
       TABS.forEach((s, i) => {
-        const x = 440 + i * 200, sel = row === -1 && tab === i;
+        const x = 300 + i * 200, sel = row === -1 && tab === i;   // 3つのタブ（所持金の表示と重ならない位置）
         ui.panel(ctx, x, 84, 180, 44, tab === i ? { selected: sel, accent: G.UI.gold } : { flat: true });
         ui.text(ctx, s, x + 90, 113, tab === i ? G.UI.gold : G.UI.dim, 18, "center");
       });
       ui.text(ctx, `しょじきん ${d.money} G`, G.W - 50, 112, G.UI.gold, 16, "right");
 
-      const list = tab === 0 ? machines() : parts();
+      const list = listOf(tab);
       const cur = row >= 0 ? list[row] : null;
       // 左：選んでいる品のくわしい表示
       ui.panel(ctx, 30, 140, 380, 650, {});
@@ -78,6 +87,23 @@
         ui.text(ctx, `${short(me.car)} に 付けたら（いまとの差）`, 50, 470, G.UI.dim, 12);
         cr.statBars(ctx, 50, 485, cr.statsOf(me.car, eq), cr.stats(), 32);
         ui.showcase(ctx, me.car, me.color, 220, 395, 2.0, { pedestal: true });
+      } else if (tab === 2 && cur) {
+        const it = cur, open = d.league >= it.league, boost = it.kind === "boost";
+        ui.text(ctx, boost ? "ブースト（レース前に使う・そのレースだけ）" : "持ち込み（走行中にアイテムボタンで使う）", 220, 182, boost ? "#5cf09a" : "#ffb347", 13, "center");
+        ui.shadowText(ctx, it.name, 220, 222, open ? G.UI.gold : G.UI.dim, 24, "center");
+        ui.text(ctx, it.desc, 220, 258, G.UI.text, 15, "center");
+        if (it.item && G.ITEMS[it.item]) {                       // 持ち込み：レース中のアイテムの絵
+          const spr = G.ITEMS[it.item].sprite;
+          if (spr) G.drawSprite(ctx, spr, 220, 360, 2.6); else G.drawBombIcon(ctx, 214, 366, 4, false);
+        } else {
+          const g = ctx.createRadialGradient(220, 360, 0, 220, 360, 70);
+          g.addColorStop(0, "rgba(120,255,170,0.5)"); g.addColorStop(1, "rgba(120,255,170,0)");
+          ctx.fillStyle = g; ctx.fillRect(150, 290, 140, 140);
+          ui.title(ctx, "BOOST", 220, 372, "#5cf09a", 30, "center");
+        }
+        ui.text(ctx, `もっている ${cr.itemCount(it.id)}個`, 220, 470, G.UI.cyan, 16, "center");
+        ui.text(ctx, `1レースに ブースト${CD.MAX_BOOST}つ・持ち込み${CD.MAX_CARRY}つまで`, 220, 500, G.UI.dim, 12, "center");
+        ui.text(ctx, "使わなかった持ち込みは、レース後に戻ります", 220, 522, G.UI.dim, 12, "center");
       }
       if (flash > 0) {
         const g = ctx.createRadialGradient(220, 320, 0, 220, 320, 170);
@@ -96,6 +122,8 @@
         if (tab === 0) {
           name = short(it); sub = RANK_JP[CD.rankOf(it)]; price = cr.machinePrice(it); open = cr.machineOpen(it); owned = cr.owns(it);
           ctx.save(); if (!open) ctx.globalAlpha = 0.35; ui.carSprite(ctx, it, 1, 490, y + 27, 1.2, 0); ctx.restore();
+        } else if (tab === 2) {
+          name = it.name; sub = (it.kind === "boost" ? "ブースト  " : "持ち込み  ") + it.desc; price = it.price; open = d.league >= it.league; owned = false;
         } else {
           name = it.name; sub = CD.SLOTS.find(s => s.id === it.slot).jp + "  " + it.desc; price = it.price; open = cr.partOpen(it); owned = cr.hasPart(it.id);
         }
@@ -104,10 +132,11 @@
         ui.text(ctx, sub, nx, y + 46, G.UI.dim, 12);
         if (tab === 1) cr.tagBadge(ctx, nx + ui.measure(ctx, name, 17) + 12, y + 21, it.tag);
         const right = owned ? "もっている" : !open ? `${cr.LEAGUES[tab === 0 ? CD.RANKS[CD.rankOf(it)].league : it.league].name}で解放` : `${price} G`;
-        ui.text(ctx, right, G.W - 60, y + 34, owned ? G.UI.cyan : !open ? "#6a7080" : d.money >= price ? G.UI.gold : "#c05050", 16, "right");
+        ui.text(ctx, right, G.W - 60, y + (tab === 2 ? 26 : 34), owned ? G.UI.cyan : !open ? "#6a7080" : d.money >= price ? G.UI.gold : "#c05050", 16, "right");
+        if (tab === 2 && open) ui.text(ctx, `×${cr.itemCount(it.id)}`, G.W - 60, y + 48, G.UI.cyan, 13, "right");
       });
       if (list.length > per) ui.text(ctx, `${row + 1} / ${list.length}`, G.W - 60, 780, G.UI.dim, 12, "right");
-      ui.footer(ctx, "▲▼:えらぶ  Enter:かう  ▲でタブ（◀▶:マシン／パーツ）  ESC:もどる");
+      ui.footer(ctx, "▲▼:えらぶ  Enter:かう  ▲でタブ（◀▶:マシン／装備／アイテム）  ESC:もどる");
     },
   });
 })(window.GAME);
