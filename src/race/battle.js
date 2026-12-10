@@ -51,8 +51,9 @@
           // はじき合い
           const dashing = a.dashTime > 0 || b.dashTime > 0;
           const imp = (closing * 0.55 + 0.4) * (dashing ? 1.5 : 1);   // タックルははじき飛ばしも強い
-          a.kbx -= nx * imp * mb / (ma + mb) * 2; a.kby -= ny * imp * mb / (ma + mb) * 2;
-          b.kbx += nx * imp * ma / (ma + mb) * 2; b.kby += ny * imp * ma / (ma + mb) * 2;
+          const ka = a.perks.anchor || 1, kb = b.perks.anchor || 1;      // 重りのパーツ：はじかれにくい
+          a.kbx -= nx * imp * mb / (ma + mb) * 2 * ka; a.kby -= ny * imp * mb / (ma + mb) * 2 * ka;
+          b.kbx += nx * imp * ma / (ma + mb) * 2 * kb; b.kby += ny * imp * ma / (ma + mb) * 2 * kb;
           a.speed *= 0.85; b.speed *= 0.85;
           const hx = (a.x + b.x) / 2, hy = (a.y + b.y) / 2;
           G.fx.sparks(hx, hy, Math.min(2.5, closing / 1.6) * (dashing ? 1.5 : 1));
@@ -70,8 +71,9 @@
           const base = closing * 7 / G.SPEED_SCALE;
           // 1発の上限 R.maxHitDamage（一撃KOにならないように。スターだけは上限なし）
           const cap = (x, atk) => atk.star > 0 ? x : Math.min(R.maxHitDamage, x);
-          const toB = cap(base * shareA * powerMul(a) * (1 + a.attack * 0.07) / (1 + b.durability * 0.07), a);
-          const toA = cap(base * shareB * powerMul(b) * (1 + b.attack * 0.07) / (1 + a.durability * 0.07), b);
+          // 衝突パーツ：ram＝与えるダメージ、guard＝受けるダメージ
+          const toB = cap(base * shareA * powerMul(a) * (1 + a.attack * 0.07) / (1 + b.durability * 0.07) * (a.perks.ram || 1) * (b.perks.guard || 1), a);
+          const toA = cap(base * shareB * powerMul(b) * (1 + b.attack * 0.07) / (1 + a.durability * 0.07) * (b.perks.ram || 1) * (a.perks.guard || 1), b);
           // 横・後ろから当てられた側はスピン
           if (toB > 6) b.spin += (Math.random() < 0.5 ? -1 : 1) * Math.min(0.35, toB * 0.012);
           if (toA > 6) a.spin += (Math.random() < 0.5 ? -1 : 1) * Math.min(0.35, toA * 0.012);
@@ -133,7 +135,7 @@
           if (c.star > 0 || c.specialTime > 0) { this.hitRock(race, r, 99, c); continue; }
           // 強く当てると削れる（速いほど・攻撃力が高いほど）。壊れたら弾かれずに突き抜ける
           if (vd > 0.8) {
-            const dmg = vd * (0.5 + c.attack * 0.06) / G.SPEED_SCALE * 0.6;
+            const dmg = vd * (0.5 + c.attack * 0.06) / G.SPEED_SCALE * 0.6 * (c.perks.rock || 1);   // ロッククラッシャー
             if (this.hitRock(race, r, dmg, c)) { c.speed *= 0.8; shakeBody(c, nx, ny, vd * 2); continue; }
           }
           c.x = r.x + nx * min; c.y = r.y + ny * min;      // めり込みはどの岩からも押し出す
@@ -157,11 +159,11 @@
     damage(race, victim, dmg, attacker) {
       if (victim.crashed > 0 || victim.finished || victim.invincible > 0 || victim.star > 0) return;
       victim.hp -= dmg;
-      victim.special = Math.min(R.specialMax, victim.special + dmg * 0.4);
+      victim.special = Math.min(R.specialMax, victim.special + dmg * 0.4 * (victim.perks.sp || 1));
       if (attacker && attacker !== victim) {
         victim.lastHitBy = attacker;
         victim.lastHitTime = race.time;
-        attacker.special = Math.min(R.specialMax, attacker.special + dmg * 0.8);
+        attacker.special = Math.min(R.specialMax, attacker.special + dmg * 0.8 * (attacker.perks.sp || 1));   // SPチャージャー
         attacker.damageDealt = (attacker.damageDealt || 0) + dmg;
       }
       if (victim.hp <= 0) this.crash(race, victim);

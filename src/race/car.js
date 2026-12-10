@@ -19,6 +19,7 @@
     const d = Object.assign({}, G.CARS[carIdx], opts.stats || {});
     const car = {
       stats: d,
+      perks: opts.perks || {},          // パーツの特殊能力（キャリア）。CPUや他のモードでは空
       id: nextId++, carIdx, colorIdx, name: d.name,
       human: !!opts.human, player: opts.human ? opts.player : -1,
       x: 0, y: 0, vx: 0, vy: 0, angle: 0, speed: 0,
@@ -55,6 +56,7 @@
     // ブレーキが良いほど、スピンやノックバックから早く立て直せる
     c.spinDecay = 0.93 - (d.brake - 5) * 0.01;
     c.kbDecay = 0.82 - (d.brake - 5) * 0.015;
+    if (c.perks && c.perks.stable) { c.spinDecay -= 0.03; c.kbDecay -= 0.08; }   // 安定パーツ：立ち直りが速い
     c.offroadRate = 0.3 + d.offroad * 0.07;
     c.handleRate = 0.022 + d.handling * 0.0045;
   };
@@ -86,7 +88,7 @@
     c.speed *= 1 - 0.35 * a;
     c.spin += s * 0.12;
     c.kbx += -fy * s * 2.2; c.kby += fx * s * 2.2;
-    c.wobble = Math.round(25 + 45 * a);
+    c.wobble = Math.round((25 + 45 * a) * (c.perks.damper ? 0.35 : 1));   // マスダンパー：グラつきが短い
     G.bump(c, s * 14, -4, -8 * k);
     G.fx.dust(c.x, c.y); G.fx.dust(c.x, c.y);
     if (c.human) { G.fx.text(c.x, c.y - 34, "グラッ!", "#ffb040"); if (G.cam) G.cam.shake(3 + 4 * a); }
@@ -142,6 +144,8 @@
     const track = race.track, ctrl = c.ctrl;
     let [fric, turnMul, inertia] = surfaceParams(c, track.surface(c));
     // 乱れた着地の直後：ハンドルが効きにくく、滑りやすい（車体もグラグラ揺れる）
+    // リペアキット：HPがじわじわ回復
+    if (c.perks.regen && c.crashed <= 0 && c.hp < G.RULES.maxHp) c.hp = Math.min(G.RULES.maxHp, c.hp + c.perks.regen);
     if (c.wobble > 0) {
       const w = Math.min(1, c.wobble / 30);
       turnMul *= 1 - 0.55 * w; inertia *= 1 - 0.5 * w;
@@ -249,7 +253,7 @@
   //  ハンドルを切りながら → 横へ跳ねて体当たり（サイドアタック）／まっすぐ → 前へ突進
   G.tryDash = function (c) {
     if (!c.ctrl.dash || c.dashCd > 0 || c.air > 0) return;
-    c.dashCd = G.RULES.dashCooldown;
+    c.dashCd = Math.round(G.RULES.dashCooldown * (c.perks.dashCd || 1));   // ダッシュブースター：再使用が早い
     c.dashTime = G.RULES.dashDuration;
     const fx = Math.cos(c.angle), fy = Math.sin(c.angle);
     if (c.ctrl.steer) {

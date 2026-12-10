@@ -22,7 +22,7 @@
     G.trails.init();
 
     // 参加車：人間＋CPU（opts.ais があればその顔ぶれ。グランプリは毎戦同じライバル）
-    const humans = opts.humans.map(h => G.createCar(h.car, h.color, { human: true, player: h.player, stats: h.stats }));
+    const humans = opts.humans.map(h => G.createCar(h.car, h.color, { human: true, player: h.player, stats: h.stats, perks: h.perks }));
     const roster = this.free ? [] : opts.ais || G.pickRivals(opts.humans.map(h => h.car), R.totalCars - humans.length);
     const ais = roster.map(r => {
       const car = G.createCar(r.car, r.color, { stats: r.stats });
@@ -47,7 +47,11 @@
     // ヒットストップ：強い体当たり・KOの瞬間はゲームを数フレーム止める（エフェクトだけ動かす）
     if (this.hitStop > 0) { this.hitStop--; G.fx.update(); return; }
     this.time++;
-    if (this.countdown > 0) this.countdown--;
+    if (this.countdown > 0) {
+      this.countdown--;
+      // スタートブースター：GO! の瞬間に短いターボ
+      if (this.countdown === 0) for (const c of this.cars) if (c.perks.launch) c.turbo = Math.max(c.turbo, c.perks.launch);
+    }
 
     for (const c of this.cars) {
       if (c.human) { if (!c.remote) G.readHumanCtrl(c); }   // remote＝オンラインの相手（操作は通信で届く）

@@ -71,11 +71,13 @@
         ui.text(ctx, CD.SLOTS.find(s => s.id === p.slot).jp, 220, 180, G.UI.dim, 14, "center");
         ui.shadowText(ctx, p.name, 220, 216, open ? G.UI.gold : G.UI.dim, 24, "center");
         ui.text(ctx, p.desc, 220, 250, G.UI.text, 15, "center");
+        const bw = cr.tagBadge(ctx, -999, -999, p.tag); cr.tagBadge(ctx, 220 - bw / 2, 278, p.tag);
+        if (p.perkText) ui.text(ctx, "★ " + p.perkText, 220, 306, CD.TAGS[p.tag].color, 13, "center");
         // いまのマシンに付けたらどうなるか
         const eq = Object.assign({}, cr.equipOf(me.car)); eq[p.slot] = p.id;
         ui.text(ctx, `${short(me.car)} に 付けたら（いまとの差）`, 50, 470, G.UI.dim, 12);
         cr.statBars(ctx, 50, 485, cr.statsOf(me.car, eq), cr.stats(), 32);
-        ui.showcase(ctx, me.car, me.color, 220, 380, 2.2, { pedestal: true });
+        ui.showcase(ctx, me.car, me.color, 220, 395, 2.0, { pedestal: true });
       }
       if (flash > 0) {
         const g = ctx.createRadialGradient(220, 320, 0, 220, 320, 170);
@@ -100,6 +102,7 @@
         const nx = tab === 0 ? 540 : 470;
         ui.text(ctx, name, nx, y + 24, !open ? "#5a6070" : sel ? G.UI.gold : G.UI.text, 17);
         ui.text(ctx, sub, nx, y + 46, G.UI.dim, 12);
+        if (tab === 1) cr.tagBadge(ctx, nx + ui.measure(ctx, name, 17) + 12, y + 21, it.tag);
         const right = owned ? "もっている" : !open ? `${cr.LEAGUES[tab === 0 ? CD.RANKS[CD.rankOf(it)].league : it.league].name}で解放` : `${price} G`;
         ui.text(ctx, right, G.W - 60, y + 34, owned ? G.UI.cyan : !open ? "#6a7080" : d.money >= price ? G.UI.gold : "#c05050", 16, "right");
       });

@@ -78,6 +78,23 @@
       return s;
     },
     stats() { return this.statsOf(this.active().car); },
+    // 装着パーツの特殊能力をまとめる（倍率は掛け合わせ、回復は足す、スタートは大きいほう、あり／なしは どれか1つで有効）
+    perksOf(car, equip) {
+      const eq = equip || this.equipOf(car), out = {};
+      const MUL = ["anchor", "ram", "guard", "rock", "sp", "dashCd", "magnet"];
+      for (const slot in eq) {
+        const p = CD.part(eq[slot]);
+        if (!p || !p.perks) continue;
+        for (const k in p.perks) {
+          const v = p.perks[k];
+          if (MUL.includes(k)) out[k] = (out[k] || 1) * v;
+          else if (k === "regen") out[k] = (out[k] || 0) + v;
+          else if (k === "launch") out[k] = Math.max(out[k] || 0, v);
+          else out[k] = out[k] || v;
+        }
+      }
+      return out;
+    },
     baseStats(car) {                       // パーツなし（もと＋素性ボーナス）
       const base = G.CARS[car], add = rankBonus(car), s = {};
       STATS.forEach(k => { s[k] = clampStat(k, base[k] + add[k]); });
@@ -162,6 +179,16 @@
       ui.text(ctx, String(v), x + 96 + STAT_MAX * 19 + 8, yy + 14, STAT_COL[k], 15);
       if (ref && v !== r) ui.text(ctx, (v > r ? "+" : "") + (v - r), x + 96 + STAT_MAX * 19 + 34, yy + 14, v > r ? "#5cf09a" : "#ff6070", 13);
     });
+  };
+
+  // パーツの個性タグ（色つきの小さなバッジ）。描いた幅を返す
+  career.tagBadge = function (ctx, x, y, tagId) {
+    const t = CD.TAGS[tagId]; if (!t) return 0;
+    const w = ui.measure(ctx, t.jp, 12) + 14;
+    ctx.save(); ui.roundRect(ctx, x, y - 13, w, 18, 9); ctx.fillStyle = ui.rgba(t.color, 0.22); ctx.fill();
+    ctx.strokeStyle = t.color; ctx.lineWidth = 1; ctx.stroke(); ctx.restore();
+    ui.text(ctx, t.jp, x + w / 2, y, t.color, 12, "center");
+    return w;
   };
 
   // ===== キャリアのホーム画面 =====

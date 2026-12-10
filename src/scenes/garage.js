@@ -83,17 +83,25 @@
         ui.footer(ctx, "▲▼:えらぶ  Enter:のりかえる  C:いろ  ESC:もどる");
       } else {
         CD.SLOTS.forEach((sl, i) => {
-          const y = 160 + i * 100, sel = i === row, id = cr.equipOf(me.car)[sl.id], p = id ? CD.part(id) : null;
-          if (sel) ui.panel(ctx, 445, y - 4, G.W - 490, 90, { selected: true, accent: G.UI.gold });
-          ui.text(ctx, sl.jp, 470, y + 26, G.UI.dim, 15);
-          ui.shadowText(ctx, p ? p.name : "ノーマル", 600, y + 30, sel ? G.UI.gold : G.UI.text, 20);
-          if (sel) { ui.text(ctx, "◀", 578, y + 30, G.UI.gold, 16, "center"); ui.text(ctx, "▶", G.W - 70, y + 30, G.UI.gold, 16, "center"); }
+          const y = 156 + i * 89, sel = i === row, id = cr.equipOf(me.car)[sl.id], p = id ? CD.part(id) : null;
+          if (sel) ui.panel(ctx, 445, y - 4, G.W - 490, 82, { selected: true, accent: G.UI.gold });
+          ui.text(ctx, sl.jp, 470, y + 24, G.UI.dim, 14);
+          ui.shadowText(ctx, p ? p.name : "ノーマル", 600, y + 26, sel ? G.UI.gold : G.UI.text, 19);
+          if (p) cr.tagBadge(ctx, 600 + ui.measure(ctx, p.name, 19) + 14, y + 22, p.tag);
+          if (sel) { ui.text(ctx, "◀", 578, y + 26, G.UI.gold, 16, "center"); ui.text(ctx, "▶", G.W - 70, y + 26, G.UI.gold, 16, "center"); }
           const mods = p ? Object.entries(p.mods).map(([k, v]) => `${cr.STAT_JP[k]}${v > 0 ? "+" : ""}${v}`).join("  ") : "標準の部品";
-          ui.text(ctx, (p ? p.desc + "   " : "") + mods, 600, y + 62, p ? "#c8d0e0" : G.UI.dim, 13);
+          ui.text(ctx, mods, 600, y + 50, p ? "#c8d0e0" : G.UI.dim, 12);
+          if (p && p.perkText) ui.text(ctx, "★ " + p.perkText, 600, y + 70, CD.TAGS[p.tag].color, 12);
           const have = options(sl.id).length - 1;
-          ui.text(ctx, `持っているパーツ ${have}`, G.W - 70, y + 62, G.UI.dim, 11, "right");
+          ui.text(ctx, `持っているパーツ ${have}`, G.W - 70, y + 50, G.UI.dim, 11, "right");
         });
         ui.footer(ctx, "▲▼:スロット  ◀▶:パーツを つけかえ  ESC:もどる");
+        // 左下：このマシンに付いている特殊能力のまとめ
+        const perks = CD.SLOTS.map(sl => cr.equipOf(me.car)[sl.id]).map(id => id && CD.part(id)).filter(p => p && p.perkText);
+        if (perks.length) {
+          ui.text(ctx, "とくしゅ のうりょく", 50, 718, G.UI.dim, 12);
+          perks.slice(0, 3).forEach((p, j) => ui.text(ctx, "★ " + p.perkText, 50, 740 + j * 18, CD.TAGS[p.tag].color, 12));
+        }
       }
     },
   });

@@ -8,37 +8,80 @@
     { id: "roller", jp: "ローラー" },
     { id: "bumper", jp: "バンパー" },
     { id: "body", jp: "ボディ" },
+    { id: "option", jp: "オプション" },
   ];
+  // パーツの個性（タグ）
+  const TAGS = {
+    speed:  { jp: "スピード", color: "#ff5a6a" },
+    stable: { jp: "安定",     color: "#58a8ff" },
+    crash:  { jp: "衝突",     color: "#ff7ac0" },
+    special:{ jp: "特殊",     color: "#ffd34a" },
+  };
 
   // パーツ：一長一短。league＝店に並ぶリーグ（0=ビギナー〜3=チャンピオン）
-  //   mods の項目：speed accel brake offroad attack durability handling
+  //   mods ：性能の増減（speed accel brake offroad attack durability handling）
+  //   perks：レース中の特殊能力（src/race の各所で効く）
+  //     stable＝スピン・はじかれから早く立ち直る  damper＝斜め着地のグラつきが短い  anchor＝はじかれにくさ(倍率)
+  //     ram＝与えるダメージ(倍率)  guard＝受けるダメージ(倍率)  rock＝岩を砕く力(倍率)  sp＝SPの溜まり(倍率)
+  //     dashCd＝タックル再使用(倍率)  regen＝HP回復/フレーム  magnet＝アイテムを拾う範囲(倍率)  grip＝オイルで滑らない
+  //     launch＝スタートの瞬間のターボ(フレーム)
   const PARTS = [
     // モーター
-    { id: "torque", slot: "motor", name: "トルクチューン", desc: "立ち上がりが速い", price: 800, league: 0, mods: { accel: 2 } },
-    { id: "rev", slot: "motor", name: "レブチューン", desc: "伸びは良いが出だしが鈍い", price: 1200, league: 0, mods: { speed: 2, accel: -1 } },
-    { id: "atomic", slot: "motor", name: "アトミックチューン", desc: "速さと加速のバランス型", price: 2400, league: 1, mods: { speed: 1, accel: 2 } },
-    { id: "hyper", slot: "motor", name: "ハイパーダッシュ", desc: "最高速が大きく伸びる。曲がりにくい", price: 5000, league: 2, mods: { speed: 3, accel: 1, handling: -1 } },
-    { id: "sprint", slot: "motor", name: "スプリントダッシュ", desc: "最速のモーター。車体に負担", price: 9500, league: 3, mods: { speed: 4, accel: 1, handling: -1, durability: -1 } },
+    { id: "torque", slot: "motor", tag: "speed", name: "トルクチューン", desc: "立ち上がりが速い", price: 800, league: 0, mods: { accel: 2 },
+      perks: { launch: 40 }, perkText: "スタートダッシュ" },
+    { id: "rev", slot: "motor", tag: "speed", name: "レブチューン", desc: "伸びは良いが出だしが鈍い", price: 1200, league: 0, mods: { speed: 2, accel: -1 } },
+    { id: "atomic", slot: "motor", tag: "speed", name: "アトミックチューン", desc: "速さと加速のバランス型", price: 2400, league: 1, mods: { speed: 1, accel: 2 },
+      perks: { launch: 50 }, perkText: "スタートダッシュ" },
+    { id: "hyper", slot: "motor", tag: "speed", name: "ハイパーダッシュ", desc: "最高速が大きく伸びる。曲がりにくい", price: 5000, league: 2, mods: { speed: 3, accel: 1, handling: -1 },
+      perks: { launch: 60 }, perkText: "スタートダッシュ（強）" },
+    { id: "sprint", slot: "motor", tag: "speed", name: "スプリントダッシュ", desc: "最速のモーター。車体に負担", price: 9500, league: 3, mods: { speed: 4, accel: 1, handling: -1, durability: -1 },
+      perks: { launch: 80, guard: 1.1 }, perkText: "スタートダッシュ（最強）・受けるダメージ+10%" },
     // ギア
-    { id: "g5", slot: "gear", name: "5:1 ギア", desc: "加速重視。最高速は落ちる", price: 600, league: 0, mods: { accel: 2, speed: -1 } },
-    { id: "g4", slot: "gear", name: "4:1 ギア", desc: "加速と速さのバランス", price: 2000, league: 1, mods: { speed: 1, accel: 1 } },
-    { id: "g35", slot: "gear", name: "3.5:1 超速ギア", desc: "最高速重視。出だしは鈍い", price: 3800, league: 2, mods: { speed: 2, accel: -1, brake: 1 } },
+    { id: "g5", slot: "gear", tag: "speed", name: "5:1 ギア", desc: "加速重視。最高速は落ちる", price: 600, league: 0, mods: { accel: 2, speed: -1 } },
+    { id: "g4", slot: "gear", tag: "speed", name: "4:1 ギア", desc: "加速と速さのバランス", price: 2000, league: 1, mods: { speed: 1, accel: 1 } },
+    { id: "g35", slot: "gear", tag: "speed", name: "3.5:1 超速ギア", desc: "最高速重視。出だしは鈍い", price: 3800, league: 2, mods: { speed: 2, accel: -1, brake: 1 } },
     // タイヤ
-    { id: "spike", slot: "tire", name: "スパイクタイヤ", desc: "ダート・草むらに強い", price: 700, league: 0, mods: { offroad: 3, handling: -1 } },
-    { id: "low", slot: "tire", name: "ローハイトタイヤ", desc: "小径で曲がりやすい", price: 1600, league: 1, mods: { handling: 2, offroad: -1 } },
-    { id: "slick", slot: "tire", name: "スリックタイヤ", desc: "舗装で抜群。ダートは苦手", price: 3200, league: 2, mods: { handling: 3, speed: 1, offroad: -3 } },
-    { id: "large", slot: "tire", name: "大径タイヤ", desc: "最高速が伸びる。曲がりにくい", price: 4200, league: 2, mods: { speed: 2, offroad: 1, handling: -1 } },
+    { id: "spike", slot: "tire", tag: "stable", name: "スパイクタイヤ", desc: "ダート・草むらに強い", price: 700, league: 0, mods: { offroad: 3, handling: -1 },
+      perks: { grip: true }, perkText: "オイルで滑らない" },
+    { id: "low", slot: "tire", tag: "stable", name: "ローハイトタイヤ", desc: "小径で曲がりやすい", price: 1600, league: 1, mods: { handling: 2, offroad: -1 },
+      perks: { stable: true }, perkText: "スピンから早く立ち直る" },
+    { id: "slick", slot: "tire", tag: "speed", name: "スリックタイヤ", desc: "舗装で抜群。ダートは苦手", price: 3200, league: 2, mods: { handling: 3, speed: 1, offroad: -3 } },
+    { id: "large", slot: "tire", tag: "speed", name: "大径タイヤ", desc: "最高速が伸びる。曲がりにくい", price: 4200, league: 2, mods: { speed: 2, offroad: 1, handling: -1 },
+      perks: { damper: true }, perkText: "ジャンプの着地が安定" },
     // ローラー
-    { id: "bearing", slot: "roller", name: "ベアリングローラー", desc: "コーナーとブレーキが安定", price: 900, league: 0, mods: { handling: 1, brake: 1 } },
-    { id: "alu", slot: "roller", name: "アルミローラー", desc: "コーナーがよく曲がる", price: 3000, league: 2, mods: { handling: 2, brake: 1 } },
+    { id: "bearing", slot: "roller", tag: "stable", name: "ベアリングローラー", desc: "コーナーとブレーキが安定", price: 900, league: 0, mods: { handling: 1, brake: 1 },
+      perks: { stable: true }, perkText: "スピン・はじかれから早く立ち直る" },
+    { id: "alu", slot: "roller", tag: "stable", name: "アルミローラー", desc: "コーナーがよく曲がる", price: 3000, league: 2, mods: { handling: 2, brake: 1 },
+      perks: { stable: true, anchor: 0.85 }, perkText: "早く立ち直る・はじかれにくい" },
     // バンパー
-    { id: "frp", slot: "bumper", name: "FRPプレート", desc: "体当たりに強くなる", price: 800, league: 0, mods: { attack: 1, durability: 1 } },
-    { id: "stabi", slot: "bumper", name: "スタビ付きバンパー", desc: "止まりやすく、こわれにくい", price: 2000, league: 1, mods: { brake: 2, durability: 1 } },
-    { id: "carbon", slot: "bumper", name: "カーボン強化バンパー", desc: "体当たりが強烈", price: 4500, league: 2, mods: { attack: 3, durability: 1 } },
+    { id: "frp", slot: "bumper", tag: "crash", name: "FRPプレート", desc: "体当たりに強くなる", price: 800, league: 0, mods: { attack: 1, durability: 1 },
+      perks: { guard: 0.85 }, perkText: "受けるダメージ-15%" },
+    { id: "stabi", slot: "bumper", tag: "stable", name: "スタビ付きバンパー", desc: "止まりやすく、こわれにくい", price: 2000, league: 1, mods: { brake: 2, durability: 1 },
+      perks: { stable: true, damper: true }, perkText: "早く立ち直る・着地が安定" },
+    { id: "carbon", slot: "bumper", tag: "crash", name: "カーボン強化バンパー", desc: "体当たりが強烈", price: 4500, league: 2, mods: { attack: 3, durability: 1 },
+      perks: { ram: 1.25, rock: 1.5 }, perkText: "与えるダメージ+25%・岩を砕きやすい" },
     // ボディ
-    { id: "light", slot: "body", name: "軽量化ボディ", desc: "加速が良くなる。少しもろい", price: 1000, league: 0, mods: { accel: 2, durability: -1 } },
-    { id: "armor", slot: "body", name: "アーマーボディ", desc: "とても頑丈。少し重い", price: 2600, league: 1, mods: { durability: 3, accel: -1 } },
-    { id: "polyca", slot: "body", name: "ポリカボディ", desc: "軽くて速い。もろい", price: 4000, league: 2, mods: { speed: 1, accel: 2, durability: -2 } },
+    { id: "light", slot: "body", tag: "speed", name: "軽量化ボディ", desc: "加速が良くなる。少しもろい", price: 1000, league: 0, mods: { accel: 2, durability: -1 },
+      perks: { anchor: 1.15 }, perkText: "軽くて はじかれやすい" },
+    { id: "armor", slot: "body", tag: "crash", name: "アーマーボディ", desc: "とても頑丈。少し重い", price: 2600, league: 1, mods: { durability: 3, accel: -1 },
+      perks: { guard: 0.8, anchor: 0.75 }, perkText: "受けるダメージ-20%・はじかれにくい" },
+    { id: "polyca", slot: "body", tag: "speed", name: "ポリカボディ", desc: "軽くて速い。もろい", price: 4000, league: 2, mods: { speed: 1, accel: 2, durability: -2 },
+      perks: { anchor: 1.2 }, perkText: "軽くて はじかれやすい" },
+    // オプション（特殊能力）
+    { id: "launcher", slot: "option", tag: "special", name: "スタートブースター", desc: "GO! の瞬間にターボ", price: 1200, league: 0, mods: {},
+      perks: { launch: 110 }, perkText: "スタートで約2秒のターボ" },
+    { id: "magnet", slot: "option", tag: "special", name: "アイテムマグネット", desc: "アイテムを遠くから拾う", price: 1500, league: 0, mods: {},
+      perks: { magnet: 1.8 }, perkText: "アイテムを拾える範囲1.8倍" },
+    { id: "massdamper", slot: "option", tag: "stable", name: "マスダンパー", desc: "車体を落ち着かせる重り", price: 2200, league: 1, mods: { accel: -1 },
+      perks: { damper: true, anchor: 0.7, stable: true }, perkText: "着地が安定・はじかれにくい・早く立ち直る" },
+    { id: "dashbooster", slot: "option", tag: "crash", name: "ダッシュブースター", desc: "タックルを連発できる", price: 2800, league: 1, mods: {},
+      perks: { dashCd: 0.6 }, perkText: "タックルの再使用-40%" },
+    { id: "spcharger", slot: "option", tag: "special", name: "SPチャージャー", desc: "バトルダッシュが早くたまる", price: 3500, league: 2, mods: {},
+      perks: { sp: 1.6 }, perkText: "SPゲージの溜まり1.6倍" },
+    { id: "rockcrusher", slot: "option", tag: "crash", name: "ロッククラッシャー", desc: "岩をまとめて砕く", price: 3000, league: 2, mods: { attack: 1 },
+      perks: { rock: 2.2 }, perkText: "岩を砕く力2.2倍" },
+    { id: "repair", slot: "option", tag: "special", name: "リペアキット", desc: "走りながら少しずつ直る", price: 6000, league: 3, mods: {},
+      perks: { regen: 0.03 }, perkText: "HPがじわじわ回復（約2HP/秒）" },
   ];
 
   // マシン：rank 0＝初期マシン（発売順の4台）。上のリーグを開けると上のランクが店に並ぶ
@@ -52,7 +95,7 @@
   ];
 
   G.CAREER_DATA = {
-    SLOTS, PARTS, RANKS,
+    SLOTS, PARTS, RANKS, TAGS,
     STARTERS: RANKS[0].cars,
     part(id) { return PARTS.find(p => p.id === id) || null; },
     rankOf(car) { return RANKS.findIndex(r => r.cars.includes(car)); },
