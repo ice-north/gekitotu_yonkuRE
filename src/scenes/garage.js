@@ -1,71 +1,100 @@
-// src/scenes/garage.js - ガレージ：賞金でマシンの各項目をパワーアップ
+// src/scenes/garage.js - ガレージ：持っているマシンの乗り換え（色も）と、パーツの付け替え
 (function (G) {
-  const FC = G.FC, ui = G.ui, cr = G.career;
-  const COLORS = { speed: "#ff4060", accel: "#ff8040", brake: "#4080ff", offroad: "#40c040", attack: "#ff6080", durability: "#40c0c0", handling: "#c0c040" };
-  const HINT = {
-    speed: "最高速が上がる", accel: "加速が良くなる（ぶつかった後の立ち直りも）", brake: "よく止まり、スピンからの立て直しも速い",
-    offroad: "土・砂の上で遅くなりにくい", attack: "体当たりのダメージが増える", durability: "ダメージを受けにくく、押し負けない",
-    handling: "よく曲がる",
-  };
-  let idx = 0, t = 0, flash = 0, msg = "";
+  const FC = G.FC, ui = G.ui, cr = G.career, CD = G.CAREER_DATA;
+  const TABS = ["マシン", "パーツ"];
+  const RANK_JP = ["初期マシン", "ランク1", "ランク2", "ランク3", "ランク4"];
+  let tab = 0, row = 0, t = 0, msg = "", msgT = 0, flash = 0;
+
+  const short = (car) => G.CARS[car].name.replace("BATTLE ", "").replace("BATLE ", "");
+  // スロットで選べるもの：ノーマル（なし）＋持っているパーツ
+  const options = (slot) => [null].concat(cr.data.parts.filter(id => CD.part(id).slot === slot));
 
   G.scene.register("garage", {
-    enter() { t = 0; flash = 0; msg = ""; },
+    enter() { t = 0; msg = ""; row = 0; },
     update() {
       t++;
+      if (msgT > 0) msgT--;
       if (flash > 0) flash--;
-      const I = G.input, n = cr.STATS.length;
-      if (I.menu("up")) idx = (idx + n) % (n + 1);
-      if (I.menu("down")) idx = (idx + 1) % (n + 1);
-      if (I.menu("cancel")) G.scene.go("career");
-      if (I.menu("confirm")) {
-        if (idx === n) { G.scene.go("career"); return; }
-        const k = cr.STATS[idx];
-        if (!cr.canUp(k)) msg = "これ以上 パワーアップできません";
-        else if (cr.data.money < cr.upCost(k)) msg = "しょじきんが たりません";
-        else { cr.buyUp(k); flash = 30; msg = `${cr.STAT_JP[k]} パワーアップ！`; }
+      const I = G.input, d = cr.data, me = cr.active();
+      // 一番上の行（row = -1）はタブ。◀▶で切り替え
+      const n = tab === 0 ? d.cars.length : CD.SLOTS.length;
+      if (I.menu("up")) row = Math.max(-1, row - 1);
+      if (I.menu("down")) row = Math.min(n - 1, row + 1);
+      if (I.menu("cancel")) { G.scene.go("career"); return; }
+      if (row === -1) {
+        if (I.menu("left") || I.menu("right")) { tab = 1 - tab; }
+        if (I.menu("confirm")) { tab = 1 - tab; row = 0; }
+        return;
+      }
+      if (tab === 0) {
+        const c = d.cars[row];
+        if (I.menu("confirm") && d.active !== row) { d.active = row; cr.save(); flash = 30; msg = `${short(c.car)} に のりかえた！`; msgT = 120; }
+        if (I.menu("color")) { c.color = (c.color + 1) % G.BODY_COLORS.length; cr.save(); }
+      } else {
+        const slot = CD.SLOTS[row].id, opts = options(slot), cur = cr.equipOf(me.car)[slot] || null;
+        let k = opts.indexOf(cur);
+        if (I.menu("left")) k = (k + opts.length - 1) % opts.length;
+        if (I.menu("right")) k = (k + 1) % opts.length;
+        if (opts[k] !== cur) { cr.setEquip(me.car, slot, opts[k]); flash = 20; }
+        if (opts.length === 1 && (I.menu("left") || I.menu("right") || I.menu("confirm"))) { msg = "このスロットのパーツを まだ持っていません（ショップで買えます）"; msgT = 150; }
       }
     },
     draw(ctx) {
       ui.backdrop(ctx);
       ui.header(ctx, "GARAGE");
-      const d = cr.data, s = cr.stats();
-      // 左：マシン
-      ui.panel(ctx, 40, 86, 340, 414, {});
-      ui.shadowText(ctx, G.CARS[d.car].name.replace("BATTLE ", "").replace("BATLE ", ""), 210, 134, G.UI.gold, 26, "center");
-      ui.showcase(ctx, d.car, d.color, 210, 310, 3.8);
-      if (flash > 0) {                       // パワーアップした瞬間：台座から光が立ちのぼる
-        const a = flash / 30, g = ctx.createRadialGradient(210, 290, 0, 210, 290, 160);
-        g.addColorStop(0, `rgba(255,240,190,${0.55 * a})`); g.addColorStop(1, "rgba(255,240,190,0)");
-        ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.fillStyle = g; ctx.fillRect(50, 130, 320, 320); ctx.restore();
-      }
-      ui.text(ctx, "しょじきん", 210, 438, G.UI.dim, 14, "center");
-      ui.shadowText(ctx, `${d.money} G`, 210, 482, G.UI.gold, 34, "center");
-
-      // 右：項目
-      ui.panel(ctx, 400, 86, G.W - 440, 554, {});
-      cr.STATS.forEach((k, i) => {
-        const y = 125 + i * 66, sel = i === idx;
-        if (sel) ui.panel(ctx, 412, y - 30, G.W - 464, 62, { selected: true, accent: G.UI.gold });
-        ui.text(ctx, cr.STAT_JP[k], 430, y, sel ? G.UI.gold : G.UI.text, 18);
-        // バー：もとの値＋パワーアップ分（明るく）＋上限まで（枠）
-        const base = G.CARS[d.car][k], cap = cr.capOf(k);
-        for (let v = 0; v < cr.STAT_MAX; v++) {
-          ui.cell(ctx, 560 + v * 26, y - 16, 22, 18, COLORS[k], v < base ? "on" : v < s[k] ? "up" : v < cap ? "room" : "off");
-        }
-        ui.text(ctx, String(s[k]), 885, y, COLORS[k], 18);
-        const can = cr.canUp(k), cost = cr.upCost(k);
-        ui.text(ctx, can ? `${cost} G` : "MAX", 1120, y, !can ? FC.GRAY : d.money >= cost ? FC.YELLOW : "#a04040", 18, "right");
-        ui.text(ctx, `Lv ${d.up[k]}/${cr.MAX_LV}`, 940, y, FC.GRAY, 13);
-        if (sel) ui.text(ctx, HINT[k], 430, y + 22, "#a0a0c0", 13);
+      const d = cr.data, me = cr.active();
+      // タブ
+      TABS.forEach((s, i) => {
+        const x = 440 + i * 200, sel = row === -1 && tab === i;
+        ui.panel(ctx, x, 84, 180, 44, tab === i ? { selected: sel, accent: G.UI.gold } : { flat: true });
+        ui.text(ctx, s, x + 90, 113, tab === i ? G.UI.gold : G.UI.dim, 18, "center");
       });
-      const yb = 125 + cr.STATS.length * 66, selB = idx === cr.STATS.length;
-      ui.window(ctx, 640, yb - 26, 240, 44, selB ? FC.YELLOW : "#3a3a5a", selB ? "#16162a" : "#0f0f18");
-      ui.shadowText(ctx, "もどる", 760, yb + 4, selB ? FC.YELLOW : FC.WHITE, 20, "center");
+      ui.text(ctx, `しょじきん ${d.money} G`, G.W - 50, 112, G.UI.gold, 16, "right");
 
-      if (msg) ui.text(ctx, msg, 210, 560, flash > 0 ? FC.GREEN : FC.CYAN, 18, "center");
-      ui.text(ctx, "光るマス＝パワーアップした分　うすいマス＝のびしろ", 210, 600, G.UI.dim, 12, "center");
-      ui.footer(ctx, "▲▼:えらぶ  Enter:パワーアップ  ESC:もどる");
+      // 左：マシン（マシンのタブでは選んでいるマシン）と性能
+      const showCar = tab === 0 && row >= 0 ? d.cars[row] : me;
+      ui.panel(ctx, 30, 140, 380, 650, {});
+      ui.shadowText(ctx, short(showCar.car), 220, 182, G.UI.gold, 24, "center");
+      ui.text(ctx, RANK_JP[CD.rankOf(showCar.car)] || "", 220, 206, G.UI.dim, 13, "center");
+      ui.showcase(ctx, showCar.car, showCar.color, 220, 330, 3.2);
+      if (flash > 0) {
+        const g = ctx.createRadialGradient(220, 320, 0, 220, 320, 160);
+        g.addColorStop(0, `rgba(255,240,190,${0.5 * flash / 30})`); g.addColorStop(1, "rgba(255,240,190,0)");
+        ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.fillStyle = g; ctx.fillRect(40, 170, 360, 320); ctx.restore();
+      }
+      // 性能：パーツのタブでは「パーツなし」との差、マシンのタブでは「いま乗っているマシン」との差
+      const s = cr.statsOf(showCar.car), ref = tab === 1 ? cr.baseStats(me.car) : (showCar === me ? null : cr.stats());
+      ui.text(ctx, tab === 1 ? "せいのう（光る＝パーツで上がった／赤＝下がった）" : showCar === me ? "せいのう" : "せいのう（いま乗っているマシンとの差）", 50, 470, G.UI.dim, 12);
+      cr.statBars(ctx, 50, 485, s, ref, 32);
+      if (msgT > 0) ui.text(ctx, msg, G.W / 2, 818, G.UI.cyan, 15, "center");   // パネルの下、画面の中央に
+
+      // 右：一覧
+      ui.panel(ctx, 430, 140, G.W - 460, 650, {});
+      if (tab === 0) {
+        const top = Math.max(0, Math.min(row - 4, d.cars.length - 9));
+        d.cars.slice(top, top + 9).forEach((c, j) => {
+          const i = top + j, y = 160 + j * 68, sel = i === row;
+          if (sel) ui.panel(ctx, 445, y - 4, G.W - 490, 62, { selected: true, accent: G.UI.gold });
+          ui.carSprite(ctx, c.car, c.color, 490, y + 27, 1.2, 0);
+          ui.text(ctx, short(c.car), 540, y + 24, sel ? G.UI.gold : G.UI.text, 17);
+          ui.text(ctx, `${RANK_JP[CD.rankOf(c.car)]}  ・  パーツ ${Object.keys(cr.equipOf(c.car)).length}個`, 540, y + 46, G.UI.dim, 12);
+          if (i === d.active) ui.text(ctx, "のっている", G.W - 60, y + 34, G.UI.cyan, 14, "right");
+        });
+        ui.footer(ctx, "▲▼:えらぶ  Enter:のりかえる  C:いろ  ESC:もどる");
+      } else {
+        CD.SLOTS.forEach((sl, i) => {
+          const y = 160 + i * 100, sel = i === row, id = cr.equipOf(me.car)[sl.id], p = id ? CD.part(id) : null;
+          if (sel) ui.panel(ctx, 445, y - 4, G.W - 490, 90, { selected: true, accent: G.UI.gold });
+          ui.text(ctx, sl.jp, 470, y + 26, G.UI.dim, 15);
+          ui.shadowText(ctx, p ? p.name : "ノーマル", 600, y + 30, sel ? G.UI.gold : G.UI.text, 20);
+          if (sel) { ui.text(ctx, "◀", 578, y + 30, G.UI.gold, 16, "center"); ui.text(ctx, "▶", G.W - 70, y + 30, G.UI.gold, 16, "center"); }
+          const mods = p ? Object.entries(p.mods).map(([k, v]) => `${cr.STAT_JP[k]}${v > 0 ? "+" : ""}${v}`).join("  ") : "標準の部品";
+          ui.text(ctx, (p ? p.desc + "   " : "") + mods, 600, y + 62, p ? "#c8d0e0" : G.UI.dim, 13);
+          const have = options(sl.id).length - 1;
+          ui.text(ctx, `持っているパーツ ${have}`, G.W - 70, y + 62, G.UI.dim, 11, "right");
+        });
+        ui.footer(ctx, "▲▼:スロット  ◀▶:パーツを つけかえ  ESC:もどる");
+      }
     },
   });
 })(window.GAME);

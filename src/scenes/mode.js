@@ -21,7 +21,7 @@
       if (I.menu("confirm")) {
         G.session.mode = MODES[idx].id;
         G.input.players = MODES[idx].id === "vs" ? 2 : 1;
-        if (MODES[idx].id === "career" && G.career.hasSave()) { G.scene.go("career", { start: true }); return; }
+        if (MODES[idx].id === "career") { G.scene.go("career", { start: true }); return; }   // つづきから／最初のマシン選び
         G.scene.go("carSelect", { player: 0 });
       }
     },
