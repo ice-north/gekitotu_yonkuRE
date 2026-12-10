@@ -14,8 +14,9 @@
 
   // 車のタイプごとの基準
   const TYPES = {
-    onroad: { front: 0.42, rear: 0.46, bottom: 0.14, edge: 0.36, mid: 0.58, center: 0.78 },
-    buggy:  { front: 0.5, rear: 0.62, bottom: 0.26, edge: 0.48, mid: 0.7, center: 0.9 },
+    // 公式写真：前後のタイヤは同じ大きさで大径（車体とほぼ同じ高さ）。車体はタイヤの間に低く収まる
+    onroad: { front: 0.6, rear: 0.6, bottom: 0.2, edge: 0.4, mid: 0.56, center: 0.7 },
+    buggy:  { front: 0.66, rear: 0.66, bottom: 0.28, edge: 0.5, mid: 0.66, center: 0.78 },
   };
   // 共通シャシー（全車同じ）：タイヤと前後のバンパー
   const CHASSIS = {
@@ -184,7 +185,7 @@
           // タイヤの側面：中心にホイール（明るいグレー）、まわりはゴム
           const th = wheel[i] === 1 ? (prof.frontTire || T.front) : (prof.rearTire || T.rear);
           const dz = ((s + 0.5) / N - th / 2) / (th / 2);
-          const hub = wt[i] * wt[i] + dz * dz < 0.3;
+          const hub = wt[i] * wt[i] + dz * dz < 0.5;
           const base = hub ? HUB : RUBBER, k = hub ? 0.8 + 0.2 * (s / (N - 1)) : 0.7 + 0.3 * (s / (N - 1));
           rgb = [base[0] * k, base[1] * k, base[2] * (k + 0.03)];
         } else if (s === lo[i] && lo[i] > 0 && lo[i] >= 3) {
@@ -225,7 +226,7 @@
       let cc = s === hi[found] ? col[found] : side[found];
       if (wth[found]) {                                      // タイヤの側面：黒いゴム、中心に白いホイール（光沢の線は描かない）
         const dz = ((s + 0.5) / N - wth[found] / 2) / (wth[found] / 2);
-        const hub = wt[found] * wt[found] + dz * dz < 0.3;
+        const hub = wt[found] * wt[found] + dz * dz < 0.5;
         cc = hub ? HUB : RUBBER; k = hub ? 0.8 + 0.2 * (s / (N - 1)) : 0.7 + 0.3 * (s / (N - 1));
       }
       c.fillStyle = `rgb(${cc[0] * k | 0},${cc[1] * k | 0},${cc[2] * k | 0})`;
