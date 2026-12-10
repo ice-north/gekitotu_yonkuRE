@@ -11,7 +11,8 @@
   const ART = 2;                 // スプライト上の1マス＝2ピクセル
   const cache = {};
   const RUBBER = [34, 34, 40], HUB = [236, 236, 242];   // タイヤのゴム（黒）とホイール（白）
-  const GLASS = [40, 50, 78];                            // 窓ガラスの側面（青みがかった濃い色）
+  const GLASS = [34, 34, 40];                            // 窓ガラス（キャノピー）の側面：タイヤと同じ黒
+  const CANOPY_RISE = 0.5;                              // キャノピーのふくらみ（土台からの高さ）を控えめに：指定の半分
   const HUB_HALF = 0.42;                                // ホイール（正方形）の半分の大きさ。タイヤ（円）の直径に対する比
   const isHub = (t, dz) => Math.abs(t) < HUB_HALF && Math.abs(dz) < HUB_HALF;   // 横から見て正方形のホイール
 
@@ -124,7 +125,8 @@
       const f = Array.isArray(prof.canopy) ? { r: prof.canopy, dark: true } : findCanopy(cls, op, w, h, prof.canopyArea || [5, 2, 12, 14]);
       if (f) {
         const r = f.r;
-        parts.push({ r, dome: true, top: prof.canopyTop || 1.0, base: prof.canopyBase != null ? prof.canopyBase : B.mid, max: true });
+        const base = prof.canopyBase != null ? prof.canopyBase : B.mid;
+        parts.push({ r, dome: true, top: base + ((prof.canopyTop || 1.0) - base) * CANOPY_RISE, base, max: true });
         if (f.dark) {
           const cellCls = (ax, ay) => (ax < r[0] || ay < r[1] || ax > r[2] || ay > r[3]) ? 0 : cls[(ay * ART) * w + ax * ART];
           for (let ay = r[1]; ay <= r[3]; ay++) for (let ax = r[0]; ax <= r[2]; ax++) {
