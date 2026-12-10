@@ -160,8 +160,8 @@
       while (turn > Math.PI) turn -= Math.PI * 2;
       while (turn < -Math.PI) turn += Math.PI * 2;
       const inside = turn > 0 ? 1 : -1;
-      for (const k of [-7, 0, 7]) {
-        for (const lat of [0.4, 0.9]) {
+      for (const k of [-5, 5]) {                      // 2列×2＝4個（広い走路で多すぎないように）
+        for (const lat of [0.45, 0.9]) {
           const o = this.offsetPoint(idx + k, lat * inside);
           this.rocks.push({ x: o.x, y: o.y, level: o.level, r: 15, hp: 2, maxHp: 2, broken: false,
             respawnAt: 0, hitAt: -99, appear: 1, wall: true });

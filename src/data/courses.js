@@ -26,8 +26,8 @@
         P(160, 560, 135), P(200, 705, 150),
       ],
       items: [{ at: 1.0, lanes: ROW3 }, { at: 12.6, lanes: ROW2 }],
-      rocks: [{ at: 4.5, lat: 0.5 }, { at: 14.5, lat: -0.45 }],
-      walls: [{ at: 9.0 }, { at: 3.3 }],                       // ヘアピン先端・右スイーパーのイン
+      rocks: [{ at: 4.5, lat: 0.5 }],
+      walls: [{ at: 9.0 }],                                    // ヘアピン先端のイン
     },
     {
       name: "FIGURE-8",
@@ -47,8 +47,8 @@
         P(600, 455, 125, "road", { bridge: true }),
       ],
       items: [{ at: 3.0, lanes: ROW3 }, { at: 11.6, lanes: ROW3 }],   // 左ループは小ジャンプの先に
-      rocks: [{ at: 4.6, lat: 0.45 }, { at: 12.6, lat: -0.45 }],
-      walls: [{ at: 5.0 }, { at: 9.4 }],
+      rocks: [{ at: 12.6, lat: -0.45 }],
+      walls: [{ at: 5.0 }],
     },
     {
       name: "DIRT RALLY",
@@ -68,8 +68,8 @@
         P(150, 305, 120, "offroad"),
       ],
       items: [{ at: 2.4, lanes: ROW3 }, { at: 8.4, lanes: ROW3 }],
-      rocks: [{ at: 5.6, lat: 0.45 }, { at: 11.4, lat: -0.45 }],
-      walls: [{ at: 4.0 }, { at: 10.0 }],                       // 左右シケインのイン
+      rocks: [{ at: 11.4, lat: -0.45 }],
+      walls: [{ at: 4.0 }],                                    // 右シケインのイン
     },
     {
       name: "ICE RINK",
@@ -86,13 +86,13 @@
         P(140, 285, 150, "ice"),
       ],
       items: [{ at: 1.5, lanes: ROW3 }, { at: 7.0, lanes: ROW3 }],   // 小ジャンプの先に
-      rocks: [{ at: 2.5, lat: -0.4 }, { at: 8.5, lat: 0.4 }],
-      walls: [{ at: 4.0 }, { at: 10.0 }],
+      rocks: [{ at: 8.5, lat: 0.4 }],
+      walls: [{ at: 4.0 }],
     },
     {
       name: "TECHNICAL",
       description: "連続シケインとS字。狭いインフィールドが勝負。",
-      features: ["S字", "でこぼこ道", "岩の壁×3"],
+      features: ["S字", "でこぼこ道", "岩の壁"],
       bgColor: "#2f2f36", roadColor: "#63636c",
       laps: 3,
       waypoints: [
@@ -105,7 +105,7 @@
       ],
       items: [{ at: 1.0, lanes: ROW3 }, { at: 13.0, lanes: ROW2 }],
       rocks: [{ at: 7.5, lat: 0.45 }],
-      walls: [{ at: 4.0 }, { at: 10.0 }, { at: 15.0 }],          // S字・ヘアピン・シケインのイン
+      walls: [{ at: 10.0 }],                                   // ヘアピンのイン
     },
     {
       name: "FINAL",
@@ -128,7 +128,7 @@
       ],
       items: [{ at: 1.0, lanes: ROW3 }, { at: 15.0, lanes: ROW3 }],
       rocks: [{ at: 3.5, lat: 0.45 }],
-      walls: [{ at: 12.0 }, { at: 2.6 }],
+      walls: [{ at: 12.0 }],
     },
   ];
 
