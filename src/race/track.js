@@ -47,34 +47,93 @@
     return pts;
   }
 
-  // 道幅の自動調整：広げた道幅に上限をかけ、道どうしが重ならない・マットからはみ出さないようにする
-  //  ・コース上で離れた区間（前後30点より外）との距離から、間に枠の分(WALL)が残る幅まで
-  //  ・立体交差（橋の上と下）は重なって正しいので対象外
-  //  ・急に細くならないよう、前後でなめらかにする
-  function capWidths(pts) {
-    const L = pts.length, WALL = 40, MIN_W = 70, NEAR = 30;
-    const cap = pts.map((p, i) => {
-      let w = p.w;
-      w = Math.min(w, 2 * (Math.min(p.x - M, G.W - M - p.x, p.y - M, G.H - M - p.y) - PAD)); // マットの端
-      for (let j = 0; j < L; j++) {
-        const di = Math.abs(i - j), ring = Math.min(di, L - di);
-        if (ring <= NEAR || pts[j].bridge !== p.bridge) continue;
-        const d = Math.hypot(pts[j].x - p.x, pts[j].y - p.y);
-        if (d - WALL < w) w = d - WALL;
-      }
-      return Math.max(MIN_W, w);
+  // パネル＋枠のコース：走路は「となりの走路との間に枠1本」まで広げてマット（パネル）を埋める
+  //  ・各点から左右へ、マットの端・コース上で離れた区間（前後NEAR点より外）との中間線までの余裕を測る
+  //  ・左右の余裕が違うときは中心線を広い側へずらす（道幅は左右の余裕の合計）
+  //  ・円（線の太さ）どうしで重なりを確かめて削り、前後でなめらかにする
+  //  ・立体交差（橋の上と下）は重なって正しいので対象外。橋は元の幅のまま
+  const MAT = 34;                                   // マット（パネル）の外周（描画と同じ）
+  function fillPanel(pts) {
+    const L = pts.length, GAP = G.FRAME * 2, NEAR = 30, SIDE = G.LANE_MAX / 2, MIN_H = 40;
+    const lo = MAT + G.FRAME, hiX = G.W - MAT - G.FRAME, hiY = G.H - MAT - G.FRAME;
+    // 「離れた区間」＝コースに沿った道のりが直線距離よりずっと長い2点（ヘアピンの反対側など）
+    //  直角コーナーの前後（道のり≒直線の1.4倍）は同じ走路の続きなので仕切らない
+    const cum = [0];
+    for (let i = 1; i <= L; i++) cum.push(cum[i - 1] + Math.hypot(pts[i % L].x - pts[i - 1].x, pts[i % L].y - pts[i - 1].y));
+    const far = (i, j) => {
+      const di = Math.abs(i - j);
+      if (Math.min(di, L - di) <= NEAR || pts[i].bridge !== pts[j].bridge) return false;
+      const a = Math.abs(cum[i] - cum[j]), path = Math.min(a, cum[L] - a);
+      return path > G.FAR_RATIO * Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y);
+    };
+    const nrm = pts.map((p, i) => {
+      const a = pts[(i - 1 + L) % L], b = pts[(i + 1) % L], dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1;
+      return { x: -dy / l, y: dx / l };
     });
-    // 前後6点の最小値 → 前後6点の平均（なめらかに細くなる）
+    const edge = (x, y, dx, dy) => {               // (x,y) から (dx,dy) 向きにマットの端までの距離
+      let t = Infinity;
+      if (dx > 1e-6) t = Math.min(t, (hiX - x) / dx); else if (dx < -1e-6) t = Math.min(t, (lo - x) / dx);
+      if (dy > 1e-6) t = Math.min(t, (hiY - y) / dy); else if (dy < -1e-6) t = Math.min(t, (lo - y) / dy);
+      return t;
+    };
+    // 1) 左右の余裕（＋法線側＝0、−法線側＝1）
+    const room = pts.map((p, i) => {
+      const n = nrm[i], side = [SIDE, SIDE];
+      if (p.bridge) { side[0] = side[1] = p.w / 2; return side; }
+      side[0] = Math.min(side[0], edge(p.x, p.y, n.x, n.y));
+      side[1] = Math.min(side[1], edge(p.x, p.y, -n.x, -n.y));
+      for (let j = 0; j < L; j++) {
+        if (!far(i, j)) continue;
+        const vx = pts[j].x - p.x, vy = pts[j].y - p.y, pr = vx * n.x + vy * n.y, ap = Math.abs(pr);
+        if (ap < 1e-3) continue;
+        const t = (vx * vx + vy * vy) / (2 * ap) - G.FRAME;   // 中間線（の手前、枠の半分）まで
+        const s = pr > 0 ? 0 : 1;
+        if (t < side[s]) side[s] = t;
+      }
+      return side.map(v => Math.max(MIN_H / 2, v));
+    });
+    // 橋の出入口：橋の幅へなめらかにしぼる（広い地上から橋のふちにぶつからないように）
+    const bridgeIdx = pts.map((p, i) => p.bridge ? i : -1).filter(i => i >= 0);
+    pts.forEach((p, i) => {
+      if (p.bridge || !bridgeIdx.length) return;
+      let k = Infinity, bw = 0;
+      for (const b of bridgeIdx) { const d = Math.abs(i - b), rd = Math.min(d, L - d); if (rd < k) { k = rd; bw = pts[b].w / 2; } }
+      const cap = bw + k * 3;
+      room[i][0] = Math.min(room[i][0], cap); room[i][1] = Math.min(room[i][1], cap);
+    });
+    let r = room.map(s => (s[0] + s[1]) / 2), o = room.map(s => (s[0] - s[1]) / 2);
     const R = 6, at = (a, i) => a[((i % L) + L) % L];
-    const mins = cap.map((_, i) => { let m = Infinity; for (let k = -R; k <= R; k++) m = Math.min(m, at(cap, i + k)); return m; });
-    pts.forEach((p, i) => { let s = 0; for (let k = -R; k <= R; k++) s += at(mins, i + k); p.w = s / (R * 2 + 1); });
+    const avg = (a, k) => a.map((_, i) => { let s = 0; for (let d = -k; d <= k; d++) s += at(a, i + d); return s / (k * 2 + 1); });
+    const minN = (a, k) => a.map((_, i) => { let m = Infinity; for (let d = -k; d <= k; d++) m = Math.min(m, at(a, i + d)); return m; });
+    const centers = () => pts.map((p, i) => ({ x: p.x + nrm[i].x * o[i], y: p.y + nrm[i].y * o[i] }));
+    // 2) 円どうしの重なり・マットのはみ出しを削る
+    const settle = () => {
+      for (let it = 0; it < 4; it++) {
+        const c = centers();
+        for (let i = 0; i < L; i++) {
+          r[i] = Math.min(r[i], c[i].x - lo, hiX - c[i].x, c[i].y - lo, hiY - c[i].y);
+          for (let j = i + 1; j < L; j++) {
+            if (!far(i, j)) continue;
+            const d = Math.hypot(c[i].x - c[j].x, c[i].y - c[j].y), over = r[i] + r[j] + GAP - d;
+            if (over > 0) { r[i] -= over / 2 + 0.5; r[j] -= over / 2 + 0.5; }
+          }
+        }
+        r = r.map(v => Math.max(MIN_H / 2, v));
+      }
+    };
+    o = avg(avg(o, 8), 8);                          // 中心線のずらし方はなめらかに
+    settle();
+    r = avg(minN(r, R), R);                        // 急に細くならないよう前後でなめらかに
+    settle();
+    const c = centers();
+    pts.forEach((p, i) => { p.x = c[i].x; p.y = c[i].y; p.w = r[i] * 2; });
     return pts;
   }
 
   function Track(course) {
     this.course = course;
     // 配置は従来の道幅（ROAD_SCALE_LAYOUT 倍）で決め、道幅だけ ROAD_SCALE 倍に広げてから重ならないよう調整
-    this.pts = capWidths(fitToMat(buildPoints(course, G.COURSE_RES), G.ROAD_SCALE_LAYOUT / G.ROAD_SCALE));
+    this.pts = fillPanel(fitToMat(buildPoints(course, G.COURSE_RES), G.ROAD_SCALE_LAYOUT / G.ROAD_SCALE));
     this.L = this.pts.length;
     this.cpLen = Math.floor(this.L / 8);         // 復帰地点（チェックポイント）の間隔
     this.laps = course.laps;
@@ -141,6 +200,12 @@
     return this.pts[best];
   };
 
+  // 2台が同じ走路にいるか（枠をはさんだとなりの区間どうしは当たらない）
+  T.sameLane = function (a, b) {
+    const di = Math.abs(a.trackIdx - b.trackIdx);
+    return Math.min(di, this.L - di) <= 40;
+  };
+
   T.level = function (c) { return this.pts[c.trackIdx].bridge ? 1 : 0; };
   T.surface = function (c) {
     if (c.air > 0) return "air";
@@ -151,7 +216,7 @@
   // 枠（フォームバリア）：走路の外に出たら押し戻して反射。壁に向かう速さを返す
   T.resolveWall = function (c) {
     if (c.air > 0) return 0;
-    const p = this.pts[c.trackIdx], limit = p.w / 2 + 8, d = c.trackDist;
+    const p = this.pts[c.trackIdx], limit = p.w / 2 + 2, d = c.trackDist;
     if (d <= limit || d < 0.001) return 0;
     const nx = (c.x - p.x) / d, ny = (c.y - p.y) / d;
     c.x = p.x + nx * limit;

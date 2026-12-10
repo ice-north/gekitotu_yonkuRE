@@ -31,32 +31,18 @@
     oc.fillStyle = "rgba(0,0,0,0.28)";
     roundRect(mX + 6, mY + 9, mW, mH, mR); oc.fill();
   
-    // 走路以外は「枠ブロック（フォーム壁の塊）」で埋める → 余った床（隙間）を作らない
+    // マット全体が「パネル」。走路でない所（インフィールド）は一段暗いパネル
     const mat = course.bgColor;
     const mr = parseInt(mat.slice(1, 3), 16), mg = parseInt(mat.slice(3, 5), 16), mb = parseInt(mat.slice(5, 7), 16);
     const shade = (d) => `rgb(${Math.max(0, Math.min(255, mr + d))},${Math.max(0, Math.min(255, mg + d))},${Math.max(0, Math.min(255, mb + d))})`;
     roundRect(mX, mY, mW, mH, mR);
-    oc.fillStyle = shade(-6); oc.fill();
-    oc.save(); roundRect(mX, mY, mW, mH, mR); oc.clip();
-    const B = 64; // ブロック1枚の大きさ
-    for (let by = mY; by < mY + mH; by += B) {
-      for (let bx = mX; bx < mX + mW; bx += B) {
-        oc.fillStyle = shade(14); oc.fillRect(bx, by, B, 3);         // 上辺ハイライト
-        oc.fillRect(bx, by, 3, B);                                    // 左辺ハイライト
-        oc.fillStyle = shade(-26); oc.fillRect(bx, by + B - 3, B, 3); // 下辺の影
-        oc.fillRect(bx + B - 3, by, 3, B);                            // 右辺の影
-      }
-    }
-    oc.strokeStyle = "rgba(255,255,255,0.05)"; oc.lineWidth = 2;      // 斜めハッチ（立入禁止感）
-    for (let d = -H; d < W; d += 18) {
-      oc.beginPath(); oc.moveTo(d, mY + mH); oc.lineTo(d + mH, mY); oc.stroke();
-    }
-    oc.restore();
+    oc.fillStyle = shade(-4); oc.fill();
     roundRect(mX, mY, mW, mH, mR);
     oc.strokeStyle = "rgba(0,0,0,0.35)"; oc.lineWidth = 3; oc.stroke();
-  
+
     const pts = track.pts;
     drawTrackLayer(oc, course, pts, false);   // 地上の走路
+    panelSeams(oc, mX, mY, mW, mH, mR, roundRect); // パネルの継ぎ目（走路もインフィールドも同じパネル）
     drawStartLine(oc, pts);
     drawTrackLayer(oc, course, pts, true);    // 立体交差の橋（地上の上に重ねる）
     // 橋だけのオーバーレイ（橋の下をくぐる車の上に描くため）
@@ -80,6 +66,7 @@
     const L = pts.length;
     const surfaceColors = { road: course.roadColor, offroad: "#9a7d50", ice: "#c0dae8" };
     const inLayer = (i) => pts[i].bridge === bridgeLayer;
+    const F = bridgeLayer ? 16 : G.FRAME;      // 枠の太さ（片側）
   
     // 連続区間ごとの折れ線（橋はbutt端で地上との継ぎ目に白い輪が出ないようにする）
     const runs = [];
@@ -122,24 +109,47 @@
       oc.restore();
       strokeAll(52, "#1c1c22");
     } else {
-      strokeAll(44, "rgba(0,0,0,0.30)");     // 枠の落ち影
+      strokeAll(F * 2 + 8, "rgba(0,0,0,0.30)"); // 枠の落ち影
     }
-    strokeAll(36, "#f6f6f8");                // 白いフォームバリア（外）
-    strokeAll(30, "#e2e2e8");                // フォームの陰影
-    strokeAll(18, "#33333a");                // バリアと路面の間の溝
+    strokeAll(F * 2, "#f6f6f8");             // 白い枠
+    strokeAll(F * 2 - 8, "#dcdce4");         // 枠の陰影
+    strokeAll(4, "#33333a");                 // 枠と路面の間の溝
   
     // 路面（区間ごとに路面色を変える）
     if (bridgeLayer) {
       strokeAll(0, "#6a6a74");
       oc.strokeStyle = "rgba(255,255,255,0.10)"; // 橋の継ぎ目
     } else {
-      oc.lineCap = "round";
-      for (let i = 0; i < L; i++) {
-        if (!inLayer(i)) continue;
-        const p1 = pts[i], p2 = pts[(i + 1) % L];
-        oc.strokeStyle = surfaceColors[p1.surface] || course.roadColor;
-        oc.lineWidth = p1.w;
-        oc.beginPath(); oc.moveTo(p1.x, p1.y); oc.lineTo(p2.x, p2.y); oc.stroke();
+      // まず全体を基本の路面色で。そのあと氷・ダートの区間を「切り口がまっすぐ」な帯で重ねる
+      // （丸い線端のままだと、広い走路で路面の境目が丸く飛び出すため）
+      const base = course.waypoints[0] && course.waypoints.every(w => w.surface === course.waypoints[0].surface)
+        ? surfaceColors[course.waypoints[0].surface] || course.roadColor : course.roadColor;
+      strokeAll(0, base);
+      // 路面の種類は「いちばん近い中心線の点」で決まる（当たり判定と同じ）→ 4pxの升目で塗り分け、走路の形で切り抜く
+      const idx = [];
+      for (let i = 0; i < L; i++) if (inLayer(i)) idx.push(i);
+      if (idx.some(i => (surfaceColors[pts[i].surface] || course.roadColor) !== base)) {
+        const W = oc.canvas.width, H = oc.canvas.height, C = 4;
+        const sc = document.createElement("canvas"); sc.width = W; sc.height = H;
+        const sx = sc.getContext("2d");
+        sx.lineCap = "round"; sx.strokeStyle = "#000";           // 走路の形（切り抜き用）
+        for (const i of idx) {
+          const p1 = pts[i], p2 = pts[(i + 1) % L];
+          sx.lineWidth = p1.w; sx.beginPath(); sx.moveTo(p1.x, p1.y); sx.lineTo(p2.x, p2.y); sx.stroke();
+        }
+        const mask = sx.getImageData(0, 0, W, H).data;
+        sx.clearRect(0, 0, W, H);
+        for (let y = 0; y < H; y += C) {
+          for (let x = 0; x < W; x += C) {
+            if (!mask[((y + 2) * W + x + 2) * 4 + 3]) continue;
+            let best = -1, md = Infinity;
+            for (const i of idx) { const d = (pts[i].x - x - 2) ** 2 + (pts[i].y - y - 2) ** 2; if (d < md) { md = d; best = i; } }
+            const col = surfaceColors[pts[best].surface] || course.roadColor;
+            if (col === base) continue;
+            sx.fillStyle = col; sx.fillRect(x, y, C, C);
+          }
+        }
+        oc.drawImage(sc, 0, 0);
       }
     }
   
@@ -149,7 +159,7 @@
       const p = pts[i], nx = pts[(i + 1) % L];
       const ang = Math.atan2(nx.y - p.y, nx.x - p.x);
       const perpX = -Math.sin(ang), perpY = Math.cos(ang);
-      const tubeR = p.w / 2 + 13;
+      const tubeR = p.w / 2 + F / 2;
       for (const s of [tubeR, -tubeR]) {
         const sx = p.x + perpX * s, sy = p.y + perpY * s;
         // 急カーブの内側などで、ほかの走路区間に食い込む位置には描かない
@@ -157,14 +167,14 @@
         for (let j = 0; j < L && !inside; j += 2) {
           if (!inLayer(j)) continue;
           const q = pts[j];
-          if ((q.x - sx) ** 2 + (q.y - sy) ** 2 < (q.w / 2 + 8) ** 2) inside = true;
+          if ((q.x - sx) ** 2 + (q.y - sy) ** 2 < (q.w / 2 + 2) ** 2) inside = true;
         }
         if (inside) continue;
         oc.save();
         oc.translate(sx, sy);
         oc.rotate(ang);
         oc.fillStyle = "#e12020";
-        oc.fillRect(-4, -11, 8, 22);
+        oc.fillRect(-3, -F / 2 + 1, 6, F - 2);
         oc.restore();
       }
     }
@@ -240,6 +250,21 @@
     }
   }
   
+  // パネルの継ぎ目：マット全体に同じ格子（明るい上・左辺、暗い下・右辺）
+  function panelSeams(oc, mX, mY, mW, mH, mR, roundRect) {
+    const B = 96;
+    oc.save(); roundRect(mX, mY, mW, mH, mR); oc.clip();
+    for (let by = mY; by < mY + mH; by += B) {
+      for (let bx = mX; bx < mX + mW; bx += B) {
+        oc.fillStyle = "rgba(255,255,255,0.07)"; oc.fillRect(bx, by, B, 2); oc.fillRect(bx, by, 2, B);
+        oc.fillStyle = "rgba(0,0,0,0.16)"; oc.fillRect(bx, by + B - 2, B, 2); oc.fillRect(bx + B - 2, by, 2, B);
+        oc.fillStyle = "rgba(0,0,0,0.10)";            // 四隅の留め具
+        for (const [qx, qy] of [[8, 8], [B - 12, 8], [8, B - 12], [B - 12, B - 12]]) oc.fillRect(bx + qx, by + qy, 4, 4);
+      }
+    }
+    oc.restore();
+  }
+
   // 枠の落ち影：路面のうち「光の来る側（左上）にずらすと路面でなくなる所」＝壁の陰になる所を暗くする
   function wallShadow(oc, pts, dx, dy) {
     const W = G.W, H = G.H, L = pts.length;

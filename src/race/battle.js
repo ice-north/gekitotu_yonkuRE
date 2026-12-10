@@ -23,7 +23,7 @@
 
   function canTouch(a, b, track) {
     return !a.finished && !b.finished && a.crashed <= 0 && b.crashed <= 0 &&
-      a.air <= 0 && b.air <= 0 && track.level(a) === track.level(b);
+      a.air <= 0 && b.air <= 0 && track.level(a) === track.level(b) && track.sameLane(a, b);
   }
 
   G.battle = {
