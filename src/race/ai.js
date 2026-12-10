@@ -19,7 +19,9 @@
   }
   // 走路の路面に応じた最高速の目安（stepCar と同じ係数）
   function surfaceFric(c, s) {
-    return s === "offroad" ? 0.5 + c.offroadRate * 0.5 : s === "ice" ? 0.92 : s === "grass" ? 0.45 : 1;
+    const pk = c.perks || {}, k = s === "ice" ? (pk.iceGrip || 0) : (s === "offroad" || s === "grass") ? (pk.mudGrip || 0) : 0;
+    const f = s === "offroad" ? 0.5 + c.offroadRate * 0.5 : s === "ice" ? 0.92 : s === "grass" ? 0.45 : 1;
+    return f + (1 - f) * k;                        // 氷・泥に強いパーツの分も見込む
   }
 
   function decideItem(c, race, ctx) {
@@ -113,7 +115,10 @@
       // 速度：先のカーブがきついほど手前で減速。滑る路面ほど早めに
       const s = t.surface(c);
       const curv2 = t.curveAhead(c.trackIdx + 4, Math.round(12 + Math.max(0, c.speed) * 2 * (1.15 - c.stats.brake * 0.03)));
-      const grip = s === "ice" ? 0.7 : s === "offroad" ? 0.85 : 1;
+      const pk = c.perks || {};
+      let grip = s === "ice" ? 0.7 : s === "offroad" ? 0.85 : 1;
+      if (s === "ice") grip += (1 - grip) * (pk.iceGrip || 0);
+      else if (s === "offroad") grip += (1 - grip) * (pk.mudGrip || 0);
       const cornerF = 1 - Math.min(curv2 / 1.6, 1) * (1 - 0.45 * grip);
       let boost = 1;
       if (c.turbo > 0) boost *= 1.4;
@@ -140,7 +145,7 @@
       //   （判断は0.5〜1秒に1回だけ。毎フレーム抽選すると使いすぎるため）
       if (--ai.tackleThink <= 0) {
         ai.tackleThink = 30 + Math.random() * 30;
-        if (c.dashCd <= 0 && race.countdown <= 0 && ai.reverse <= 0) {
+        if (c.dashCharges > 0 && c.dashTime <= 0 && race.countdown <= 0 && ai.reverse <= 0) {
           if (beside && Math.random() < ai.aggr * 0.6) {
             ctrl.steer = Math.sign(beside.side); ctrl.dash = true;
           } else if (target && ramming && targetDist < 80 && Math.abs(targetLat - myLat) < 0.35 && Math.random() < 0.5) {

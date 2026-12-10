@@ -222,7 +222,7 @@
   // ===== スナップショット =====
   const NUM = ["x", "y", "angle", "speed", "vx", "vy", "kbx", "kby", "spin", "hp", "crashed", "invincible", "air", "airMax",
     "prog", "trackIdx", "trackDist", "finishTime", "rank", "kos", "crashes", "special", "specialTime", "turbo", "star",
-    "dashTime", "dashCd", "slip", "wobble", "jumpSkew"];
+    "dashTime", "dashCd", "dashCharges", "slip", "wobble", "jumpSkew"];
   const LERP = { x: 1, y: 1, prog: 1, trackDist: 1 };   // 補間するもの（角度は別扱い）
   const r2 = (v) => Math.round(v * 100) / 100;
   const r3 = (v) => Math.round(v * 1000) / 1000;

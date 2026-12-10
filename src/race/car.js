@@ -4,13 +4,17 @@
   let nextId = 0;
 
   // 路面ごとの [加速・最高速の倍率, 旋回の倍率, 慣性の効き（小さいほど滑る）]
+  //   氷に強い（iceGrip）・泥に強い（mudGrip）パーツは、その路面の値を舗装（1, 1, 0.16）へ近づける（0〜1の割合）
+  const ROAD = [1.0, 1.0, 0.16];
+  const toward = (v, k) => k ? v.map((x, i) => x + (ROAD[i] - x) * k) : v;
   function surfaceParams(c, surface) {
+    const pk = c.perks || {};
     switch (surface) {
-      case "offroad": return [0.5 + c.offroadRate * 0.5, 0.85, 0.11];
-      case "ice":     return [0.92, 0.75, 0.07];
-      case "grass":   return [0.45, 0.7, 0.08];
+      case "offroad": return toward([0.5 + c.offroadRate * 0.5, 0.85, 0.11], pk.mudGrip);
+      case "ice":     return toward([0.92, 0.75, 0.07], pk.iceGrip);
+      case "grass":   return toward([0.45, 0.7, 0.08], pk.mudGrip);
       case "air":     return [1.0, 0.35, 0.02];
-      default:        return [1.0, 1.0, 0.16];
+      default:        return ROAD.slice();
     }
   }
 
@@ -35,6 +39,7 @@
       bumpDist: 0,                      // でこぼこ道で次に跳ねるまでの距離
       jumpSkew: 0, rebound: false, wobble: 0, // ジャンプの斜め度・2回目のバウンド中・着地後の不安定時間
       dashTime: 0, dashCd: 0, dashSide: 0, // タックル（体当たりダッシュ）：残り時間・再使用まで・横方向
+      dashCharges: (opts.perks && opts.perks.dashMax) || 1,   // ためておけるタックルの回数（ダッシュ回数アップのパーツで2〜3）
       ghosts: [],                       // 残像（タックル・スター・ターボ中）
       slip: 0,                          // 横すべり量（毎フレーム計算。描画が先に来ても困らないよう初期値）
       // 見た目用のサスペンション（ロール＝左右、ピッチ＝前後、ヒーブ＝上下、z＝ジャンプの高さ）
@@ -85,7 +90,8 @@
     }
     // 乱れた着地：斜めの向きへ大きく傾いて弾み、横へ流れて減速、しばらくハンドルが効きにくい
     const fx = Math.cos(c.angle), fy = Math.sin(c.angle);
-    c.speed *= 1 - 0.35 * a;
+    const js = c.perks.jumpStable;                  // ジャンプ安定：減速が半分、2回目のバウンドなし
+    c.speed *= 1 - 0.35 * a * (js ? 0.5 : 1);
     c.spin += s * 0.12;
     c.kbx += -fy * s * 2.2; c.kby += fx * s * 2.2;
     c.wobble = Math.round((25 + 45 * a) * (c.perks.damper ? 0.35 : 1));   // マスダンパー：グラつきが短い
@@ -93,7 +99,7 @@
     G.fx.dust(c.x, c.y); G.fx.dust(c.x, c.y);
     if (c.human) { G.fx.text(c.x, c.y - 34, "グラッ!", "#ffb040"); if (G.cam) G.cam.shake(3 + 4 * a); }
     // もう一度小さく跳ねる（2回目のバウンド）。その着地はきれい扱いにならないよう斜め度を残す
-    if (!c.rebound) {
+    if (!c.rebound && !js) {
       c.rebound = true;
       c.airMax = c.air = Math.round(6 + 10 * a);
       c.jumpSkew = s * 0.4;
@@ -207,7 +213,8 @@
         let skew = c.angle - track.dir(c.trackIdx);
         while (skew > Math.PI) skew -= Math.PI * 2;
         while (skew < -Math.PI) skew += Math.PI * 2;
-        const s = Math.sin(skew), a = Math.abs(s);
+        // ジャンプ安定パーツ：踏み切りの斜めを小さく受け流す
+        const s = Math.sin(skew) * (c.perks.jumpStable ? 0.35 : 1), a = Math.abs(s);
         c.jumpSkew = s; c.rebound = false;
         c.airMax = c.air = Math.round((10 + c.speed * 3.5) * p.jumpPower * (1 - a * 0.35)); // 斜めは飛距離が短い
         c.jumpCd = 12;                       // 同じ台での二重発動だけ防ぐ（着地後の短い時間）
@@ -223,8 +230,9 @@
         if (c.bumpDist <= 0) {
           c.bumpDist = 9 + Math.random() * 4;
           const k = Math.min(1.5, Math.abs(c.speed) / 3);
-          G.bump(c, (Math.random() - 0.5) * 2.4 * k, (Math.random() - 0.5) * 1.6 * k, 1.6 + 1.8 * k);
-          c.speed *= 0.992;
+          const mk = 1 - (c.perks.mudGrip || 0) * 0.7;   // 泥に強いパーツ：でこぼこの跳ねも小さい
+          G.bump(c, (Math.random() - 0.5) * 2.4 * k * mk, (Math.random() - 0.5) * 1.6 * k * mk, (1.6 + 1.8 * k) * mk);
+          c.speed *= 1 - 0.008 * mk;
           if (c.human && G.cam) G.cam.shake(0.8 * k);
         }
       }
@@ -246,14 +254,20 @@
     if (c.specialTime > 0) c.specialTime--;
     else if (race.countdown <= 0) c.special = Math.min(G.RULES.specialMax, c.special + 0.05);
     if (c.dashTime > 0) c.dashTime--;
-    if (c.dashCd > 0) c.dashCd--;
+    // タックルの回復：再使用時間ごとに1回ずつ（ためられる回数まで）
+    const dashMax = c.perks.dashMax || 1;
+    if (c.dashCd > 0 && --c.dashCd === 0 && c.dashCharges < dashMax) {
+      c.dashCharges++;
+      if (c.dashCharges < dashMax) c.dashCd = Math.round(G.RULES.dashCooldown * (c.perks.dashCd || 1));
+    }
   };
 
   // タックル（体当たりダッシュ）：ゲージ不要・短いクールダウンでいつでも使える
   //  ハンドルを切りながら → 横へ跳ねて体当たり（サイドアタック）／まっすぐ → 前へ突進
   G.tryDash = function (c) {
-    if (!c.ctrl.dash || c.dashCd > 0 || c.air > 0) return;
-    c.dashCd = Math.round(G.RULES.dashCooldown * (c.perks.dashCd || 1));   // ダッシュブースター：再使用が早い
+    if (!c.ctrl.dash || c.dashCharges <= 0 || c.dashTime > 0 || c.air > 0) return;
+    c.dashCharges--;                                   // ためた回数を1つ使う（ダッシュ回数アップのパーツで連続OK）
+    if (c.dashCd <= 0) c.dashCd = Math.round(G.RULES.dashCooldown * (c.perks.dashCd || 1));   // ダッシュブースター：再使用が早い
     c.dashTime = G.RULES.dashDuration;
     const fx = Math.cos(c.angle), fy = Math.sin(c.angle);
     if (c.ctrl.steer) {

@@ -89,7 +89,8 @@
           const v = p.perks[k];
           if (MUL.includes(k)) out[k] = (out[k] || 1) * v;
           else if (k === "regen") out[k] = (out[k] || 0) + v;
-          else if (k === "launch") out[k] = Math.max(out[k] || 0, v);
+          else if (k === "launch" || k === "dashMax") out[k] = Math.max(out[k] || 0, v);
+          else if (k === "iceGrip" || k === "mudGrip") out[k] = 1 - (1 - (out[k] || 0)) * (1 - v);   // 割合は重ねるほど1に近づく
           else out[k] = out[k] || v;
         }
       }

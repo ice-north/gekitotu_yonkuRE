@@ -27,6 +27,8 @@
   //     launch＝スタートの瞬間のターボ(フレーム)
   //     push＝体当たりで相手をはじく強さ(倍率)  dashPush＝タックル中だけの push(倍率)
   //     tough＝当たったときのスピン・よろけ(倍率。小さいほど打たれ強い)
+  //     dashMax＝タックルをためておける回数  iceGrip／mudGrip＝氷／ダート・草で舗装に近づける割合(0〜1)
+  //     jumpStable＝斜めジャンプの乱れを抑える
   const PARTS = [
     // モーター
     { id: "torque", slot: "motor", tag: "speed", name: "トルクチューン", desc: "立ち上がりが速い", price: 800, league: 0, mods: { accel: 2 },
@@ -44,17 +46,23 @@
     { id: "g35", slot: "gear", tag: "speed", name: "3.5:1 超速ギア", desc: "最高速重視。出だしは鈍い", price: 3800, league: 2, mods: { speed: 2, accel: -1, brake: 1 } },
     // タイヤ
     { id: "spike", slot: "tire", tag: "stable", name: "スパイクタイヤ", desc: "ダート・草むらに強い", price: 700, league: 0, mods: { offroad: 3, handling: -1 },
-      perks: { grip: true }, perkText: "オイルで滑らない" },
+      perks: { grip: true, mudGrip: 0.35 }, perkText: "オイルで滑らない・泥に少し強い（ダートでの遅れ-35%）" },
+    { id: "studless", slot: "tire", tag: "stable", name: "スタッドレスタイヤ", desc: "氷の上でもしっかり曲がる", price: 1800, league: 1, mods: { offroad: -1 },
+      perks: { iceGrip: 0.7 }, perkText: "氷に強い（氷でのすべり・遅れ-70%）" },
+    { id: "mud", slot: "tire", tag: "stable", name: "マッドタイヤ", desc: "泥・ダート・草むらをぐいぐい進む", price: 1800, league: 1, mods: { speed: -1, offroad: 1 },
+      perks: { mudGrip: 0.7 }, perkText: "泥に強い（ダート・草での遅れ・すべり-70%、でこぼこの跳ね-50%）" },
     { id: "low", slot: "tire", tag: "stable", name: "ローハイトタイヤ", desc: "小径で曲がりやすい", price: 1600, league: 1, mods: { handling: 2, offroad: -1 },
       perks: { stable: true }, perkText: "スピンから早く立ち直る" },
     { id: "slick", slot: "tire", tag: "speed", name: "スリックタイヤ", desc: "舗装で抜群。ダートは苦手", price: 3200, league: 2, mods: { handling: 3, speed: 1, offroad: -3 } },
     { id: "large", slot: "tire", tag: "speed", name: "大径タイヤ", desc: "最高速が伸びる。曲がりにくい", price: 4200, league: 2, mods: { speed: 2, offroad: 1, handling: -1 },
-      perks: { damper: true }, perkText: "ジャンプの着地が安定" },
+      perks: { damper: true, jumpStable: true }, perkText: "ジャンプ安定（斜めでも乱れにくい）" },
     // ローラー
     { id: "bearing", slot: "roller", tag: "stable", name: "ベアリングローラー", desc: "コーナーとブレーキが安定", price: 900, league: 0, mods: { handling: 1, brake: 1 },
       perks: { stable: true }, perkText: "スピン・はじかれから早く立ち直る" },
     { id: "alu", slot: "roller", tag: "stable", name: "アルミローラー", desc: "コーナーがよく曲がる", price: 3000, league: 2, mods: { handling: 2, brake: 1 },
       perks: { stable: true, anchor: 0.85 }, perkText: "早く立ち直る・はじかれ-15%" },
+    { id: "jumpstab", slot: "roller", tag: "stable", name: "ジャンプスタビライザー", desc: "ジャンプ台で姿勢をくずさない", price: 3400, league: 2, mods: { handling: 1 },
+      perks: { jumpStable: true, damper: true }, perkText: "ジャンプ安定（斜め踏み切りの傾き-65%・着地の減速半分・バウンドなし）" },
     // バンパー
     { id: "frp", slot: "bumper", tag: "crash", name: "FRPプレート", desc: "体当たりに強くなる", price: 800, league: 0, mods: { attack: 1, durability: 1 },
       perks: { guard: 0.85, tough: 0.8 }, perkText: "受けるダメージ-15%・打たれ強さ（スピン-20%）" },
@@ -86,6 +94,10 @@
       perks: { dashPush: 2 }, perkText: "タックルのふっとばし×2" },
     { id: "dashbooster", slot: "option", tag: "crash", name: "ダッシュブースター", desc: "タックルを連発できる", price: 2800, league: 1, mods: {},
       perks: { dashCd: 0.6 }, perkText: "タックルの再使用-40%" },
+    { id: "dashbattery", slot: "option", tag: "crash", name: "ダッシュバッテリー", desc: "タックルを ためておける", price: 2600, league: 1, mods: {},
+      perks: { dashMax: 2 }, perkText: "ダッシュ回数アップ（タックルを2回ためられる）" },
+    { id: "twindash", slot: "option", tag: "crash", name: "ツインダッシュユニット", desc: "タックルの連打", price: 8500, league: 3, mods: {},
+      perks: { dashMax: 3, dashCd: 0.8 }, perkText: "ダッシュ回数アップ（3回ためられる）・再使用-20%" },
     { id: "spcharger", slot: "option", tag: "special", name: "SPチャージャー", desc: "バトルダッシュが早くたまる", price: 3500, league: 2, mods: {},
       perks: { sp: 1.6 }, perkText: "SPゲージの溜まり1.6倍" },
     { id: "rockcrusher", slot: "option", tag: "crash", name: "ロッククラッシャー", desc: "岩をまとめて砕く", price: 3000, league: 2, mods: { attack: 1 },

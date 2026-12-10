@@ -31,10 +31,16 @@
     if (full) { ctx.save(); ctx.shadowColor = "#ffd34a"; ctx.shadowBlur = 10 + Math.sin(race.time * 0.3) * 6; }
     ui.bar(ctx, x + 42, y + 66, 132, 9, c.special / G.RULES.specialMax, full ? "#ffd34a" : "#58d8ff");
     if (full) { ctx.restore(); ui.text(ctx, c.player === 0 ? "X" : "E", x + 180, y + 75, "#ffd34a", 10); }
-    const tk = 1 - c.dashCd / G.RULES.dashCooldown;
+    // タックル：ためた回数があれば満タン。ダッシュ回数アップのパーツなら回数を丸で（●●○）
+    const dMax = (c.perks && c.perks.dashMax) || 1, ch = c.dashCharges == null ? (c.dashCd > 0 ? 0 : 1) : c.dashCharges;
+    const tk = ch > 0 ? 1 : 1 - c.dashCd / G.RULES.dashCooldown;
     ui.text(ctx, "TK", x + 14, y + 91, tk >= 1 ? "#ffb347" : "#6a7088", 8);
     ui.bar(ctx, x + 42, y + 84, 132, 6, tk, tk >= 1 ? "#ffb347" : "#7a5a30");
     if (tk >= 1) ui.text(ctx, c.player === 0 ? "C" : "F", x + 180, y + 91, "#ffb347", 8);
+    if (dMax > 1) for (let q = 0; q < dMax; q++) {
+      ctx.fillStyle = q < ch ? "#ffb347" : "rgba(255,180,70,0.25)";
+      ctx.beginPath(); ctx.arc(x + 196 + q * 9, y + 87, 3, 0, Math.PI * 2); ctx.fill();
+    }
     ui.text(ctx, `KO ${c.kos}`, x + 14, y + 113, "#ff8ad8", 13);
     ui.text(ctx, `CRASH ${c.crashes}`, x + 80, y + 112, T.dim, 10);
 
