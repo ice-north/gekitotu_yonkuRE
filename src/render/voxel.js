@@ -10,6 +10,7 @@
   const N = 12;                  // スライス数（高さの段数）
   const ART = 2;                 // スプライト上の1マス＝2ピクセル
   const cache = {};
+  const RUBBER = [34, 34, 40], HUB = [236, 236, 242];   // タイヤのゴム（黒）とホイール（白）
 
   // 車のタイプごとの基準
   const TYPES = {
@@ -148,8 +149,9 @@
     const side = new Array(n);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = y * w + x; if (!op[i]) continue;
+      // タイヤの側面は黒いゴム（上から見た白い線は光沢なので、横には出さない）
+      if (wheel[i]) { side[i] = RUBBER; continue; }
       if (lum[i] >= 55) { side[i] = col[i]; continue; }
-      if (wheel[i]) { side[i] = [58, 58, 68]; continue; }
       let r = 0, g = 0, b = 0, k = 0;
       for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
         const xx = x + dx, yy = y + dy;
@@ -183,7 +185,7 @@
           const th = wheel[i] === 1 ? (prof.frontTire || T.front) : (prof.rearTire || T.rear);
           const dz = ((s + 0.5) / N - th / 2) / (th / 2);
           const hub = wt[i] * wt[i] + dz * dz < 0.3;
-          const base = hub ? [190, 190, 200] : side[i], k = hub ? 0.75 + 0.2 * (s / (N - 1)) : shade;
+          const base = hub ? HUB : RUBBER, k = hub ? 0.8 + 0.2 * (s / (N - 1)) : 0.7 + 0.3 * (s / (N - 1));
           rgb = [base[0] * k, base[1] * k, base[2] * (k + 0.03)];
         } else if (s === lo[i] && lo[i] > 0 && lo[i] >= 3) {
           // 浮いた部品（ウイングなど）の裏側は暗く
@@ -221,9 +223,10 @@
       if (found < 0) continue;
       let k = s === hi[found] ? 1 : 0.42 + 0.4 * (s / (N - 1));
       let cc = s === hi[found] ? col[found] : side[found];
-      if (wth[found] && s !== hi[found]) {                   // タイヤの側面：中心にホイール
+      if (wth[found]) {                                      // タイヤの側面：黒いゴム、中心に白いホイール（光沢の線は描かない）
         const dz = ((s + 0.5) / N - wth[found] / 2) / (wth[found] / 2);
-        if (wt[found] * wt[found] + dz * dz < 0.3) { cc = [190, 190, 200]; k = 0.75 + 0.2 * (s / (N - 1)); }
+        const hub = wt[found] * wt[found] + dz * dz < 0.3;
+        cc = hub ? HUB : RUBBER; k = hub ? 0.8 + 0.2 * (s / (N - 1)) : 0.7 + 0.3 * (s / (N - 1));
       }
       c.fillStyle = `rgb(${cc[0] * k | 0},${cc[1] * k | 0},${cc[2] * k | 0})`;
       // 横からの図は左＝前
