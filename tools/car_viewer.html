@@ -1,0 +1,22 @@
+<!DOCTYPE html><html lang="ja"><meta charset="utf-8"><title>マシン確認</title><style>body{margin:0;background:#ddd}canvas{display:block}</style>
+<!-- マシンの立体を確かめる画面。tools/car_viewer.html を直接開き、ドラッグで回す・←→で車を切り替え -->
+<body><script src="../vendor/three.min.js"></script><script src="../game/view/carMesh.js"></script><script src="../game/data/carModels.js"></script>
+<script>
+const T=THREE,R=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});document.body.appendChild(R.domElement);
+R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=.95;
+const S=new T.Scene();S.background=new T.Color("#c9c8c4");
+S.add(new T.HemisphereLight("#ffffff","#a8a49c",.75));
+const L=new T.DirectionalLight("#fff6e8",2.6);L.position.set(-60,220,60);L.castShadow=true;L.shadow.mapSize.set(2048,2048);Object.assign(L.shadow.camera,{left:-110,right:110,top:110,bottom:-110,near:10,far:500});L.shadow.bias=-0.0006;L.shadow.normalBias=0.6;L.shadow.radius=6;S.add(L);
+const F=new T.Mesh(new T.PlaneGeometry(2000,2000),new T.MeshStandardMaterial({color:"#b9b8b4",roughness:1,envMapIntensity:.4}));F.rotation.x=-Math.PI/2;F.receiveShadow=true;S.add(F);
+// 部屋の照明の映り込み（つやのある面が見えるように）
+{const E=new T.Scene();E.background=new T.Color("#77757a");const q=(c,w,h,x,y,z)=>{const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:new T.Color(c).multiplyScalar(5),side:T.DoubleSide}));m.position.set(x,y,z);m.lookAt(0,0,0);E.add(m);};q("#fff",14,8,0,10,0);q("#dfe8ff",5,9,10,4,4);q("#fff0dc",5,9,-9,4,6);const pm=new T.PMREMGenerator(R);S.environment=pm.fromScene(E,.03).texture;}
+const cam=new T.PerspectiveCamera(20,4/3,10,3000);let cur=null;
+function show(id,main){if(cur)S.remove(cur);cur=GAME.carMesh.create(id,main);S.add(cur);}
+// az,el=角度(rad) d=距離 fov=縦の画角(rad) t=注視点(mm)
+function shot(w,h,az,el,d,fov,t){R.setPixelRatio(1);R.setSize(w,h);cam.aspect=w/h;cam.fov=fov*180/Math.PI;cam.position.set(t[0]+d*Math.cos(el)*Math.sin(az),t[1]+d*Math.sin(el),t[2]+d*Math.cos(el)*Math.cos(az));cam.lookAt(...t);cam.updateProjectionMatrix();R.render(S,cam);return R.info.render.triangles;}
+const ids=Object.keys(GAME.CAR_MODELS).map(Number);let n=0,az=.55,el=.32;
+const draw=()=>shot(innerWidth,innerHeight,az,el,420,.32,[0,20,0]);
+show(ids[0]);draw();
+addEventListener("pointermove",e=>{if(e.buttons){az-=e.movementX*.008;el=Math.max(-.1,Math.min(1.55,el+e.movementY*.008));draw();}});
+addEventListener("keydown",e=>{const d=e.key==="ArrowRight"?1:e.key==="ArrowLeft"?-1:0;if(d){n=(n+d+ids.length)%ids.length;show(ids[n]);draw();}});addEventListener("resize",draw);
+</script></body></html>
