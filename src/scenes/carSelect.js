@@ -12,6 +12,8 @@
 
   // バトルでは、まだ使えないマシンは選べない
   const battle = () => G.session.mode === "battle" && !G.OLD, open = (c) => !battle() || G.battleSave.has(c);
+  // 並び：バトルでは発売順
+  const seq = () => battle() ? G.CAR_ORDER : G.CARS.map((_, i) => i), step = (s, d) => { const q = seq(); s.car = q[(q.indexOf(s.car) + d + q.length) % q.length]; };
   let deny = 0;
   function sel() { return G.session.players[player]; }
   function next() {
@@ -35,10 +37,10 @@
         return;
       }
       const before = s.car;
-      if (I.menu("left")) s.car = (s.car + n - 1) % n;
-      if (I.menu("right")) s.car = (s.car + 1) % n;
-      if (I.menu("up")) s.car = (s.car + n - COLS) % n;
-      if (I.menu("down")) s.car = (s.car + COLS) % n;
+      if (I.menu("left")) step(s, -1);
+      if (I.menu("right")) step(s, 1);
+      if (I.menu("up")) step(s, -COLS);
+      if (I.menu("down")) step(s, COLS);
       if (s.car !== before) anim = 0;
       if (deny > 0) deny--;
       if (I.menu("confirm") && !open(s.car)) { deny = 40; return; }
@@ -64,7 +66,7 @@
         ctx.save(); ui.roundRect(ctx, 30, 20, 64, 30, 15); ctx.fillStyle = pc; ctx.shadowColor = pc; ctx.shadowBlur = 12; ctx.fill(); ctx.restore();
         ui.text(ctx, (player + 1) + "P", 62, 42, "#ffffff", 18, "center");
       }
-      ui.text(ctx, "No." + String(s.car + 1).padStart(2, "0"), G.W - 60, 42, G.UI.gold, 14, "center");
+      ui.text(ctx, "No." + String(seq().indexOf(s.car) + 1).padStart(2, "0"), G.W - 60, 42, G.UI.gold, 14, "center");
 
       // 左：マシン（台座の上でゆっくり回る）
       ui.panel(ctx, 40, 86, 520, 424, {});
@@ -104,8 +106,8 @@
       // 下：一覧
       ui.panel(ctx, 20, 528, G.W - 40, 312, { flat: true });
       const tw = 78, x0 = (G.W - COLS * tw) / 2;
-      G.CARS.forEach((c, i) => {
-        const x = x0 + (i % COLS) * tw + tw / 2, y = 590 + Math.floor(i / COLS) * 120;
+      seq().forEach((i, n) => {
+        const x = x0 + (n % COLS) * tw + tw / 2, y = 590 + Math.floor(n / COLS) * 120;
         const isSel = i === s.car;
         if (isSel) ui.panel(ctx, x - 34, y - 40, 68, 80, { selected: true, accent: G.UI.gold });
         const can = open(i); ctx.globalAlpha = !can ? 0.35 : isSel ? 1 : 0.6; if (!can) ctx.filter = "brightness(0.12)";
