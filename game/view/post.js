@@ -10,7 +10,7 @@
     const fin = mk(`uniform sampler2D soft, glow; uniform float tilt, focus, boost;
       vec3 aces(vec3 x){ x *= .82; return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }
       void main(){
-        float m = smoothstep(.2, .52, abs(v.y - focus)) * tilt; vec2 q = v - .5;
+        float m = smoothstep(.3, .56, abs(v.y - focus)) * tilt; vec2 q = v - .5;
         vec3 c = texture2D(t, v).rgb;
         if (boost > .01) { c.r = mix(c.r, texture2D(t, v - q * .012 * boost).r, .8); c.b = mix(c.b, texture2D(t, v + q * .012 * boost).b, .8); }
         c = mix(c, texture2D(soft, v).rgb, m) + texture2D(glow, v).rgb * .55;
@@ -18,7 +18,7 @@
         c = mix(c * vec3(.97, .99, 1.05) + .012, c * vec3(1.02, 1.005, .97), smoothstep(.1, .8, l));
         c *= 1. - dot(q, q) * .55;
         gl_FragColor = vec4(pow(max(c, 0.), vec3(1. / 2.2)), 1.);
-      }`, { soft: { value: null }, glow: { value: null }, tilt: { value: 0.75 }, focus: { value: 0.46 }, boost: { value: 0 } });
+      }`, { soft: { value: null }, glow: { value: null }, tilt: { value: 0.6 }, focus: { value: 0.46 }, boost: { value: 0 } });
     const quad = new T.Mesh(new T.PlaneGeometry(2, 2), copy); quad.frustumCulled = false; scn.add(quad);
     const pass = (m, src, dst) => { quad.material = m; m.uniforms.t.value = src.texture; R.setRenderTarget(dst); R.render(scn, cam); };
     let w = 4, h = 4;

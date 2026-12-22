@@ -1,7 +1,7 @@
 // game/core/drive.js - 走りの試作：1コースを自由に走って、操作の手ざわりを確かめる
 (function (G) {
-  const T = THREE, $ = (id) => document.getElementById(id), DT = 1 / 120, KEY = "gekitotu_re2_drive";
-  const cfg = Object.assign({ car: 18, color: "", cam: "course", assist: 1, auto: 0, quality: "auto", demo: 1, dist: 1 }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
+  const T = THREE, $ = (id) => document.getElementById(id), DT = 1 / 120, KEY = "gekitotu_re2_drive2";
+  const cfg = Object.assign({ car: 18, color: "", cam: "fixed", ctrl: "rc", assist: 1, auto: 0, quality: "auto", demo: 1, dist: 1 }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) { /* 保存できない環境ではそのまま */ } };
 
   const R = new T.WebGLRenderer({ canvas: $("gl"), antialias: false, powerPreference: "high-performance", preserveDrawingBuffer: /shot/.test(location.hash) });
@@ -9,7 +9,7 @@
   const tr = new G.Track3(G.COURSES3D[0]), scene = new T.Scene(), world = G.buildWorld(tr), V = world.V, post = G.makePost(R); scene.add(world.root);
   scene.background = new T.Color(V.sky); scene.fog = new T.Fog(V.sky, 48, 150);
   scene.add(new T.HemisphereLight(V.hemi[0], V.hemi[1], V.hemi[2]));
-  const sun = new T.DirectionalLight(V.sun, V.sunI); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -27, right: 27, top: 27, bottom: -27, near: 5, far: 110 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; scene.add(sun, sun.target);
+  const sun = new T.DirectionalLight(V.sun, V.sunI); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -32, right: 32, top: 32, bottom: -32, near: 5, far: 120 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; scene.add(sun, sun.target);
   { const E = new T.Scene(); E.background = new T.Color("#8fa6b4"); const q = (c, k, w, h, x, y, z) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k), side: 2 })); m.position.set(x, y, z); m.lookAt(0, 0, 0); E.add(m); }; q("#fff4dc", 6, 7, 7, -5, 10, 4); q("#cfe4ff", 2, 20, 9, 0, 6, -12); q("#5f7a3a", 0.7, 40, 40, 0, -8, 0); scene.environment = new T.PMREMGenerator(R).fromScene(E, 0.04).texture; }
   const fx = G.makeEffects(scene), cam = new T.PerspectiveCamera(35, 16 / 9, 1, 220);
 
@@ -24,16 +24,18 @@
   function recover(c, v) { const s = c.loc.s, p = c.prog, b = c.battery; G.placeCar(c, tr, s, 0); c.prog = p; c.battery = b * 0.8; v.snap(c); }
 
   // ===== カメラ：コースの進む向きへゆっくり回る（向き固定も選べる） =====
-  let camYaw = 0, shake = 0, zoom = 0; const focus = new T.Vector3(); let focusOK = false;
+  let camYaw = 0, shake = 0, zoom = 0; const focus = new T.Vector3(), look = new T.Vector3(); let focusOK = false;
   function camera(dt) {
     const v = me.speed || 0, s = me.loc.s;
     if (cfg.cam === "course") { const a = tr.lerpAt(tr.tx, s + 4) + tr.lerpAt(tr.tx, s + 9), b = tr.lerpAt(tr.tz, s + 4) + tr.lerpAt(tr.tz, s + 9); camYaw += G.wrapPi(Math.atan2(a, b) - camYaw) * Math.min(1, (1.7 + v * 0.07) * dt); } else camYaw = Math.PI;
     zoom += ((v * 0.24 + (me.boosting ? 1.6 : 0)) - zoom) * Math.min(1, 2 * dt);
-    const f = cfg.cam === "course" ? [Math.sin(camYaw), Math.cos(camYaw)] : [Math.sin(me.yaw) * 0.6, Math.cos(me.yaw) * 0.6], look = 2 + v * 0.17, p = view.root.position, tx = p.x + f[0] * look, tz = p.z + f[1] * look, ty = Math.max(tr.height(s, me.loc.lat), p.y - 1.2) * 0.8 + p.y * 0.2;
-    if (!focusOK) { focus.set(tx, ty, tz); focusOK = true; } const k = Math.min(1, 7 * dt); focus.x += (tx - focus.x) * k; focus.z += (tz - focus.z) * k; focus.y += (ty - focus.y) * Math.min(1, 4 * dt);
-    const el = 0.7, d = (12.6 + zoom) * cfg.dist, side = cfg.cam === "course" ? 0.4 : 0, c = [Math.sin(camYaw + side), Math.cos(camYaw + side)]; shake *= Math.exp(-7 * dt); const j = () => (Math.random() - 0.5) * shake;   // side＝少し斜めから見て、車の横も見せる
+    // 進む先を少し広く映す。向き固定では、ずらす量をゆっくり変えて画面が振り回されないようにする
+    const fixed = cfg.cam !== "course", p = view.root.position, k = Math.min(1, (fixed ? 1.6 : 7) * dt), lx = fixed ? me.vx * 0.3 : Math.sin(camYaw) * (2 + v * 0.17), lz = fixed ? me.vz * 0.24 : Math.cos(camYaw) * (2 + v * 0.17), ty = Math.max(tr.height(s, me.loc.lat), p.y - 1.2) * 0.8 + p.y * 0.2;
+    if (!focusOK) { look.set(lx, 0, lz); focus.y = ty; focusOK = true; } look.x += (lx - look.x) * k; look.z += (lz - look.z) * k;
+    focus.x = p.x + look.x; focus.z = p.z + look.z; focus.y += (ty - focus.y) * Math.min(1, 4 * dt);
+    const el = fixed ? 0.88 : 0.7, d = (fixed ? 29 + zoom * 0.35 : 12.6 + zoom) * cfg.dist, side = fixed ? 0 : 0.4, c = [Math.sin(camYaw + side), Math.cos(camYaw + side)]; shake *= Math.exp(-7 * dt); const j = () => (Math.random() - 0.5) * shake;   // side＝少し斜めから見て、車の横も見せる
     cam.position.set(focus.x - c[0] * Math.cos(el) * d + j(), focus.y + Math.sin(el) * d + j(), focus.z - c[1] * Math.cos(el) * d + j()); cam.lookAt(focus.x, focus.y, focus.z);
-    const L = V.dir, sx = p.x + c[0] * 7, sz = p.z + c[1] * 7, g = 54 / 2048 * 4, qx = Math.round(sx / g) * g, qz = Math.round(sz / g) * g; sun.position.set(qx + L[0] * 46, focus.y + L[1] * 46, qz + L[2] * 46); sun.target.position.set(qx, focus.y, qz);
+    const L = V.dir, sx = focus.x + c[0] * 3, sz = focus.z + c[1] * 3, g = 64 / 2048 * 4, qx = Math.round(sx / g) * g, qz = Math.round(sz / g) * g; sun.position.set(qx + L[0] * 46, focus.y + L[1] * 46, qz + L[2] * 46); sun.target.position.set(qx, focus.y, qz);
   }
 
   // ===== 進行 =====
@@ -50,7 +52,11 @@
   }
   let paused = false, acc = 0, time = 0, stuck = 0, last = { thr: 0, brk: 0, steer: 0 };
   function sim(inp) {
-    const A = cfg.assist;
+    const A = cfg.ctrl === "dir" ? 0 : cfg.assist;
+    if (cfg.ctrl === "dir") {                                  // 倒した方向（画面の上下左右）へ車が向かう
+      const m = Math.min(1, Math.hypot(inp.dx, inp.dy)); inp = Object.assign({}, inp, { steer: 0, thr: Math.max(inp.thr, m > 0.2 ? 1 : 0), brk: inp.brkOnly });
+      if (m > 0.2) { const c = camYaw, wx = Math.sin(c) * inp.dy - Math.cos(c) * inp.dx, wz = Math.cos(c) * inp.dy + Math.sin(c) * inp.dx; inp.steer = Math.max(-1, Math.min(1, (G.wrapPi(me.yaw - Math.atan2(wx, wz)) + (me.drift ? me.drift * me.B : 0)) * 2.4)); }
+    }
     if (A && me.ground && !me.drift && me.speed > 3) { const au = G.autoDrive(me, tr, 1), k = A === 2 ? 0.85 : 0.34; inp = Object.assign({}, inp, { steer: Math.max(-1, Math.min(1, inp.steer + au.steer * k * (1 - Math.min(1, Math.abs(inp.steer) * 1.15)))) }); if (A === 2 && me.speed > au.vt + 1) inp.thr = Math.min(inp.thr, 0.15); }
     view.save(me); if (dview) dview.save(demo);
     for (let i = 0; i < 2; i++) { G.stepCar3(me, inp, tr, DT); if (demo) G.stepCar3(demo, G.autoDrive(demo, tr, 0.97), tr, DT); }
@@ -83,7 +89,7 @@
 
   // ===== 設定 =====
   const NAMES = ["ブーメラン", "フォックス", "ファルコン", "スーパーセイバー", "サンダーショット", "スーパードラゴン", "ファイヤードラゴン", "サンダードラゴン", "皇帝", "太陽", "流星", "弾丸", "ダンシングドール", "ドラゴンSP1", "ドラゴンSP2", "ドラゴンSP3", "サンダーSP", "アバンテSP", "ホットショット", "ホーネット", "ビッグウイッグ", "グラスホッパーII", "ライジングバード", "バンキッシュ", "セイントドラゴン", "スコーチャー"];
-  const OPT = { cam: [["course", "コースに合わせて回る"], ["fixed", "向き固定（操縦台）"]], assist: [[0, "なし"], [1, "弱"], [2, "強"]], auto: [[0, "手動"], [1, "自動"]], demo: [[1, "あり"], [0, "なし"]], quality: [["auto", "自動"], ["high", "高"], ["mid", "中"], ["low", "低"]], dist: [[0.8, "近い"], [1, "標準"], [1.25, "遠い"]] };
+  const OPT = { cam: [["fixed", "向き固定で追う"], ["course", "コースに合わせて回る"]], ctrl: [["rc", "ラジコン式（左右に切る）"], ["dir", "行きたい方向へ倒す"]], assist: [[0, "なし"], [1, "弱"], [2, "強"]], auto: [[0, "手動"], [1, "自動"]], demo: [[1, "あり"], [0, "なし"]], quality: [["auto", "自動"], ["high", "高"], ["mid", "中"], ["low", "低"]], dist: [[0.7, "近い"], [1, "標準"], [1.35, "遠い"]] };
   $("car").innerHTML = NAMES.map((n, i) => `<option value="${i}">${n}</option>`).join(""); $("car").value = cfg.car; $("car").onchange = (e) => { cfg.car = +e.target.value; cfg.color = ""; save(); setCar(); setDemo(); draw(1, 0); };
   const COL = ["", "#c30f18", "#e87a1c", "#e8b81e", "#1c8a45", "#1f86bd", "#1f3d9a", "#7a3cae", "#e07aa8", "#f2f2ef", "#1a1b20"]; $("cols").innerHTML = COL.map(c => `<button data-c="${c}" aria-label="${c ? "色 " + c : "実車の色"}" style="background:${c || "linear-gradient(135deg,#d33,#eee 50%,#36c)"}"></button>`).join("");
   $("cols").onclick = (e) => { const b = e.target.closest("button"); if (b) { cfg.color = b.dataset.c; save(); setCar(); paint(); draw(1, 0); } };
@@ -94,7 +100,7 @@
 
   // ===== タッチ =====
   const tc = G.input3.touch; function useTouch() { if (tc.on) return; tc.on = true; cfg.auto = 1; $("pad").hidden = false; document.body.classList.add("touch"); }
-  addEventListener("touchstart", useTouch, { once: true, passive: true }); { const s = $("tsteer"); let id = null, x0 = 0; s.addEventListener("pointerdown", e => { id = e.pointerId; x0 = e.clientX; s.setPointerCapture(id); }); s.addEventListener("pointermove", e => { if (e.pointerId === id) tc.steer = Math.max(-1, Math.min(1, (e.clientX - x0) / 62)); }); const up = e => { if (e.pointerId === id) { id = null; tc.steer = 0; } }; s.addEventListener("pointerup", up); s.addEventListener("pointercancel", up); for (const [b, k] of [["tbrk", "brk"], ["tbst", "boost"]]) { $(b).addEventListener("pointerdown", e => { tc[k] = 1; $(b).setPointerCapture(e.pointerId); }); for (const n of ["pointerup", "pointercancel"]) $(b).addEventListener(n, () => { tc[k] = 0; }); } }
+  addEventListener("touchstart", useTouch, { once: true, passive: true }); { const s = $("tsteer"); let id = null, x0 = 0, y0 = 0; s.addEventListener("pointerdown", e => { id = e.pointerId; x0 = e.clientX; y0 = e.clientY; s.setPointerCapture(id); }); s.addEventListener("pointermove", e => { if (e.pointerId === id) { tc.steer = Math.max(-1, Math.min(1, (e.clientX - x0) / 62)); tc.dy = Math.max(-1, Math.min(1, (y0 - e.clientY) / 62)); } }); const up = e => { if (e.pointerId === id) { id = null; tc.steer = tc.dy = 0; } }; s.addEventListener("pointerup", up); s.addEventListener("pointercancel", up); for (const [b, k] of [["tbrk", "brk"], ["tbst", "boost"]]) { $(b).addEventListener("pointerdown", e => { tc[k] = 1; $(b).setPointerCapture(e.pointerId); }); for (const n of ["pointerup", "pointercancel"]) $(b).addEventListener(n, () => { tc[k] = 0; }); } }
 
   // ===== 起動 =====
   setCar(); setDemo(); reset(); setQuality(cfg.quality === "auto" ? "high" : cfg.quality); paint();
