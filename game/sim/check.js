@@ -1,4 +1,4 @@
-// game/sim/check.js - コースの自動チェック（コース試験とエディタの両方で使う）
+// game/sim/check.js - コースの自動チェック（コース試験で使う）
 (function (G) {
   // 形の問題を { lv: "bad"（直さないと走れない）/"warn", msg, i（場所の番号） } の列で返す
   G.checkCourse = function (def) {
