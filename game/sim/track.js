@@ -1,5 +1,6 @@
 // game/sim/track.js - コースの形。中心線・高さ・仕掛け・路面と、「いまどこを走っているか」の計算
 // 描画には依存しない。高さは道のり s と横ずれ lat だけで決まるので、立体交差（同じ場所に2段の道）でも混ざらない
+//   over[i] … 1 なら橋（下をほかの道が通っている区間）
 (function (G) {
   const smooth = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
   const wrapPi = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
@@ -15,49 +16,68 @@
     }
     // 等間隔に並べ直す
     const cum = [0]; for (let i = 0; i < fine.length; i++) { const a = fine[i], b = fine[(i + 1) % fine.length]; cum.push(cum[i] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
-    const N = this.N = Math.round(cum[fine.length]), len = this.len = cum[fine.length], ds = this.ds = len / N;
+    const N = this.N = Math.max(8, Math.round(cum[fine.length])), len = this.len = cum[fine.length], ds = this.ds = len / N;
     this.x = new Float64Array(N); this.z = new Float64Array(N); this.y = new Float64Array(N); this.half = new Float64Array(N); this.cp = new Float64Array(N);
     for (let i = 0, j = 0; i < N; i++) {
       const s = i * ds; while (cum[j + 1] < s) j++;
-      const t = (s - cum[j]) / (cum[j + 1] - cum[j]), a = fine[j], b = fine[(j + 1) % fine.length], m = (k) => a[k] + (b[k] - a[k]) * t;
-      this.x[i] = m(0); this.z[i] = m(1); this.y[i] = m(2); this.half[i] = m(3) / 2; this.cp[i] = a[4] + (t > 0 && b[4] > a[4] ? (b[4] - a[4]) * t : 0);
+      const t = (s - cum[j]) / (cum[j + 1] - cum[j] || 1), a = fine[j], b = fine[(j + 1) % fine.length], m = (k) => a[k] + (b[k] - a[k]) * t;
+      this.x[i] = m(0); this.z[i] = m(1); this.y[i] = m(2); this.half[i] = Math.max(2.4, m(3) / 2); this.cp[i] = a[4] + (t > 0 && b[4] > a[4] ? (b[4] - a[4]) * t : 0);
     }
     this.tx = new Float64Array(N); this.tz = new Float64Array(N); this.dir = new Float64Array(N); this.curv = new Float64Array(N);
     const I = this.I = (i) => ((i % N) + N) % N;
-    for (let i = 0; i < N; i++) { const dx = this.x[I(i + 1)] - this.x[I(i - 1)], dz = this.z[I(i + 1)] - this.z[I(i - 1)], l = Math.hypot(dx, dz); this.tx[i] = dx / l; this.tz[i] = dz / l; this.dir[i] = Math.atan2(dx, dz); }
+    for (let i = 0; i < N; i++) { const dx = this.x[I(i + 1)] - this.x[I(i - 1)], dz = this.z[I(i + 1)] - this.z[I(i - 1)], l = Math.hypot(dx, dz) || 1; this.tx[i] = dx / l; this.tz[i] = dz / l; this.dir[i] = Math.atan2(dx, dz); }
     // 曲がり具合（右カーブが正）。前後でならす
     const raw = Array.from({ length: N }, (_, i) => -wrapPi(this.dir[I(i + 2)] - this.dir[I(i - 2)]) / (4 * ds));
     for (let i = 0; i < N; i++) { let s = 0; for (let k = -4; k <= 4; k++) s += raw[I(i + k)]; this.curv[i] = s / 9; }
     // 仕掛け：始まりの道のり s0 を求めておく
     this.sAt = (at) => { let b = 0, md = 1e9; for (let i = 0; i < N; i++) { const d = Math.abs(this.cp[i] - at); if (d < md) { md = d; b = i; } } return b * ds; };
     this.features = (def.features || []).map(f => Object.assign({}, f, { s0: this.sAt(f.at), len: f.type === "table" ? f.up + f.flat + f.down : f.type === "kicker" ? f.up : f.len }));
+    const of = (...t) => this.features.filter(f => t.includes(f.type));
+    this.shapes = of("table", "kicker", "bumps"); this.surfs = of("surf"); this.isles = of("isle"); this.pads = of("pad"); this.winds = of("wind"); this.bowls = of("bowl");
+    for (const f of this.isles) f.c = f.lat || 0;
+    // 橋：下をほかの道が通る区間（前後に少し広げる）
+    this.over = new Uint8Array(N); this.cross = [];
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+      const ring = Math.min(Math.abs(i - j), N - Math.abs(i - j)); if (ring < 26 || this.y[i] - this.y[j] < 2.2) continue;
+      if (Math.hypot(this.x[i] - this.x[j], this.z[i] - this.z[j]) < this.half[i] + this.half[j] + this.runoff * 2) { this.cross.push(i); break; }
+    }
+    for (const i of this.cross) for (let k = -4; k <= 4; k++) this.over[I(i + k)] = 1;
   }
   const T = Track3.prototype;
 
   T.lerpAt = function (arr, s) { const q = ((s / this.ds) % this.N + this.N) % this.N, i = Math.floor(q), t = q - i; return arr[i] + (arr[(i + 1) % this.N] - arr[i]) * t; };
   T.into = function (f, s) { let d = (s - f.s0) % this.len; if (d < 0) d += this.len; return d < f.len ? d : -1; };
+  // 仕掛けが道の片側だけにあるとき（l0〜l1 は道幅に対する -1〜1）、その中なら1、外なら0
+  const band = (f, lat, half) => { if (f.l0 == null) return 1; const a = f.l0 * half, b = f.l1 * half; return smooth(Math.min(lat - a, b - lat) / 0.35 + 0.5); };
 
   // 路面の高さ。lat は右が正
   T.height = function (s, lat) {
     let y = this.lerpAt(this.y, s);
     const half = this.lerpAt(this.half, s), k = this.lerpAt(this.curv, s);
-    // カーブの外側は土手（バンク）になる
+    // カーブの外側は土手（バンク）になる。bowl（すり鉢）ではもっと高い
     const out = -Math.sign(k) * lat / half, b = Math.min(1, Math.abs(k) * 14);
-    if (out > 0) y += b * 0.75 * Math.min(1.4, out) ** 2;
+    if (out > 0) { let m = this.def.bank == null ? 0.75 : this.def.bank; for (const f of this.bowls) { const d = this.into(f, s); if (d >= 0) m += (f.k || 1.4) * smooth(Math.min(d, f.len - d) / 5); } y += b * m * Math.min(1.4, out) ** 2; }
     const edge = Math.abs(lat) / (half + this.runoff * 0.5), side = 1 - smooth((edge - 0.86) / 0.2);   // 仕掛けは道のはしで低くなる
-    for (const f of this.features) {
-      const d = this.into(f, s); if (d < 0) continue;
-      if (f.type === "table") y += side * f.h * (d < f.up ? (d / f.up) ** 1.35 : d < f.up + f.flat ? 1 : 1 - smooth((d - f.up - f.flat) / f.down));
-      else if (f.type === "kicker") y += side * f.h * (d / f.up) ** 1.35;
-      else if (f.type === "bumps") y += f.h * 0.5 * (1 - Math.cos(d / f.wave * Math.PI * 2)) * Math.min(1, d, f.len - d);
+    for (const f of this.shapes) {
+      const d = this.into(f, s); if (d < 0) continue; const w = f.l0 == null ? side : Math.min(side, band(f, lat, half));
+      if (f.type === "table") y += w * f.h * (d < f.up ? (d / f.up) ** 1.35 : d < f.up + f.flat ? 1 : 1 - smooth((d - f.up - f.flat) / f.down));
+      else if (f.type === "kicker") y += w * f.h * (d / f.up) ** 1.35;
+      else y += (f.l0 == null ? 1 : w) * f.h * 0.5 * (1 - Math.cos(d / f.wave * Math.PI * 2)) * Math.min(1, d, f.len - d);
     }
     return y;
   };
   T.surface = function (s, lat) {
-    if (Math.abs(lat) > this.lerpAt(this.half, s)) return "grass";
-    for (const f of this.features) if (f.type === "surf" && this.into(f, s) >= 0) return f.to;
+    const half = this.lerpAt(this.half, s); if (Math.abs(lat) > half) return this.def.edge || "grass";
+    for (const f of this.surfs) if (this.into(f, s) >= 0 && (f.l0 == null || (lat >= f.l0 * half && lat <= f.l1 * half))) return f.to;
     return this.def.surf;
   };
+  // 分岐の島：道のり s での、島の中心と半幅。島がなければ null。先と後ろはくさび形に細くなる
+  T.isleAt = function (s, pad) {
+    for (const f of this.isles) { const p = pad || 0; let d = (s - f.s0 + p) % this.len; if (d < 0) d += this.len; d -= p; if (d > f.len + p) continue; const t = Math.min(d, f.len - d); return { f, c: f.c, w: t < 0 ? 0 : f.w * Math.min(1, t / 6.5), d }; }
+    return null;
+  };
+  T.padAt = function (s, lat) { const half = this.lerpAt(this.half, s); for (const f of this.pads) if (this.into(f, s) >= 0 && (f.l0 == null || (lat >= f.l0 * half && lat <= f.l1 * half))) return f; return null; };
+  T.windAt = function (s) { for (const f of this.winds) { const d = this.into(f, s); if (d >= 0) return [f.x || 0, f.z || 0, smooth(Math.min(d, f.len - d) / 5)]; } return null; };
   // いちばん近い中心線の位置。hint（前回の番号）の近くだけを探す
   T.locate = function (x, z, hint, out) {
     const N = this.N; let b = 0, md = 1e18;
@@ -73,7 +93,7 @@
   };
   // 道のり s・横ずれ lat の地点（描画・配置用）
   T.at = function (s, lat) {
-    const tx = this.lerpAt(this.tx, s), tz = this.lerpAt(this.tz, s), l = Math.hypot(tx, tz);
+    const tx = this.lerpAt(this.tx, s), tz = this.lerpAt(this.tz, s), l = Math.hypot(tx, tz) || 1;
     return { x: this.lerpAt(this.x, s) - tz / l * lat, z: this.lerpAt(this.z, s) + tx / l * lat, y: this.height(s, lat), dir: Math.atan2(tx, tz) };
   };
   G.Track3 = Track3;

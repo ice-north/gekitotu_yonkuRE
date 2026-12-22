@@ -16,7 +16,7 @@
   };
   G.newCar = function (spec) {
     return { spec, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, om: 0, steer: 0, drift: 0, B: 0, driftT: 0, driftLen: 0, ground: true, air: 0, battery: 40, boosting: false, surf: "dirt",
-      hp: 100, inv: 0, shove: 0, spinT: 0, spinDir: 0, jam: 0, flat: 0, tackT: 0, tackDir: 0, tackCd: 0, free: 0, draft: 0, rubber: 1, shield: 0, dead: 0, clock: 0,
+      hp: 100, inv: 0, shove: 0, spinT: 0, spinDir: 0, jam: 0, flat: 0, tackT: 0, tackDir: 0, tackCd: 0, free: 0, draft: 0, rubber: 1, shield: 0, soft: 0, dead: 0, clock: 0,
       loc: { i: 0, s: 0, lat: 0 }, prog: 0, lap: 0, pitch: 0, roll: 0, slope: 0, side: 0, bank: 0, speed: 0, u: 0, slip: 0, phi: 0, bump: 0, ev: [] };
   };
   G.placeCar = function (c, tr, s, lat) {
@@ -36,7 +36,7 @@
   // inp: { thr 0〜1, brk 0〜1, steer -1〜1（右が正）, boost }
   G.stepCar3 = function (c, inp, tr, dt) {
     // 受けた影響の残り時間：shove=押されて踏ん張れない spinT=スピン jam=混信 flat=パンク free=タダのブースト
-    c.clock += dt; for (const k of ["inv", "shove", "spinT", "jam", "flat", "tackT", "tackCd", "free", "shield"]) if (c[k] > 0) c[k] = Math.max(0, c[k] - dt);
+    c.clock += dt; for (const k of ["inv", "shove", "spinT", "jam", "flat", "tackT", "tackCd", "free", "shield", "soft"]) if (c[k] > 0) c[k] = Math.max(0, c[k] - dt);
     if (c.jam > 0) inp = Object.assign({}, inp, { steer: Math.max(-1, Math.min(1, inp.steer * 0.5 + Math.sin(c.clock * 11) * 0.3)) });
     if (c.spinT > 0) inp = { thr: 0, brk: 0, steer: 0, boost: false };
     const S = c.spec, sf = G.SURFACES[c.surf] || G.SURFACES.dirt, rough = (k) => k >= 1 ? k : k + (1 - k) * (S.rough - 0.35) * 0.9;   // 悪路に強い車は落ち込みが小さい
@@ -103,7 +103,8 @@
       const vn = c.vx * nx + c.vz * nz;
       if (vn > 0) {
         c.vx -= nx * vn * 1.22; c.vz -= nz * vn * 1.22;
-        const keep = c.cl ? 1 - 0.12 * dt : 1 - Math.min(0.4, vn * 0.035) - 0.35 * dt;                 // せり合い中は柵をこすっても失速しにくい c.vx *= keep; c.vz *= keep;
+        // せり合い中は柵をこすっても失速しにくい
+        const keep = c.cl ? 1 - 0.12 * dt : 1 - Math.min(0.4, vn * 0.035) * (c.soft > 0 ? 0.35 : 1) - 0.35 * dt; c.vx *= keep; c.vz *= keep;
         // 車の向きを柵に沿わせる
         const along = Math.atan2(L.tx, L.tz), back = Math.cos(c.yaw - along) < 0, diff = G.wrapPi((back ? along + Math.PI : along) - c.yaw);
         c.yaw += diff * Math.min(1, vn * 0.06) * Math.max(0, Math.min(1, (v - 5) / 5));   // 遅いときは沿わせない（ハンドルで抜け出せるように）
@@ -111,6 +112,18 @@
         if (vn > 4) c.drift = 0;
       }
     }
+
+    // 分岐の島：近い側へ押し出し、島に沿ってすべらせる
+    const isl = tr.isles.length ? tr.isleAt(L.s) : null;
+    if (isl && isl.w > 0 && Math.abs(L.lat - isl.c) < isl.w + 0.5 && c.y < tr.height(L.s, L.lat) + 0.9) {
+      const sd = Math.sign(L.lat - isl.c) || 1, want = isl.c + sd * (isl.w + 0.5), mv = want - L.lat, nx = L.tz * sd, nz = -L.tx * sd;   // n＝島へ向かう向き
+      c.x += -L.tz * mv; c.z += L.tx * mv; L.lat = want;
+      const vn = c.vx * nx + c.vz * nz;
+      if (vn > 0) { c.vx -= nx * vn * 1.15; c.vz -= nz * vn * 1.15; const keep = c.cl ? 1 - 0.12 * dt : 1 - Math.min(0.3, vn * 0.03) - 0.3 * dt; c.vx *= keep; c.vz *= keep; if (vn > 1.2) c.ev.push(["wall", vn, -sd]); if (vn > 4) c.drift = 0; }
+    }
+    // 加速パネルと横風
+    if (c.ground && tr.pads.length && tr.padAt(L.s, L.lat)) { if (c.free < 0.2) c.ev.push("pad"); c.free = Math.max(c.free, 0.7); }
+    if (tr.winds.length) { const q = tr.windAt(L.s); if (q) { const k = q[2] * (c.ground ? 0.55 : 1) * dt; c.vx += q[0] * k; c.vz += q[1] * k; if (c.ground) { c.x += q[0] * k * 0.12; c.z += q[1] * k * 0.12; } } }
 
     // 地面とジャンプ
     const e = 0.5, gy = tr.height(L.s, L.lat), fs = L.tx * Math.sin(c.yaw) + L.tz * Math.cos(c.yaw), fl = -L.tz * Math.sin(c.yaw) + L.tx * Math.cos(c.yaw);

@@ -20,8 +20,10 @@
       const s = -3 - i * 2.1; G.placeCar(c, tr, (s + tr.len) % tr.len, i % 2 ? 1.9 : -1.9); c.prog = s; c.battery = 35; return c;
     });
     this.order = this.cars.slice(); this.traps = []; this.shots = []; this.pair = {}; this.rest = {}; this.clashes = []; this.chipSum = 0;
-    this.crates = []; for (const r of tr.def.crates || []) { const s = tr.sAt(r.at), h = tr.lerpAt(tr.half, s); for (let i = 0; i < r.n; i++) { const lat = r.n > 1 ? (i / (r.n - 1) * 2 - 1) * (h - 1.5) : 0, p = tr.at(s, lat); this.crates.push({ s, lat, x: p.x, y: p.y, z: p.z, t: 0 }); } }
+    this.props = props(tr); this.crates = []; for (const r of tr.def.crates || []) { const s = tr.sAt(r.at), h = tr.lerpAt(tr.half, s); for (let i = 0; i < r.n; i++) { const a = r.l0 == null ? -1 : r.l0, b = r.l1 == null ? 1 : r.l1, lat = (r.n > 1 ? a + (b - a) * i / (r.n - 1) : (a + b) / 2) * (h - 1.5), p = tr.at(s, lat); this.crates.push({ s, lat, x: p.x, y: p.y, z: p.z, t: 0 }); } }
   }
+  // 壊せる小物（コーン・空き缶・雪だるまなど）：当たると飛んでいき、しばらくすると戻る
+  const props = (tr) => { const o = []; for (const q of tr.def.props || []) for (let i = 0; i < (q.n || 1); i++) { const s = (tr.sAt(q.at) + i * (q.gap || 3)) % tr.len, lat = q.lat * tr.lerpAt(tr.half, s) * (q.zig && i % 2 ? -1 : 1), p = tr.at(s, lat); o.push({ kind: q.kind, s, lat, x: p.x, y: p.y, z: p.z, dir: p.dir, t: 0 }); } return o; };
   const P = Race3.prototype;
   const send = (R, ...a) => R.ev.push(a);
 
@@ -57,7 +59,7 @@
   // 差のつき方をほんの少しだけならす（最高速で±2.5%まで）
   P.rubber = function () { const h = this.cars.filter(c => c.human && !c.fin), ref = h.length ? h.reduce((s, c) => s + c.prog, 0) / h.length : this.order[2] ? this.order[2].prog : 0; for (const c of this.cars) c.rubber = c.ai ? cl(1 + (ref - c.prog) * 0.0006, 0.975, 1.025) : 1; };
   P.respawn = function (c, stuck) {
-    const s = c.loc.s, p = c.prog, b = c.battery; G.placeCar(c, this.tr, s, cl(this.tr.lerpAt(G.racingLine(this.tr).lat, s), -2.5, 2.5)); c.prog = p; c.battery = Math.max(b, 25); c.vx = Math.sin(c.yaw) * 7; c.vz = Math.cos(c.yaw) * 7; c.speed = 7;
+    const s = c.loc.s, p = c.prog, b = c.battery; G.placeCar(c, this.tr, s, this.tr.isles.length && this.tr.isleAt(s, 6) ? this.tr.lerpAt(G.racingLine(this.tr, c.route).lat, s) : cl(this.tr.lerpAt(G.racingLine(this.tr).lat, s), -2.5, 2.5)); c.prog = p; c.battery = Math.max(b, 25); c.vx = Math.sin(c.yaw) * 7; c.vz = Math.cos(c.yaw) * 7; c.speed = 7;
     if (c.cl) this.endClash(c.cl, "lost", 1);
     if (!stuck) { c.hp = 100; c.scar = 0; } c.dead = 0; c.inv = 1.8; for (const k of ["shove", "spinT", "jam", "flat", "tackT", "free"]) c[k] = 0; send(this, "respawn", c.id);
   };
@@ -147,7 +149,7 @@
       if (k[c] < 0 || this.t - k[c] < T) continue; const v = q > 0 ? b : a; k[c] = -9;
       const adv = k.p * q + 0.42 * n.spec.weight / v.spec.weight + (k.pin === v ? 0.25 : 0) - (v.shield > 0 ? 9 : 0);
       if (adv > 0.5) {
-        const s = sd * q; v.vx += r[0] * s * 5.6 - f[0] * v.speed * 0.1; v.vz += r[1] * s * 5.6 - f[1] * v.speed * 0.1; v.shove = Math.max(v.shove, 0.34); n.vx += f[0] * 0.8 - r[0] * s * 0.8; n.vz += f[1] * 0.8 - r[1] * s * 0.8; n.battery = Math.min(100, n.battery + 10);
+        const s = sd * q; v.vx += r[0] * s * 5.6 - f[0] * v.speed * 0.1; v.vz += r[1] * s * 5.6 - f[1] * v.speed * 0.1; v.shove = Math.max(v.shove, 0.34); v.soft = 1; n.vx += f[0] * 0.8 - r[0] * s * 0.8; n.vz += f[1] * 0.8 - r[1] * s * 0.8; n.battery = Math.min(100, n.battery + 10);
         send(this, "win", n.id, v.id, (a.x + b.x) / 2, (a.y + b.y) / 2 + 0.4, (a.z + b.z) / 2, k.pin === v); this.endClash(k, "win", 1.2); this.damage(v, (k.pin === v ? 24 : 14) * n.spec.power, n, "win"); return;
       }
       k.p = cl(k.p + q * 0.4, -1, 1); this.damage(v, 6 * n.spec.power, n, "strike"); send(this, "strike", n.id, v.id, (a.x + b.x) / 2, (a.y + b.y) / 2 + 0.4, (a.z + b.z) / 2);
@@ -157,7 +159,7 @@
 
   // スリップストリーム：前の車のすぐ後ろは速く、バッテリーもたまる
   P.drafts = function (dt) {
-    for (const c of this.cars) { let on = 0; if (c.dead <= 0 && c.speed > 9 && c.ground) for (const o of this.cars) { if (o === c || o.dead > 0 || o.speed < 8) continue; const dx = o.x - c.x, dz = o.z - c.z, f = dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw), l = Math.abs(-dx * Math.cos(c.yaw) + dz * Math.sin(c.yaw)); if (f > 1.3 && f < 7.5 && l < 0.95) on = Math.max(on, 1 - (f - 1.3) / 9); } c.draft += (on - c.draft) * Math.min(1, 4 * dt); if (c.draft > 0.2 && !c.boosting) c.battery = Math.min(100, c.battery + 9 * c.draft * dt); }
+    for (const c of this.cars) { let on = 0; if (c.dead <= 0 && c.speed > 9 && c.ground) for (const o of this.cars) { if (o === c || o.dead > 0 || o.speed < 8 || Math.abs(o.y - c.y) > 2) continue; const dx = o.x - c.x, dz = o.z - c.z, f = dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw), l = Math.abs(-dx * Math.cos(c.yaw) + dz * Math.sin(c.yaw)); if (f > 1.3 && f < 7.5 && l < 0.95) on = Math.max(on, 1 - (f - 1.3) / 9); } c.draft += (on - c.draft) * Math.min(1, 4 * dt); if (c.draft > 0.2 && !c.boosting) c.battery = Math.min(100, c.battery + 9 * c.draft * dt); }
   };
 
   // ===== アイテム =====
@@ -168,17 +170,19 @@
     else if (it === "shield") c.shield = 9;
     else if (it === "cell") { c.battery = Math.min(100, c.battery + 55); c.free = 0.9; }
     else if (it === "tape") { c.hp = Math.min(100, c.hp + 50); c.flat = 0; c.scar = 0; }
-    else if (it === "noise") for (const o of this.cars) if (o !== c && o.dead <= 0 && o.inv <= 0 && !o.fin && Math.hypot(o.x - c.x, o.z - c.z) < 15) { if (o.shield > 0) { o.shield = 0; send(this, "block", o.id); } else { o.jam = 2.3; send(this, "jam", o.id, c.id); } }
+    else if (it === "noise") for (const o of this.cars) if (o !== c && o.dead <= 0 && o.inv <= 0 && !o.fin && Math.hypot(o.x - c.x, o.z - c.z) < 15 && Math.abs(o.y - c.y) < 2.2) { if (o.shield > 0) { o.shield = 0; send(this, "block", o.id); } else { o.jam = 2.3; send(this, "jam", o.id, c.id); } }
   };
   P.things = function (dt) {
     const tr = this.tr;
+    for (const o of this.props) { if (o.t > 0) { o.t -= dt; continue; } for (const c of this.cars) if (c.dead <= 0 && Math.abs(c.y - o.y) < 0.8 && (c.x - o.x) ** 2 + (c.z - o.z) ** 2 < 0.62) { o.t = 12; c.vx *= 0.96; c.vz *= 0.96; c.battery = Math.min(100, c.battery + 1.5); send(this, "prop", c.id, o); break; } }
     for (const b of this.crates) { if (b.t > 0) { b.t -= dt; continue; } for (const c of this.cars) if (c.dead <= 0 && !c.fin && Math.abs(c.y - b.y) < 1 && (c.x - b.x) ** 2 + (c.z - b.z) ** 2 < 1.15) {
       b.t = 6; if (c.item) { c.battery = Math.min(100, c.battery + 12); send(this, "crate", c.id, null, b); break; }
       let k = KEYS[this.rnd() * KEYS.length | 0]; if (k === "tape" && c.hp > 75) k = KEYS[this.rnd() * KEYS.length | 0]; if (k === c.lastItem) k = KEYS[this.rnd() * KEYS.length | 0]; c.item = c.lastItem = k; send(this, "crate", c.id, k, b); break; } }
-    for (const h of this.traps) { h.t -= dt; h.arm -= dt; for (const c of this.cars) if (c.dead <= 0 && c.ground && c.inv <= 0 && !c.fin && (h.by !== c.id || h.arm < 0) && (c.x - h.x) ** 2 + (c.z - h.z) ** 2 < 1.5) { h.t = 0; if (c.shield > 0) { c.shield = 0; send(this, "block", c.id); break; } c.flat = 1.7; c.vx *= 0.82; c.vz *= 0.82; c.drift = 0; send(this, "trap", c.id); this.damage(c, 9, h.by === c.id ? null : this.cars[h.by], "trap"); break; } }
+    for (const h of this.traps) { h.t -= dt; h.arm -= dt; for (const c of this.cars) if (c.dead <= 0 && c.ground && c.inv <= 0 && !c.fin && (h.by !== c.id || h.arm < 0) && Math.abs(c.y - h.y) < 1 && (c.x - h.x) ** 2 + (c.z - h.z) ** 2 < 1.5) { h.t = 0; if (c.shield > 0) { c.shield = 0; send(this, "block", c.id); break; } c.flat = 1.7; c.vx *= 0.82; c.vz *= 0.82; c.drift = 0; send(this, "trap", c.id); this.damage(c, 9, h.by === c.id ? null : this.cars[h.by], "trap"); break; } }
     this.traps = this.traps.filter(h => h.t > 0);
     for (const q of this.shots) {
       q.t -= dt; const L = tr.locate(q.x, q.z, q.i, q.L); q.i = L.i; q.dir += cl(G.wrapPi(Math.atan2(L.tx, L.tz) - q.dir), -1.5 * dt, 1.5 * dt); q.x += Math.sin(q.dir) * q.v * dt; q.z += Math.cos(q.dir) * q.v * dt; q.y = Math.max(tr.height(L.s, L.lat) + 0.35, q.y - 6 * dt);
+      const isl = tr.isles.length ? tr.isleAt(L.s) : null; if (isl && Math.abs(L.lat - isl.c) < isl.w) { q.t = 0; send(this, "pop", q.x, q.y, q.z); continue; }
       const lim = L.half + tr.runoff - 0.2; if (Math.abs(L.lat) > lim) { const sd = Math.sign(L.lat), nx = -L.tz * sd, nz = L.tx * sd, vx = Math.sin(q.dir), vz = Math.cos(q.dir), n = vx * nx + vz * nz; if (n > 0) { q.dir = Math.atan2(vx - 2 * n * nx, vz - 2 * n * nz); if (++q.hop > 3) q.t = 0; send(this, "hop", q.x, q.y, q.z); } }
       for (const c of this.cars) if (c.id !== q.by && c.dead <= 0 && c.inv <= 0 && !c.fin && Math.abs(c.y + 0.35 - q.y) < 1 && (c.x - q.x) ** 2 + (c.z - q.z) ** 2 < 0.8) { q.t = 0; const by = this.cars[q.by]; send(this, "pop", q.x, q.y, q.z); if (c.shield > 0) { c.shield = 0; send(this, "block", c.id); } else { this.spin(c, -Math.sign(G.wrapPi(q.dir - c.yaw)) || 1, by); this.damage(c, 17, by, "band"); } break; }
     }
