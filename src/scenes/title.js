@@ -4,7 +4,7 @@
   const ui = G.ui, T = G.UI;
   // ?old=1 を付けて開くと、前のレース系のモードも選べる
   G.OLD = /[?&]old=1/.test(location.search); let MENU = [];
-  const menu = () => { MENU = G.OLD ? [{ label: "START", go: () => G.scene.go("mode") }] : [{ label: "はじめから", go: () => { G.session.mode = "battle"; G.input.players = 1; G.session.stage = 0; G.scene.go("carSelect", { player: 0 }); } }]; if (!G.OLD && G.battleSave.load().reach > 0) MENU.unshift({ label: "つづきから", go: () => G.scene.go("stageSelect") }); MENU.push({ label: "CONFIG", go: () => G.scene.go("config") }); };
+  const menu = () => { MENU = G.OLD ? [{ label: "START", go: () => G.scene.go("mode") }] : [{ label: "はじめから", go: () => { G.session.mode = "battle"; G.input.players = 1; G.session.stage = 0; G.session.carry = null; Object.assign(G.session.players[0], { car: G.battleSave.load().car, color: G.battleSave.load().color }); G.scene.go("carSelect", { player: 0 }); } }]; if (!G.OLD && G.battleSave.load().reach > 0) MENU.unshift({ label: "つづきから", go: () => G.scene.go("stageSelect") }); if (!G.OLD && G.battleSave.load().reach > 0) MENU.push({ label: "トロフィー", go: () => G.scene.go("trophies") }); MENU.push({ label: "CONFIG", go: () => G.scene.go("config") }); };
   let idx = 0, t = 0, demo = null, demoCourse = 0, logo = null, logoFontsOk = false, shine = null, cursorY = 0;
 
   function newDemo() {
@@ -104,7 +104,7 @@
       ui.text(ctx, "◀", W / 2 + 150 - bob, cursorY + 6, T.gold, 20, "center");
 
       const pad = G.input.padCount();
-      ui.text(ctx, pad ? `GAMEPAD x${pad}` : "KEYBOARD", W / 2, 800, pad ? "#5cf09a" : T.dim, 12, "center");
+      ui.text(ctx, pad ? `GAMEPAD x${pad}` : "KEYBOARD", W / 2, 836, pad ? "#5cf09a" : T.dim, 12, "center");
       ui.footer(ctx, "▲▼:えらぶ  Enter / Aボタン:けってい");
     },
   });

@@ -10,6 +10,9 @@
     ["handling", "ハンドル", "#c0c040"],
   ];
 
+  // バトルでは、まだ使えないマシンは選べない
+  const battle = () => G.session.mode === "battle" && !G.OLD, open = (c) => !battle() || G.battleSave.has(c);
+  let deny = 0;
   function sel() { return G.session.players[player]; }
   function next() {
     const s = G.session;
@@ -37,7 +40,9 @@
       if (I.menu("up")) s.car = (s.car + n - COLS) % n;
       if (I.menu("down")) s.car = (s.car + COLS) % n;
       if (s.car !== before) anim = 0;
-      if (I.menu("color")) colorMode = true;
+      if (deny > 0) deny--;
+      if (I.menu("confirm") && !open(s.car)) { deny = 40; return; }
+      if (I.menu("color")) { if (open(s.car)) colorMode = true; }
       else if (I.menu("confirm")) {
         // 2P対戦で同じマシンを選んだら色を変える
         const other = G.session.players[1 - player];
@@ -47,7 +52,7 @@
         next();
       } else if (I.menu("cancel")) {
         if (player === 1) G.scene.go("carSelect", { player: 0 });
-        else G.scene.go(G.session.mode === "battle" && !G.OLD ? "title" : "mode");
+        else { G.session.carry = null; G.scene.go(battle() ? "title" : "mode"); }
       }
     },
     draw(ctx) {
@@ -63,8 +68,9 @@
 
       // 左：マシン（台座の上でゆっくり回る）
       ui.panel(ctx, 40, 86, 520, 424, {});
-      ui.shadowText(ctx, d.name, 300, 130, G.UI.gold, 26, "center");
-      ui.showcase(ctx, s.car, s.color, 300, 300, 4.6);
+      const can = open(s.car); ui.shadowText(ctx, can ? d.name : "？？？", 300, 130, G.UI.gold, 26, "center");
+      if (can) ui.showcase(ctx, s.car, s.color, 300, 300, 4.6); else { ctx.filter = "brightness(0.06)"; ui.showcase(ctx, s.car, 1, 300, 300, 4.6); ctx.filter = "none"; ui.panel(ctx, 90, 270, 420, 60, { selected: deny > 0, accent: deny > 0 ? FC.RED : G.UI.gold }); ui.text(ctx, `ステージ${G.battleSave.needs(s.car)}を クリアすると つかえる`, 300 + (deny > 0 ? Math.sin(deny) * 4 : 0), 307, "#ffffff", 18, "center"); }
+      if (battle() && can) { const cup = G.battleSave.trophy(s.car); G.drawMarks(ctx, s.car, 300, 158, 20, 27); if (cup) G.drawTrophy(ctx, 505, 140, 5, true); }
 
       ui.text(ctx, "BODY COLOR", 300, 432, colorMode ? G.UI.gold : G.UI.dim, 12, "center");
       const bw = 30, sx = 300 - G.BODY_COLORS.length * bw / 2;
@@ -85,14 +91,14 @@
       ui.panel(ctx, 580, 86, 580, 424, {});
       ui.text(ctx, "PARAMETERS", 870, 118, G.UI.gold, 13, "center");
       PARAMS.forEach(([key, jp, col], i) => {
-        const y = 130 + i * 50, v = d[key];
+        const y = 130 + i * 50, v = open(s.car) ? d[key] : 0;
         const k = Math.max(0, Math.min(1, (anim - i * 3) / 15)), e = 1 - Math.pow(1 - k, 3);
         ctx.globalAlpha = e; ui.text(ctx, jp, 610, y + 25, "#9090a0", 16); ctx.globalAlpha = 1;
         for (let q = 0; q < 10; q++) ui.cell(ctx, 760 + q * 30, y + 10, 26, 20, col, q < Math.round(v * e) ? "on" : "off");
         ui.text(ctx, Math.round(v * e), 1080, y + 28, col, 18);
       });
       // ひとことタイプ
-      const type = d.attack + d.durability >= 14 ? "つぶし屋タイプ" : d.speed >= 8 ? "スピードタイプ" : d.handling >= 8 ? "テクニックタイプ" : "バランスタイプ";
+      const type = !open(s.car) ? "？？？" : d.attack + d.durability >= 14 ? "つぶし屋タイプ" : d.speed >= 8 ? "スピードタイプ" : d.handling >= 8 ? "テクニックタイプ" : "バランスタイプ";
       ui.title(ctx, type, 870, 494, G.UI.gold, 22, "center");
 
       // 下：一覧
@@ -102,9 +108,9 @@
         const x = x0 + (i % COLS) * tw + tw / 2, y = 590 + Math.floor(i / COLS) * 120;
         const isSel = i === s.car;
         if (isSel) ui.panel(ctx, x - 34, y - 40, 68, 80, { selected: true, accent: G.UI.gold });
-        ctx.globalAlpha = isSel ? 1 : 0.55;
-        ui.carSprite(ctx, i, isSel ? s.color : 1, x, y, 1.5, 0);
-        ctx.globalAlpha = 1;
+        const can = open(i); ctx.globalAlpha = !can ? 0.35 : isSel ? 1 : 0.6; if (!can) ctx.filter = "brightness(0.12)";
+        ui.carSprite(ctx, i, isSel && can ? s.color : 1, x, y, 1.5, 0);
+        ctx.filter = "none"; ctx.globalAlpha = 1; if (battle() && G.battleSave.trophy(i)) G.drawTrophy(ctx, x + 22, y + 26, 2.4, true);
       });
       ui.footer(ctx, colorMode ? "◀▶:カラー  Enter:かくてい" : "◀▶▲▼:マシン  C:カラー  Enter:けってい  ESC:もどる");
     },
