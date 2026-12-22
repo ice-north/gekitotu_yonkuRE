@@ -40,24 +40,28 @@
   function sees(t, a, b) { const d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.ceil(d / 16); for (let i = 1; i < n; i++) if (t.hides(a.x + (b.x - a.x) * i / n, a.y + (b.y - a.y) * i / n)) return false; return true; }
   const wrap = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
 
-  // ===== 自分の車：十字キーで向き（8方向）、ボタンでアクセルとブレーキ =====
+  // ===== 自分の車：何も押さなくても普通の速さで進む。十字キーで向き（8方向）、アクセル＝速く、ブレーキ＝止まる =====
+  const CRUISE = 0.72, FAST = 1.1;                 // 普通の速さと、アクセルを押したときの速さ（max に対する割合）
   const GRIP = { road: [1, 0.42], offroad: [0.68, 0.26], ice: [0.97, 0.055], air: [1, 0.05] };                     // 路面ごとの [速さ, 向きへの付きやすさ]
   function stepMe(c, R) {
-    const q = c.pad, t = R.track, [sf, gr] = GRIP[t.surface(c)], go = R.countdown <= 0;
+    const q = c.pad, t = R.track, [sf, gr] = t.lavaAt(c.x, c.y) ? GRIP.road : GRIP[t.surface(c)], go = R.countdown <= 0;
     // ななめをはなすとき、2つのキーが少しずれても ななめの向きを残す
     let k = q.x || q.y ? q.x + "," + q.y : ""; if (c.held && c.held !== k && c.held.split(",").every(v => v !== "0") && k && (() => { const [a, b] = c.held.split(",").map(Number); return (q.x === a && !q.y) || (!q.x && q.y === b); })() && (c.slack = (c.slack || 0) + 1) < 6) k = c.held; else c.slack = 0; c.held = k;
     let turn = 0; if (k) { const [a, b] = k.split(",").map(Number), want = Math.atan2(b, a); let e = wrap(want - c.angle); if (Math.abs(Math.abs(e) - Math.PI) < 0.02) e = Math.PI * (c.spinSide = c.spinSide || 1); turn = Math.max(-0.27, Math.min(0.27, e)); c.angle = Math.abs(e) <= 0.27 ? want : wrap(c.angle + turn); }
     const max = c.maxSpeed * 1.2 * sf * (c.turbo > 0 ? 1.35 : 1) * (c.star > 0 ? 1.12 : 1), top = c.dashTime > 0 ? c.maxSpeed * 2.15 * Math.sqrt(sf) : max;
-    if (!go) c.speed = 0; else if (c.dashTime > 0) c.speed = top; else if (q.brake) c.speed = Math.max(0, c.speed - 0.17 - c.brakeRate * 0.3); else if (q.gas) c.speed += c.accelRate * 1.25 * sf * (c.turbo > 0 ? 1.7 : 1); else c.speed = Math.max(0, c.speed - 0.065); if (c.speed > top) c.speed = Math.max(top, c.speed - 0.16); c.speed *= 1 - Math.abs(turn) * 0.13;
+    if (!go) c.speed = 0; else if (c.dashTime > 0) c.speed = top; else { let want = q.brake ? 0 : max * (q.gas ? FAST : CRUISE); if (c.press > 0) { c.press--; if (turn) c.press = 0; else want = Math.min(want, 0.5); } const up = c.accelRate * (q.gas ? 1.3 : 1) * sf * (c.turbo > 0 ? 1.7 : 1), down = q.brake ? 0.17 + c.brakeRate * 0.3 : c.speed > max * 1.3 ? 0.16 : 0.055; c.speed = c.speed < want ? Math.min(want, c.speed + up) : Math.max(want, c.speed - down); } c.speed *= 1 - Math.abs(turn) * 0.13;
     c.vx += (Math.cos(c.angle) * c.speed - c.vx) * gr; c.vy += (Math.sin(c.angle) * c.speed - c.vy) * gr; c.vx += c.kbx; c.vy += c.kby; c.kbx *= 0.8; c.kby *= 0.8; if (Math.hypot(c.vx, c.vy) < 0.04) c.vx = c.vy = 0; c.x += c.vx; c.y += c.vy; c.spin = 0;
-    c.slip = Math.abs(Math.sin(Math.atan2(c.vy, c.vx) - c.angle)) * Math.hypot(c.vx, c.vy); t.resolveWall(c); if (c.wallHit > 1.2) { G.bump(c, 0, -c.wallHit * 0.7, -c.wallHit * 0.7); G.cam.shake(Math.min(3, c.wallHit)); }
+    c.slip = Math.abs(Math.sin(Math.atan2(c.vy, c.vx) - c.angle)) * Math.hypot(c.vx, c.vy); const sp = c.speed; t.resolveWall(c);
+    // 壁：まっすぐ押し付けている間は力を抜き（震えない）、ななめなら壁に沿って走る
+    if (c.wallN) { const h = -(Math.cos(c.angle) * c.wallN[0] + Math.sin(c.angle) * c.wallN[1]); if (h > 0.9) c.press = 6; else if (h > 0) c.speed = sp * 0.985; }
+    if (c.wallHit > 1.2) { G.bump(c, 0, -c.wallHit * 0.7, -c.wallHit * 0.7); G.cam.shake(Math.min(3, c.wallHit)); }
     if (go && q.dash && !(c.dashCd > 0)) { c.dashTime = A.DASH_LEN; c.dashCd = A.DASH_CD; c.dashSide = 0; G.bump(c, 0, 4, 1.5); G.fx.dashBurst(c); }
     if (c.dashTime > 0) c.dashTime--; if (c.dashCd > 0) c.dashCd--; if (c.turbo > 0) c.turbo--; if (c.star > 0) c.star--; if (c.invincible > 0) c.invincible--; if (c.guardT > 0) c.guardT--;
     // 車体の揺れ（見た目だけ）
     const B = G.BODY, b = c.body, r = B.rough[t.surface(c)] || 0; if (r && c.speed > 0.5) b.vHeave += (Math.random() - 0.5) * r * c.speed * 0.5;
-    b.vRoll += (-turn * c.speed * 9 - b.roll) * B.stiff - b.vRoll * B.damp; b.vPitch += ((q.brake && c.speed > 0.4 ? -B.pitch : q.gas && c.speed < max * 0.9 ? B.pitch * 0.6 : 0) - b.pitch) * B.stiff - b.vPitch * B.damp; b.vHeave += -b.heave * B.stiff - b.vHeave * B.damp;
+    b.vRoll += (-turn * c.speed * 9 - b.roll) * B.stiff - b.vRoll * B.damp; b.vPitch += ((q.brake && c.speed > 0.4 ? -B.pitch : !q.brake && c.speed < max * (q.gas ? 1 : 0.6) ? B.pitch * 0.6 : 0) - b.pitch) * B.stiff - b.vPitch * B.damp; b.vHeave += -b.heave * B.stiff - b.vHeave * B.damp;
     for (const [n, v, m] of [["roll", "vRoll", B.maxRoll], ["pitch", "vPitch", B.maxPitch], ["heave", "vHeave", B.maxHeave]]) b[n] = Math.max(-m, Math.min(m, b[n] + b[v]));
-    c.ctrl.accel = !!q.gas; c.ctrl.brake = !!q.brake; c.ctrl.steer = Math.sign(turn);
+    c.ctrl.accel = !q.brake; c.ctrl.brake = !!q.brake; c.ctrl.steer = Math.sign(turn);
   }
 
   function Arena(o) {
@@ -75,10 +79,10 @@
   P.spawn = function () {
     const n = this.made, lv = Math.floor(n / 10), boss = n % 10 === 9, me = this.me; let best = null;
     for (let k = 0; k < 60; k++) { const i = 2 + Math.floor(Math.random() * (W - 4)), j = 2 + Math.floor(Math.random() * (H - 4)), x = px(i + 0.5), y = px(j + 0.5), d = this.map[j * W + i]; if (this.track.solid[j * W + i] || this.track.lavaAt(x, y) || d > 900 || d < 9 || this.inView({ x, y }, 50) || this.track.rocks.some(r => !r.broken && Math.hypot(r.x - x, r.y - y) < 40) || this.cars.some(c => Math.hypot(c.x - x, c.y - y) < 90)) continue; const s = Math.abs(d - 15); if (!best || s < best.s) best = { x, y, s }; }
-    if (!best) return; const M = this.map0, mix = M.mix, q = Math.random() * mix.reduce((a, b) => a + b, 0), last = M.last && n === A.TOTAL - 1, type = boss ? "boss" : q < mix[0] ? "plain" : q < mix[0] + mix[1] ? "heavy" : q < mix[0] + mix[1] + mix[2] ? "fast" : "runner", pw = [0, 0.45, 0.9, 1.3, 1.45, 2.2, 2.8][this.stage] + lv * 0.5;      // pw … 強さ（0〜5）
+    if (!best) return; const M = this.map0, mix = M.mix, q = Math.random() * mix.reduce((a, b) => a + b, 0), last = M.last && n === A.TOTAL - 1, type = boss ? "boss" : q < mix[0] ? "plain" : q < mix[0] + mix[1] ? "heavy" : q < mix[0] + mix[1] + mix[2] ? "fast" : "runner", pw = [0, 0.35, 0.7, 0.9, 1.05, 1.35, 1.8][this.stage] + lv * 0.5;      // pw … 強さ（0〜5）
     const fit = (d) => type === "heavy" ? d.durability >= 7 : type === "fast" ? d.speed >= 8 : true; let car, g = 0; do { car = Math.floor(Math.random() * G.CARS.length); } while (car === me.carIdx || (!fit(G.CARS[car]) && g++ < 200));
     const c = G.createCar(car, (me.colorIdx + 1 + Math.floor(Math.random() * (G.BODY_COLORS.length - 1))) % G.BODY_COLORS.length, {}), k = { plain: [1, 1, 1], heavy: [1.7, 1.25, 0.86], fast: [0.75, 0.85, 1.13], runner: [0.8, 0.8, 1.02], boss: [2.4, 1.35, 1.05] }[type];
-    Object.assign(c, { x: best.x, y: best.y, angle: Math.atan2(me.y - best.y, me.x - best.x), invincible: 0, boss, last, type, lv: Math.min(5, pw), tough: (1 + pw * 0.17) * k[0] * (last ? 1.9 : 1), power: (0.72 + pw * 0.115) * k[1], rubber: (0.88 + pw * 0.045) * k[2], brain: { back: 0, stuck: 0, born: this.time, sly: Math.min(0.95, 0.06 + pw * 0.16 + Math.random() * 0.3 + (boss ? 0.2 : 0)), plan: 0, flank: n % 2 === 0, slot: [1.9, -1.9, 2.7, -2.7][n % 4], side: Math.random() < 0.5 ? 1 : -1, seen: false } });
+    Object.assign(c, { x: best.x, y: best.y, angle: Math.atan2(me.y - best.y, me.x - best.x), invincible: 0, boss, last, type, lv: Math.min(5, pw), tough: (1 + pw * 0.17) * k[0] * (last ? 1.9 : 1), power: (0.6 + pw * 0.1) * k[1], rubber: (0.85 + pw * 0.043) * k[2], brain: { back: 0, stuck: 0, born: this.time, sly: Math.min(0.95, 0.06 + pw * 0.16 + Math.random() * 0.3 + (boss ? 0.2 : 0)), plan: 0, flank: n % 2 === 0, slot: [1.9, -1.9, 2.7, -2.7][n % 4], side: Math.random() < 0.5 ? 1 : -1, seen: false } });
     this.cars.push(c); this.made++; if (last) G.fx.banner("さいごの 1台！ 大将車だ！", G.FC.RED); else if (boss) G.fx.banner("つよい隊長車が あらわれた！", G.FC.RED);
   };
 
@@ -130,7 +134,7 @@
     }
   };
   P.hurt = function (v, d, by, x, y, why) {
-    if (d < 1 || v.crashed > 0 || v.invincible > 0 || v.star > 0) return; if (v.human) { if (this.time < (v.safeAt || 0)) return; v.safeAt = this.time + 34; d = Math.min(d, 16); if (G.input) G.input.rumble(0.9, 180); }      // 自分は続けざまには減らない if (this.inView(v, 60)) { G.fx.damage(x, y - 12, d); if (d > 6) G.fx.debris(x, y, G.BODY_COLORS[v.colorIdx].color, d); if (d > 14) G.fx.flash(x, y, 26 + d * 0.5); if (d > 26 && (v.human || by && by.human)) this.hitStop = Math.max(this.hitStop, 4); }
+    if (d < 1 || v.crashed > 0 || v.invincible > 0 || v.star > 0) return; if (v.human) { if (this.time < (v.safeAt || 0)) return; v.safeAt = this.time + 46; d = Math.min(d, 14); if (G.input) G.input.rumble(0.9, 180); }      // 自分は続けざまには減らない if (this.inView(v, 60)) { G.fx.damage(x, y - 12, d); if (d > 6) G.fx.debris(x, y, G.BODY_COLORS[v.colorIdx].color, d); if (d > 14) G.fx.flash(x, y, 26 + d * 0.5); if (d > 26 && (v.human || by && by.human)) this.hitStop = Math.max(this.hitStop, 4); }
     G.battle.damage(this, v, d, by); if (v.crashed > 0) this.down(v, by, why);
   };
   P.down = function (v, by, why) {
@@ -153,7 +157,7 @@
       if (c.crashed > 0) continue; const b = M.belts.length && t.belt(c); if (b) { c.x += b[4] * 1.15; c.y += b[5] * 1.15; t.resolveWall(c); }
       if (t.lavaAt(c.x, c.y) && !(c.star > 0) && c.invincible <= 0) {
         if (this.time % 6 === 0) { G.fx.wallSparks(c.x, c.y); G.bump(c, (Math.random() - 0.5) * 3, 0, 1.5); }
-        if (c.human) { c.hp -= 0.2; c.uiBurn = this.time; if (c.hp <= 0) { c.safeAt = 0; c.hp = 0.1; this.hurt(c, 5, null, c.x, c.y); } }
+        if (c.human) { c.hp -= 0.13; c.uiBurn = this.time; if (c.hp <= 0) { c.safeAt = 0; c.hp = 0.1; this.hurt(c, 5, null, c.x, c.y); } }
         else { if (!(c.burnAt > this.time)) { c.burnAt = this.time + 30; const by = this.time - c.lastHitTime < 200 ? c.lastHitBy : null; if (by && by.human && !c.fell) { c.fell = true; G.fx.text(c.x, c.y - 34, "ようがんへ！", "#ffb040"); } this.hurt(c, 26 / Math.sqrt(c.tough), by, c.x, c.y); } }
       } else c.fell = false;
       if (c.warpCd > 0) c.warpCd--; else for (const g of M.gates) for (const [a, e] of [[0, 2], [2, 0]]) if (Math.hypot(c.x - px(g[a]), c.y - px(g[a + 1])) < 20 && !this.cars.some(o => o !== c && o.crashed <= 0 && Math.hypot(o.x - px(g[e]), o.y - px(g[e + 1])) < 30)) { c.x = px(g[e]); c.y = px(g[e + 1]); c.warpCd = 90; c.warped = this.time; G.fx.landRing(c.x, c.y, 1.5); G.fx.sparkle(c.x, c.y, "#80f0ff"); if (c.human) G.fx.screenFlash(0.35); break; }

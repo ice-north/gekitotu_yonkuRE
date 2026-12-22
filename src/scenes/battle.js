@@ -29,7 +29,7 @@
     },
     draw(ctx) {
       G.arenaView.draw(ctx, R); G.fx.drawOverlay(ctx); const L = G.input.label;
-      if (paused) { ctx.fillStyle = "rgba(0,0,0,.6)"; ctx.fillRect(0, 0, G.W, G.H); ui.shadowText(ctx, "PAUSE", G.W / 2, G.H / 2 - 20, FC.WHITE, 48, "center"); if (lostPad) ui.text(ctx, "パッドが はずれました。つなぎなおすか、キーボードで つづけられます", G.W / 2, G.H / 2 - 100, FC.YELLOW, 20, "center"); ui.text(ctx, `十字キー：むき　${L("gas")}：アクセル　${L("stop")}：ブレーキ　${L("dash")}：ダッシュ`, G.W / 2, G.H / 2 + 40, FC.WHITE, 19, "center"); ui.text(ctx, `${L("pause")}：さいかい　${L("back")}：やめる`, G.W / 2, G.H / 2 + 84, "#b0b8d0", 18, "center"); }
+      if (paused) { ctx.fillStyle = "rgba(0,0,0,.6)"; ctx.fillRect(0, 0, G.W, G.H); ui.shadowText(ctx, "PAUSE", G.W / 2, G.H / 2 - 20, FC.WHITE, 48, "center"); if (lostPad) ui.text(ctx, "パッドが はずれました。つなぎなおすか、キーボードで つづけられます", G.W / 2, G.H / 2 - 100, FC.YELLOW, 20, "center"); ui.text(ctx, `十字キー：むき　${L("gas")}：はやく　${L("stop")}：とまる　${L("dash")}：ダッシュ`, G.W / 2, G.H / 2 + 40, FC.WHITE, 19, "center"); ui.text(ctx, `${L("pause")}：さいかい　${L("back")}：やめる`, G.W / 2, G.H / 2 + 84, "#b0b8d0", 18, "center"); }
       if (R.state === "play" || R.overT <= 60) return;
       const win = R.state === "win", b = G.battleSave.load(), l = rows(); ctx.fillStyle = "rgba(0,0,0,.5)"; ctx.fillRect(0, 0, G.W, G.H); ui.panel(ctx, 270, 190, 660, 520, { selected: win, accent: win ? G.UI.gold : FC.RED });
       ui.title(ctx, win ? `STAGE ${R.stage + 1} クリア！` : "GAME OVER", G.W / 2, 262, win ? G.UI.gold : "#ff7a6a", win ? 42 : 48, "center");

@@ -73,7 +73,7 @@
     for (const e of E) { const sx = (e.x - x0) * Z, sy = (e.y - y0) * Z; if (sx > 0 && sy > 0 && sx < G.W && sy < G.H) continue; const a = Math.atan2(sy - G.H / 2, sx - G.W / 2), X = Math.max(34, Math.min(G.W - 34, sx)), Y = Math.max(130, Math.min(G.H - 34, sy)); ctx.save(); ctx.translate(X, Y); ctx.rotate(a); ctx.fillStyle = "#101018"; ctx.beginPath(); ctx.moveTo(19, 0); ctx.lineTo(-13, -15); ctx.lineTo(-13, 15); ctx.fill(); ctx.fillStyle = e.boss ? "#ffd34a" : "#ff5a5a"; ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-10, -11); ctx.lineTo(-10, 11); ctx.fill(); ctx.restore(); }
     ui.text(ctx, "STAGE " + (R.stage + 1), G.W - 32, 96, "#ffffff", 12, "right");
     if (R.countdown > 0) { if (R.countdown > 40) { ui.panel(ctx, G.W / 2 - 340, 170, 680, 156, { accent: G.UI.gold }); ui.text(ctx, "STAGE " + (R.stage + 1), G.W / 2, 208, "#ffffff", 20, "center"); ui.title(ctx, R.map0.jp, G.W / 2, 262, G.UI.gold, 44, "center"); ui.text(ctx, R.map0.d, G.W / 2, 304, "#ffffff", 18, "center"); } else ui.shadowText(ctx, "GO!", G.W / 2, 330, FC.YELLOW, 84, "center");
-      const L = G.input.label; ui.panel(ctx, G.W / 2 - 340, 640, 680, 92, {}); ui.text(ctx, `十字キー：むき　　${L("gas")}：アクセル　　${L("stop")}：ブレーキ　　${L("dash")}：ダッシュ`, G.W / 2, 678, "#ffffff", 19, "center"); ui.text(ctx, "じぶんの車は 正面だけ むてき！　よこと うしろに ちゅうい", G.W / 2, 712, G.UI.gold, 18, "center"); }
+      const L = G.input.label; ui.panel(ctx, G.W / 2 - 340, 640, 680, 92, {}); ui.text(ctx, `十字キー：むき　　${L("gas")}：はやく　　${L("stop")}：とまる　　${L("dash")}：ダッシュ`, G.W / 2, 678, "#ffffff", 19, "center"); ui.text(ctx, "じぶんの車は 正面だけ むてき！　よこと うしろに ちゅうい", G.W / 2, 712, G.UI.gold, 18, "center"); }
   }
   G.arenaView = { draw, reset() { forTrack = null; }, fmt };
 })(window.GAME);

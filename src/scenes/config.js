@@ -2,7 +2,7 @@
 (function (G) {
   const FC = G.FC, ui = G.ui;
   const OLD = /[?&]old=1/.test(location.search), ROWS = [
-    ["accel", "アクセル"], ["brake", OLD ? "ブレーキ／バック" : "ブレーキ"], ...(OLD ? [["item", "アイテム"], ["special", "スペシャル"]] : []), ["dash", "ダッシュ"], ...(OLD ? [] : [["item", "ダッシュ（2つめ）"]]),
+    ["accel", OLD ? "アクセル" : "アクセル（はやく）"], ["brake", OLD ? "ブレーキ／バック" : "ブレーキ（とまる）"], ...(OLD ? [["item", "アイテム"], ["special", "スペシャル"]] : []), ["dash", "ダッシュ"], ...(OLD ? [] : [["item", "ダッシュ（2つめ）"]]),
     ["left", "ひだり"], ["right", "みぎ"], ["up", "うえ（メニュー）"], ["down", "した（メニュー）"], ["start", "スタート"],
     ["rumble", "しんどう"], ["reset", "しょきかする"], ["back", "もどる"],
   ];
@@ -54,7 +54,7 @@
       });
       ui.window(ctx, 150, 680, G.W - 300, 150, "#3a3a5a", "#0c0c16");
       ui.text(ctx, "キーボード", 190, 715, FC.CYAN, 18);
-      if (!OLD) { ui.text(ctx, "矢印キー：むき（8方向）　Z：アクセル　X：ブレーキ　C：ダッシュ", 190, 755, FC.WHITE, 18); ui.text(ctx, "Enter:ポーズ／けってい  ESC:もどる", 190, 795, FC.GRAY, 15); ui.footer(ctx, waiting ? "わりあてるボタンをおしてください（ESC:キャンセル）" : "▲▼:えらぶ  Enter:へんこう  ESC:もどる"); return; }
+      if (!OLD) { ui.text(ctx, "矢印キー：むき（8方向）　Z：はやく　X：とまる　C：ダッシュ", 190, 755, FC.WHITE, 18); ui.text(ctx, "Enter:ポーズ／けってい  ESC:もどる", 190, 795, FC.GRAY, 15); ui.footer(ctx, waiting ? "わりあてるボタンをおしてください（ESC:キャンセル）" : "▲▼:えらぶ  Enter:へんこう  ESC:もどる"); return; }
       ui.text(ctx, "1P：↑アクセル ↓ブレーキ ←→ハンドル  Z:アイテム  X:スペシャル  C:ダッシュ", 190, 750, FC.WHITE, 17);
       ui.text(ctx, "2P：W アクセル S ブレーキ A D ハンドル  Q:アイテム  E:スペシャル  F:ダッシュ", 190, 780, FC.WHITE, 17);
       ui.text(ctx, "Enter:ポーズ／けってい  ESC:もどる", 190, 810, FC.GRAY, 15);
