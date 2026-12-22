@@ -53,7 +53,7 @@
       const k = Math.max(0, 1 - 0.95 * dt); c.vx *= k; c.vz *= k;
     } else if (c.ground) {
       // ドリフトの開始
-      if (!c.drift && c.tackT <= 0 && c.shove <= 0 && inp.brk > 0.3 && Math.abs(c.steer) > 0.35 && u > T.driftStartSpeed) { c.drift = Math.sign(c.steer); c.driftT = 0; c.driftLen = 0; c.B = 0; c.rel = 0; c.phi = Math.atan2(c.vx, c.vz); c.ev.push("drift"); }
+      if (!c.drift && !c.cl && c.tackT <= 0 && c.shove <= 0 && inp.brk > 0.3 && Math.abs(c.steer) > 0.35 && u > T.driftStartSpeed) { c.drift = Math.sign(c.steer); c.driftT = 0; c.driftLen = 0; c.B = 0; c.rel = 0; c.phi = Math.atan2(c.vx, c.vz); c.ev.push("drift"); }
       if (c.drift) {
         const d = c.drift, st = c.steer * d;
         c.driftT += dt;
@@ -103,7 +103,7 @@
       const vn = c.vx * nx + c.vz * nz;
       if (vn > 0) {
         c.vx -= nx * vn * 1.22; c.vz -= nz * vn * 1.22;
-        const keep = 1 - Math.min(0.4, vn * 0.035) - 0.35 * dt; c.vx *= keep; c.vz *= keep;
+        const keep = c.cl ? 1 - 0.12 * dt : 1 - Math.min(0.4, vn * 0.035) - 0.35 * dt;                 // せり合い中は柵をこすっても失速しにくい c.vx *= keep; c.vz *= keep;
         // 車の向きを柵に沿わせる
         const along = Math.atan2(L.tx, L.tz), back = Math.cos(c.yaw - along) < 0, diff = G.wrapPi((back ? along + Math.PI : along) - c.yaw);
         c.yaw += diff * Math.min(1, vn * 0.06) * Math.max(0, Math.min(1, (v - 5) / 5));   // 遅いときは沿わせない（ハンドルで抜け出せるように）

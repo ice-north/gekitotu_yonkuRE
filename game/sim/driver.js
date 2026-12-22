@@ -29,13 +29,20 @@
   };
 
   const TYPES = {
-    run: { boostAt: 24, avoid: 1.25, tack: 0.12, aim: 0, keep: 18 }, hunt: { boostAt: 46, avoid: 0.8, tack: 0.4, aim: 0.25, keep: 20 },
-    smash: { boostAt: 58, avoid: 0.15, tack: 1, aim: 0.85, keep: 16 }, solid: { boostAt: 38, avoid: 1.5, tack: 0.06, aim: 0, keep: 40 },
+    run: { boostAt: 24, avoid: 1.25, tack: 0.12, aim: 0, keep: 18, push: 0.25, hit: 0.012, parry: 0.1 }, hunt: { boostAt: 46, avoid: 0.8, tack: 0.4, aim: 0.35, keep: 20, push: 0.75, hit: 0.045, parry: 0.2 },
+    smash: { boostAt: 58, avoid: 0.15, tack: 1, aim: 1, keep: 16, push: 1, hit: 0.05, parry: 0.22 }, solid: { boostAt: 38, avoid: 1.4, tack: 0.06, aim: 0, keep: 40, push: 0.6, hit: 0.018, parry: 0.3 },
   };
   G.AI_TYPES = TYPES;
   // 1台ぶんの判断。race から周りの車・置き物を見て、操作を返す
   G.aiThink = function (c, race) {
     const tr = race.tr, A = c.ai, T = TYPES[A.type], L = c.loc, ln = G.racingLine(tr), line = tr.lerpAt(ln.lat, L.s + 5);
+    // せり合い中：性格ごとに、押す・決めにいく・合わせる・抜ける
+    if (c.cl) {
+      const L0 = c.loc, k = c.cl, me = k.a === c, o = me ? k.b : k.a, adv = me ? k.p : -k.p, pin = k.pin === o, hurt = k.pin === c || (c.hp < 26 && adv < 0), a = G.autoDrive(c, tr, Math.min(0.88, A.skill), 0), os = me ? k.sb : k.sa;
+      const flee = (A.type === "run" && k.t > 0.8 && adv < 0.1) || (hurt && k.t > 0.5 && A.type !== "smash"), rich = c.battery > G.TUNING.tackCost, m = 0.55 + 0.45 * A.mood;
+      let hit = T.hit * m * (adv > 0.12 ? 1.7 : adv > -0.2 ? 0.6 : 0.2) * (pin ? 2.4 : 1) * (A.type === "hunt" && o.battery < 16 ? 2.5 : 1) * (k.t < 0.45 ? 0 : 1); if (os > 0 && race.t - os < 0.12) hit = T.parry * m * 0.55;
+      return { steer: a.steer, thr: 1, brk: 0, boost: c.battery > 45 && a.tight < 0.05 && T.push > 0.7, tackle: rich && race.rnd() < hit, tackSteer: 0, push: flee ? -1 : T.push * m * (Math.sign(o.loc.lat - L0.lat) * o.loc.lat > 0 ? 1.15 : 0.75) * (0.8 + 0.4 * Math.sin(c.clock * 2.1 + c.id)), item: false };
+    }
     let off = 0, target = null, tackle = 0;
     for (const o of race.cars) {
       if (o === c || o.dead) continue; let d = o.prog - c.prog; d -= Math.round(d / tr.len) * tr.len; if (Math.abs(d) > 11) continue;
@@ -44,6 +51,7 @@
       if (Math.abs(d) < 1.3 && Math.abs(side) < 3.4 && c.battery > T.keep + 16 && o.inv <= 0) {                                    // 並んだら横タックル（後ろ寄りに当てるとスピンを奪える）
         const good = d > -0.2 && d < 1.2 ? 1 : 0.45, wall = Math.abs(o.loc.lat) > o.loc.half - 1.6 && Math.sign(o.loc.lat) === Math.sign(side) ? 1.5 : 1;
         if (race.rnd() < T.tack * good * wall * 0.12 * A.mood) tackle = Math.sign(side);
+        if (T.aim && Math.abs(side) > 0.8) off += Math.sign(side) * 1.5 * T.aim;                                                // 並んだら自分から寄せていく
       }
       if (T.aim && d > -2.5 && d < 7 && Math.abs(side) < 5 && (!target || Math.abs(d) < target.d)) target = { d: Math.abs(d), o, dd: d };
     }

@@ -1,7 +1,7 @@
 // game/view/carView.js - 走っている車の見た目。位置と向き、タイヤの回転、サスペンションの揺れ
 (function (G) {
   // 黒ずんだ車体の材質（元の材質ごとに1つ）
-  const burnt = (m) => { if (!m.userData.burnt) { const b = m.clone(); b.onBeforeCompile = m.onBeforeCompile; b.customProgramCacheKey = m.customProgramCacheKey; b.color = new THREE.Color(0.5, 0.46, 0.43); b.roughness = 0.8; m.userData.burnt = b; } return m.userData.burnt; };
+  const burnt = (m, deep) => { const k = deep ? "burnt" : "scar"; if (!m.userData[k]) { const b = m.clone(); b.onBeforeCompile = m.onBeforeCompile; b.customProgramCacheKey = m.customProgramCacheKey; b.color = deep ? new THREE.Color(0.5, 0.46, 0.43) : new THREE.Color(0.77, 0.74, 0.71); b.roughness = 0.75; m.userData[k] = b; } return m.userData[k]; };
   G.makeCarView = function (scene, id, color) {
     const o = G.carMesh.create(id, color), S = 0.01, root = new THREE.Group(); root.rotation.order = "YXZ"; o.scale.setScalar(S); root.add(o); scene.add(root);
     const b = { r: 0, vr: 0, p: 0, vp: 0, h: 0, vh: 0 }, u = o.userData; let spin = 0, pv = 0, prev = null;
@@ -18,20 +18,23 @@
         const latG = c.ground ? c.om * c.u : 0, acc = dt > 0 ? Math.max(-30, Math.min(30, (c.u - pv) / dt)) : 0; pv = c.u;
         const sp = (x, v, to, k, d) => { v += ((to - x) * k - v * d) * Math.min(dt, 0.033); return [x + v * Math.min(dt, 0.033), v]; };
         [b.r, b.vr] = sp(b.r, b.vr, Math.max(-0.13, Math.min(0.13, -latG * 0.0042)), 260, 15); [b.p, b.vp] = sp(b.p, b.vp, c.ground ? Math.max(-0.07, Math.min(0.07, -acc * 0.0035)) : 0, 220, 14);
-        const rough = c.ground ? (G.noise2(c.x * 2.6, c.z * 2.6) - 0.5) * Math.min(1, c.speed / 8) * 1.6 : 2.2; [b.h, b.vh] = sp(b.h, b.vh, rough, 420, 17); b.h = Math.max(-4.5, Math.min(4, b.h));
-        u.body.rotation.set(b.p, 0, b.r); u.body.position.y = b.h;
-        spin += c.u * dt / 0.156;
-        u.wheels.forEach((w, i) => { w.spin.rotation.x = w.side * spin; const st = i < 2 ? -(c.drift ? -c.drift * 0.35 + c.steer * 0.25 : c.steer * 0.5) : 0; w.steer.rotation.y = (w.side < 0 ? Math.PI : 0) + st; });
+        const rough = c.ground ? (G.noise2(c.x * 2.6, c.z * 2.6) - 0.5) * Math.min(1, c.speed / 8) * 1.6 : 2.2; [b.h, b.vh] = sp(b.h, b.vh, rough, 420, 17); b.h = Math.max(-6, Math.min(4, b.h));
+        // せり合い：相手の方へ車体を預けて細かく震える
+        const lean = c.cl ? (c.cl.a === c ? 1 : -1) * (c.cl.sd || 0) : 0; this.ln = (this.ln || 0) + (lean - (this.ln || 0)) * Math.min(1, 9 * dt); const jit = c.cl ? (Math.random() - 0.5) * 0.045 : 0;
+        const up = c.ground ? 0 : Math.max(-0.1, Math.min(0.16, c.vy * 0.018)); this.up = (this.up || 0) + (up - (this.up || 0)) * Math.min(1, 10 * dt);
+        u.body.rotation.set(b.p - this.up, jit * 0.5, b.r + this.ln * 0.13 + jit); u.body.position.y = b.h + (c.cl ? Math.random() * 0.8 : 0);
+        spin += (c.ground ? c.u : c.u + 16) * dt / 0.156;                                        // 空中ではタイヤが空転
+        u.wheels.forEach((w, i) => { w.spin.rotation.x = w.side * spin; const st = i < 2 ? -(c.drift ? -c.drift * 0.35 + c.steer * 0.25 : c.steer * 0.5) : 0; w.steer.rotation.y = (w.side < 0 ? Math.PI : 0) + st; const dy = c.ground ? 0 : -3.2; w.dy = (w.dy || 0) + (dy - (w.dy || 0)) * Math.min(1, 12 * dt); w.steer.position.y = w.y0 == null ? (w.y0 = w.steer.position.y) : w.y0 + w.dy; });   // 浮くと足が伸びる
       },
       // 傷み具合：0=無傷 1=ウイングが取れる 2=煙が出て黒ずむ
       stage: 0,
-      setStage(n) {
-        if (n === this.stage) return; this.stage = n; const cut = (m) => { const g = m.userData.full || (m.userData.full = m.geometry); if (n < 1) { m.geometry = g; return; } if (!g.userData.cut) { const p = g.attributes.position, ix = g.index.array, out = []; for (let i = 0; i < ix.length; i += 3) { const z = (p.getZ(ix[i]) + p.getZ(ix[i + 1]) + p.getZ(ix[i + 2])) / 3, y = (p.getY(ix[i]) + p.getY(ix[i + 1]) + p.getY(ix[i + 2])) / 3; if (!(z < -40.9 && y > 38.2)) out.push(ix[i], ix[i + 1], ix[i + 2]); } const c = new THREE.BufferGeometry(); for (const k in g.attributes) c.setAttribute(k, g.attributes[k]); c.setIndex(out); g.userData.cut = c; } m.geometry = g.userData.cut; };
+      setStage(n, scar) {
+        if (n === this.stage && scar === this.scar) return; this.stage = n; this.scar = scar; const cut = (m) => { const g = m.userData.full || (m.userData.full = m.geometry); if (n < 1) { m.geometry = g; return; } if (!g.userData.cut) { const p = g.attributes.position, ix = g.index.array, out = []; for (let i = 0; i < ix.length; i += 3) { const z = (p.getZ(ix[i]) + p.getZ(ix[i + 1]) + p.getZ(ix[i + 2])) / 3, y = (p.getY(ix[i]) + p.getY(ix[i + 1]) + p.getY(ix[i + 2])) / 3; if (!(z < -40.9 && y > 38.2)) out.push(ix[i], ix[i + 1], ix[i + 2]); } const c = new THREE.BufferGeometry(); for (const k in g.attributes) c.setAttribute(k, g.attributes[k]); c.setIndex(out); g.userData.cut = c; } m.geometry = g.userData.cut; };
         if (!G.CAR_MODELS[id].tail) { cut(u.body); cut(u.body.children[0]); }
-        if (n >= 2) { u.body.material = burnt(u.body.userData.mat || (u.body.userData.mat = u.body.material)); } else if (u.body.userData.mat) u.body.material = u.body.userData.mat;
+        if (n >= 2 || scar) { u.body.material = burnt(u.body.userData.mat || (u.body.userData.mat = u.body.material), n >= 2); } else if (u.body.userData.mat) u.body.material = u.body.userData.mat;
       },
       main: color || G.CAR_MODELS[id].palette.main,
-      hit(h) { b.vh -= h * 16; b.vp += h * 0.05; },
+      hit(h) { b.vh -= h * 26; b.vp += h * 0.07; },
     };
   };
 })(window.GAME);

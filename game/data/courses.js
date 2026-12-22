@@ -23,9 +23,9 @@
   }];
   // 路面：v=最高速 a=加速 g=曲がる力 drag=こぐのをやめたときの減速 dust=土けむりの色
   G.SURFACES = {
-    dirt: { jp: "土", v: 1, a: 1, g: 1, drag: 1, dust: "#d3bd9c" },
-    mud: { jp: "泥", v: 0.8, a: 0.78, g: 0.74, drag: 2, dust: "#5d4326" },
-    grass: { jp: "芝", v: 0.72, a: 0.7, g: 0.78, drag: 2.4, dust: "#7d9a4a" },
+    dirt: { jp: "土", v: 1, a: 1, g: 1, drag: 1, dust: "#e9d9bd" },
+    mud: { jp: "泥", v: 0.8, a: 0.78, g: 0.74, drag: 2, dust: "#6e5236" },
+    grass: { jp: "芝", v: 0.72, a: 0.7, g: 0.78, drag: 2.4, dust: "#c3cf98" },
     asphalt: { jp: "舗装", v: 1.04, a: 1.06, g: 1.12, drag: 0.9, dust: "#b9b9b9" },
     ice: { jp: "氷", v: 1, a: 0.6, g: 0.42, drag: 0.5, dust: "#e6f4fb" },
   };

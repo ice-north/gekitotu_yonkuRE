@@ -21,26 +21,31 @@
   }
 
   // ===== カメラ：向きは固定のまま、遠くから車を追う（コースに合わせて回る形も選べる） =====
-  let camYaw = Math.PI, shake = 0, zoom = 0; const focus = new T.Vector3(), look = new T.Vector3(); let focusOK = false;
+  let camYaw = Math.PI, shake = 0, zoom = 0, near1 = 0, fly = 0, kick = 0; const focus = new T.Vector3(), look = new T.Vector3(); let focusOK = false;
   function camera(dt) {
     const v = me.speed || 0, s = me.loc.s, fixed = cfg.cam !== "course";
     if (!fixed) { const a = tr.lerpAt(tr.tx, s + 4) + tr.lerpAt(tr.tx, s + 9), b = tr.lerpAt(tr.tz, s + 4) + tr.lerpAt(tr.tz, s + 9); camYaw += G.wrapPi(Math.atan2(a, b) - camYaw) * Math.min(1, (1.7 + v * 0.07) * dt); } else camYaw = Math.PI;
     zoom += ((v * 0.24 + (me.boosting ? 1.6 : 0)) - zoom) * Math.min(1, 2 * dt);
     const p = view.root.position, k = Math.min(1, (fixed ? 1.6 : 7) * dt), dead = me.dead > 0 ? 0.2 : 1, lx = (fixed ? me.vx * 0.3 : Math.sin(camYaw) * (2 + v * 0.17)) * dead, lz = (fixed ? me.vz * 0.24 : Math.cos(camYaw) * (2 + v * 0.17)) * dead, ty = Math.max(tr.height(s, me.loc.lat), p.y - 1.2) * 0.8 + p.y * 0.2;
     if (!focusOK) { look.set(lx, 0, lz); focus.y = ty; focusOK = true; } look.x += (lx - look.x) * k; look.z += (lz - look.z) * k; focus.x = p.x + look.x; focus.z = p.z + look.z; focus.y += (ty - focus.y) * Math.min(1, 4 * dt);
-    const el = fixed ? 0.88 : 0.7, d = (fixed ? 29 + zoom * 0.35 : 12.6 + zoom) * cfg.dist, side = fixed ? 0 : 0.4, c = [Math.sin(camYaw + side), Math.cos(camYaw + side)]; shake *= Math.exp(-7 * dt); const j = () => (Math.random() - 0.5) * shake;
-    cam.position.set(focus.x - c[0] * Math.cos(el) * d + j(), focus.y + Math.sin(el) * d + j(), focus.z - c[1] * Math.cos(el) * d + j()); cam.lookAt(focus.x, focus.y, focus.z);
+    near1 += ((me.cl ? 1 : 0) - near1) * Math.min(1, 2.6 * dt); fly += ((!me.ground && me.air > 0.12 && me.dead <= 0 ? 1 : 0) - fly) * Math.min(1, 4 * dt); kick *= Math.exp(-9 * dt); if (me.cl) shake = Math.max(shake, 0.055 + Math.abs(me.cl.p) * 0.05 + (me.cl.pin ? 0.1 : 0));
+    const el = (fixed ? 0.88 : 0.7) - fly * 0.09, d = (fixed ? 29 + zoom * 0.35 : 12.6 + zoom) * cfg.dist * (1 - near1 * 0.22 + fly * 0.07), side = fixed ? 0 : 0.4, c = [Math.sin(camYaw + side), Math.cos(camYaw + side)]; shake *= Math.exp(-7 * dt); const j = () => (Math.random() - 0.5) * shake;
+    cam.position.set(focus.x - c[0] * Math.cos(el) * d + j(), focus.y + Math.sin(el) * d + j() - kick, focus.z - c[1] * Math.cos(el) * d + j()); cam.lookAt(focus.x, focus.y, focus.z);
     const L = V.dir, g = 64 / 2048 * 4, qx = Math.round((focus.x + c[0] * 3) / g) * g, qz = Math.round((focus.z + c[1] * 3) / g) * g; sun.position.set(qx + L[0] * 46, focus.y + L[1] * 46, qz + L[2] * 46); sun.target.position.set(qx, focus.y, qz);
   }
 
   // ===== 起きたことの演出 =====
-  const fmt = (t) => t ? `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, "0")}` : "-:--.--"; let msgT = 0;
+  const fmt = (t) => t ? `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, "0")}` : "-:--.--"; let msgT = 0; const jump = { x: 0, on: 0 };
   function say(t, k) { const e = $("msg"); e.textContent = t; e.className = "hud on" + (k === 2 ? " gold" : k === 3 ? " bad" : ""); msgT = k ? 1.3 : 0.9; }
   function feed(t) { const p = document.createElement("p"); p.textContent = t; $("feed").append(p); while ($("feed").children.length > 4) $("feed").firstChild.remove(); setTimeout(() => p.remove(), 3800); }
   const nm = (i) => race.cars[i].name, near = (c) => Math.max(0, 1 - Math.hypot(c.x - me.x, c.z - me.z) / 22);
   function carEvent(c, v, e) {
     const mine = c === me, k = (G.SURFACES[c.surf] || {}).dust;
-    if (e[0] === "land") { const h = Math.min(1.6, e[1] / 9); if (h > 0.25) { fx.burst(c.x, c.y, c.z, 6 + h * 9 | 0, k, 0.5 + h * 0.6); v.hit(e[1]); } if (mine) { shake = Math.max(shake, h * 0.4); if (e[2] > 0.45) say(e[3] ? "ナイスジャンプ！ +" + Math.round(Math.min(16, e[2] * 18)) : "ななめ着地…", 0); } }
+    if (e === "takeoff") { const k2 = Math.min(1.4, Math.max(0, c.vy) / 6); if (c.speed > 6 && k2 > 0.35) { rv.launch(c, k2, k); v.b.vh += 60 * k2; if (mine) { jump.x = c.prog; jump.on = 1; } } }
+    else if (e[0] === "land") {
+      const h = Math.min(1.7, e[1] / 8); if (h > 0.25) { fx.burst(c.x, c.y, c.z, 6 + h * 9 | 0, k, 0.5 + h * 0.6); v.hit(e[1]); if (h > 0.7) { rv.ring(c.x, c.y, c.z, 2 + h * 2.4, "#fff1d6", 0.32); fx.grind(c.x, c.y + 0.12, c.z, c.vx, c.vz, 5 + h * 9 | 0, v.main, "#b9bdc6"); } }
+      if (mine) { shake = Math.max(shake, h * 0.45); kick = Math.max(kick, h * 0.75); jump.on = 0; if (e[2] > 0.45) say(e[3] ? `ナイスジャンプ！ ${(c.prog - jump.x).toFixed(1)}m  バッテリー +${Math.round(Math.min(16, e[2] * 18))}` : "ななめ着地…", h > 1 && e[3] ? 2 : 0); }
+    }
     else if (e[0] === "wall") { const L = c.loc, n = [-L.tz * e[2], L.tx * e[2]]; fx.sparks(c.x + n[0] * 0.5, c.y, c.z + n[1] * 0.5, Math.min(12, 3 + e[1])); v.b.vr += e[2] * e[1] * 0.25; if (mine) shake = Math.max(shake, Math.min(0.55, e[1] * 0.05)); }
     else if (e === "driftEnd" && mine && c.driftLen > 9) say((c.driftLen > 28 ? "スーパードリフト！ +" : "ドリフト +") + Math.round(c.driftLen), c.driftLen > 28 ? 2 : 0);
   }
@@ -54,8 +59,17 @@
       else if (k === "bump") { const b = race.cars[e[2]], vn = e[3]; fx.sparks(e[4], e[5] - 0.2, e[6], Math.min(16, 3 + vn * 1.5 | 0)); v.b.vr += (Math.random() - 0.5) * vn * 0.4; if (c === me || b === me) { shake = Math.max(shake, Math.min(0.7, vn * 0.07)); if (vn > 5.5) freeze = Math.max(freeze, 0.045); } }
       else if (k === "hurt") { const by = race.cars[e[3]]; if (e[2] > 5) rv.debris(c, v, Math.min(10, e[2] * 0.45 | 0), 0.8); if (e[2] > 3) pops.push({ x: c.x, y: c.y + 1, z: c.z, t: 0.8, s: Math.round(e[2]), c: c === me ? "#ff6a5a" : by === me ? "#ffd64a" : "#ffffff" }); if (by === me && e[4] === "slam") say("柵へ押しこんだ！", 2); }
       else if (k === "spin") { rv.ring(c.x, c.y, c.z, 2.2, "#ffffff", 0.35); if (c === me) say("スピン！", 3); else if (race.cars[e[2]] === me) say("スピンを奪った！", 2); }
+      else if (k === "clash") { fx.grind(c.x, c.y + 0.35, c.z, c.vx, c.vz, 10, v.main, views[e[2]].main); }
+      else if (k === "grind") {
+        const o = race.cars[e[2]], mine = c === me || o === me, pin = e[7] >= 0 ? race.cars[e[7]] : null, n = (mine ? 6 : 3) + Math.abs(e[6]) * 4 | 0; fx.grind(e[3], e[4], e[5], (c.vx + o.vx) / 2, (c.vz + o.vz) / 2, n, v.main, views[e[2]].main);
+        if (pin) { const L = pin.loc, s2 = Math.sign(L.lat), nx = -L.tz * s2 * 0.5, nz = L.tx * s2 * 0.5; fx.grind(pin.x + nx, pin.y + 0.3, pin.z + nz, pin.vx, pin.vz, n + 5, "#f3f1ea", views[pin.id].main, 8); if (mine && !(pinT > 0)) { pinT = 1.5; say(pin === me ? "柵にはさまれた！" : "柵にはさんだ！ 削れ！", pin === me ? 3 : 2); } }
+      }
+      else if (k === "rub") { fx.grind(e[3], e[4], e[5], c.vx, c.vz, 2, v.main, views[e[2]].main); }
+      else if (k === "strike") { rv.flash(e[3], e[4], e[5], 0.5); if (c === me || race.cars[e[2]] === me) { shake = Math.max(shake, 0.4); freeze = Math.max(freeze, 0.03); } }
+      else if (k === "parry") { rv.flash(e[3], e[4], e[5], 1.1); if (c === me || race.cars[e[2]] === me) { shake = Math.max(shake, 0.7); freeze = Math.max(freeze, 0.09); say("相打ち！", 2); } }
+      else if (k === "win") { rv.flash(e[3], e[4], e[5], e[6] ? 1.5 : 1.1); const o = race.cars[e[2]]; rv.debris(o, views[e[2]], 12, 1); if (c === me) { shake = Math.max(shake, 0.6); freeze = Math.max(freeze, 0.08); say(e[6] ? "柵へ押しつぶした！" : "押し切った！", 2); } else if (o === me) { shake = Math.max(shake, 0.7); freeze = Math.max(freeze, 0.06); say("押し切られた…", 3); } }
       else if (k === "block") { rv.debris(c, { main: "#c99a5b" }, 10, 0.9); if (c === me) say("盾で防いだ！", 1); }
-      else if (k === "ko") { rv.boom(c, v); const by = race.cars[e[2]]; feed(by ? `${by.name} が ${c.name} を撃破` : `${c.name} がクラッシュ`); shake = Math.max(shake, near(c) * 1.1); if (c === me) { say("撃破された…", 3); freeze = 0.1; } else if (by === me) { say("撃破！ バッテリー +30", 2); freeze = 0.12; } }
+      else if (k === "ko") { if (c === me) jump.on = 0; rv.boom(c, v); const by = race.cars[e[2]]; feed(by ? `${by.name} が ${c.name} を撃破` : `${c.name} がクラッシュ`); shake = Math.max(shake, near(c) * 1.1); if (c === me) { say("撃破された…", 3); freeze = 0.1; } else if (by === me) { say("撃破！ バッテリー +30", 2); freeze = 0.12; } }
       else if (k === "respawn") { v.snap(c); rv.ring(c.x, c.y, c.z, 2, "#8fe3ff", 0.5); if (c === me) focusOK = focusOK && true; }
       else if (k === "crate") { const b = e[3]; for (let i = 0; i < 12; i++) fx.stone(b.x, b.y + 0.7, b.z, (Math.random() - 0.5) * 9, 2 + Math.random() * 5, (Math.random() - 0.5) * 9, 0.1 + Math.random() * 0.14, i % 2 ? "#c08a4c" : "#8a5f2f", 0.9); if (c === me) say(e[2] ? G.ITEMS3[e[2]].jp + " を手に入れた" : "バッテリー +12", 0); }
       else if (k === "use") { const it = e[2]; if (it === "noise") { rv.ring(c.x, c.y, c.z, 15, "#c07bff", 0.7); rv.ring(c.x, c.y, c.z, 10, "#e6c9ff", 0.55); } if (it === "tape") rv.ring(c.x, c.y, c.z, 2.4, "#7be07b", 0.5); if (it === "cell") rv.ring(c.x, c.y, c.z, 2.4, "#4fd3ff", 0.5); }
@@ -69,7 +83,7 @@
   }
 
   // ===== 進行 =====
-  let paused = true, acc = 0, time = 0, goT = 0, endT = 0; const pops = [];
+  let paused = true, acc = 0, time = 0, goT = 0, endT = 0, pinT = 0; const pops = [];
   function shape(inp) {                                        // 操作の手助けと「行きたい方向へ倒す」の変換
     const A = cfg.ctrl === "dir" ? 0 : cfg.assist;
     if (cfg.ctrl === "dir" && inp.dx != null) { const m = Math.min(1, Math.hypot(inp.dx, inp.dy)); inp = Object.assign({}, inp, { steer: 0, thr: Math.max(inp.thr, m > 0.2 ? 1 : 0), brk: inp.brkOnly }); if (m > 0.2) { const c = camYaw, wx = Math.sin(c) * inp.dy - Math.cos(c) * inp.dx, wz = Math.cos(c) * inp.dy + Math.sin(c) * inp.dx; inp.steer = Math.max(-1, Math.min(1, (G.wrapPi(me.yaw - Math.atan2(wx, wz)) + (me.drift ? me.drift * me.B : 0)) * 2.4)); } }
@@ -80,18 +94,21 @@
     const inp = shape(raw), d = 2 * DT; views.forEach((v, i) => v.save(race.cars[i]));
     for (let i = 0; i < 2; i++) race.step({ [me.id]: i ? Object.assign({}, inp, { tackle: false, item: false }) : inp }, DT);
     time += d; race.cars.forEach((c, i) => { if (c.dead <= 0) { views[i].fx.brk = c.ctl.brk > 0.3 && c.u > 2; fx.car(c, tr, views[i].fx, d); } }); events();
-    if (endT > 0 && (endT -= d) <= 0) results();
+    if (pinT > 0) pinT -= d; if (endT > 0 && (endT -= d) <= 0) results();
   }
+  // 砂煙の中でも車が見えるように、画面上の車の位置を煙の描画へ渡す
+  const V3 = new T.Vector3(), V2 = new T.Vector2();
+  function cuts() { cam.updateMatrixWorld(); R.getDrawingBufferSize(V2); const u = fx.U2.cut.value; for (let i = 0; i < 6; i++) { const v = views[i], c = race.cars[i]; if (!v || c.dead > 0) { u[i].set(-999, -999, 1, 1); continue; } const p = v.root.position, d = V3.set(p.x, p.y + 0.35, p.z).distanceTo(cam.position); V3.project(cam); u[i].set((V3.x + 1) / 2 * V2.x, (V3.y + 1) / 2 * V2.y, 0.95 * fx.U.px.value / d, c === me ? 0.1 : 0.34); } }
   function draw(a, dt) {
-    race.cars.forEach((c, i) => views[i].update(c, a, dt)); rv.update(dt, views); fx.update(dt); camera(dt); world.tick(time);
+    race.cars.forEach((c, i) => views[i].update(c, a, dt)); rv.update(dt, views); { const p = view.root.position, f = 2.8 + me.speed * 0.1, l = Math.hypot(me.vx, me.vz) || 1; fx.U2.me.value.set(p.x, p.y, p.z); fx.U2.ah.value.set(p.x + me.vx / l * f, p.y, p.z + me.vz / l * f); } fx.update(dt); camera(dt); cuts(); world.tick(time);
     post.fin.uniforms.boost.value += ((me.boosting ? 1 : 0) - post.fin.uniforms.boost.value) * Math.min(1, 6 * dt);
     if (Q.post) { R.toneMapping = T.NoToneMapping; R.outputColorSpace = T.LinearSRGBColorSpace; post.render(scene, cam); } else { R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.05; R.outputColorSpace = T.SRGBColorSpace; R.setRenderTarget(null); R.render(scene, cam); }
     hud(dt);
   }
 
   // ===== 画質 =====
-  const LV = { high: { pr: 2, sh: 2048, grass: 1, post: true }, mid: { pr: 1.25, sh: 2048, grass: 0.55, post: true }, low: { pr: 0.85, sh: 1024, grass: 0.22, post: false } }; let Q = LV.high, lvName = "high";
-  function setQuality(n) { lvName = n; Q = LV[n]; R.setPixelRatio(Math.min(devicePixelRatio || 1, Q.pr)); world.blades.count = world.blades.userData.full * Q.grass | 0; if (sun.shadow.mapSize.x !== Q.sh) { sun.shadow.mapSize.set(Q.sh, Q.sh); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } size(); }
+  const LV = { high: { pr: 2, sh: 2048, grass: 1, post: true, dens: 1 }, mid: { pr: 1.25, sh: 2048, grass: 0.55, post: true, dens: 0.7 }, low: { pr: 0.85, sh: 1024, grass: 0.22, post: false, dens: 0.38 } }; let Q = LV.high, lvName = "high";
+  function setQuality(n) { lvName = n; Q = LV[n]; fx.dens = Q.dens; R.setPixelRatio(Math.min(devicePixelRatio || 1, Q.pr)); world.blades.count = world.blades.userData.full * Q.grass | 0; if (sun.shadow.mapSize.x !== Q.sh) { sun.shadow.mapSize.set(Q.sh, Q.sh); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } size(); }
   const ov = $("ov"), oc = ov.getContext("2d"); let OW = 1, OH = 1;
   function size() { const w = innerWidth, h = innerHeight, k = Math.min(2, devicePixelRatio || 1); R.setSize(w, h, false); const b = new T.Vector2(); R.getDrawingBufferSize(b); post.size(b.x, b.y); cam.aspect = w / h; cam.fov = w < h ? 52 : 35; cam.updateProjectionMatrix(); fx.U.px.value = b.y / 2 / Math.tan(cam.fov * Math.PI / 360); ov.width = w * k; ov.height = h * k; oc.setTransform(k, 0, 0, k, 0, 0); OW = w; OH = h; }
   addEventListener("resize", () => { size(); if (paused && race) draw(1, 0); });
@@ -110,7 +127,10 @@
     mc.setTransform(1, 0, 0, 1, 0, 0); mc.clearRect(0, 0, 352, 272); mc.drawImage(mbg, 0, 0); mc.scale(2, 2); const dot = (c, k, r) => { const p = mp(c.x, c.z); mc.fillStyle = "#14161b"; mc.beginPath(); mc.arc(p[0], p[1], r + 1.5, 0, 7); mc.fill(); mc.fillStyle = k; mc.beginPath(); mc.arc(p[0], p[1], r, 0, 7); mc.fill(); }; for (const c of race.cars) if (c !== me && c.dead <= 0) dot(c, views[c.id].main, 2.6); dot(me, "#ffd64a", 4);
     // 車の上の印：自分は▼、相手は残りのボディ
     oc.clearRect(0, 0, OW, OH); for (const c of race.cars) { if (c.dead > 0) continue; const p = views[c.id].root.position, q = scr(p.x, p.y + 1.15, p.z); if (!q || q[0] < -30 || q[0] > OW + 30 || q[1] < -20 || q[1] > OH + 20) continue; if (c === me) { oc.fillStyle = "#ffd64a"; oc.strokeStyle = "#14161b"; oc.lineWidth = 3; oc.beginPath(); oc.moveTo(q[0] - 8, q[1] - 15); oc.lineTo(q[0] + 8, q[1] - 15); oc.lineTo(q[0], q[1] - 3); oc.closePath(); oc.stroke(); oc.fill(); } else { oc.fillStyle = "#14161bcc"; oc.fillRect(q[0] - 19, q[1] - 9, 38, 7); oc.fillStyle = c.hp < 32 ? "#ff4a3a" : "#62d26f"; oc.fillRect(q[0] - 17.5, q[1] - 7.5, 35 * c.hp / 100, 4); } }
-    oc.textAlign = "center"; oc.lineJoin = "round"; for (const o of pops) { o.t -= dt; const q = scr(o.x, o.y + (0.8 - o.t) * 1.6, o.z); if (!q) continue; oc.globalAlpha = Math.min(1, o.t * 3); oc.font = `italic 900 ${17 + Math.min(16, o.s * 0.5)}px sans-serif`; oc.lineWidth = 4; oc.strokeStyle = "#14161b"; oc.strokeText(o.s, q[0], q[1]); oc.fillStyle = o.c; oc.fillText(o.s, q[0], q[1]); } oc.globalAlpha = 1; for (let i = pops.length; i--;) if (pops[i].t <= 0) pops.splice(i, 1);
+    oc.textAlign = "center"; oc.lineJoin = "round";
+    for (const k of race.clashes) { const mine = k.a === me || k.b === me, A = views[k.a.id].root.position, Bp = views[k.b.id].root.position, q = scr((A.x + Bp.x) / 2, Math.max(A.y, Bp.y) + 1.75, (A.z + Bp.z) / 2); if (!q || k.t < 0.12) continue; const left = scr(A.x, A.y, A.z)[0] <= scr(Bp.x, Bp.y, Bp.z)[0] ? k.a : k.b, p = left === k.a ? k.p : -k.p, w = mine ? 104 : 46, h = mine ? 11 : 5, x = q[0] - w / 2, y = q[1] - (mine ? 16 : 6), m = x + w * (0.5 + p * 0.46), col = (c) => c === me ? "#ffd64a" : views[c.id].main; oc.fillStyle = "#14161b"; oc.fillRect(x - 2.5, y - 2.5, w + 5, h + 5); oc.fillStyle = col(left); oc.fillRect(x, y, m - x, h); oc.fillStyle = col(left === k.a ? k.b : k.a); oc.fillRect(m, y, x + w - m, h); oc.fillStyle = "#fff"; oc.fillRect(m - 1.5, y - 3, 3, h + 6); if (mine) { const adv = k.a === me ? k.p : -k.p, go = adv > 0.12 && me.battery > 16 && me.tackCd <= 0; oc.font = "900 15px sans-serif"; oc.lineWidth = 4; oc.strokeStyle = "#14161b"; const t = go ? "今だ！タックル" : "せり合い"; oc.strokeText(t, q[0], y - 9); oc.fillStyle = go ? "#ffd64a" : "#fff"; oc.fillText(t, q[0], y - 9); } }
+    if (jump.on && me.air > 0.3 && !me.ground) { const p = view.root.position, q = scr(p.x, p.y + 1.7, p.z); if (q) { oc.font = "italic 900 19px sans-serif"; oc.lineWidth = 4; oc.strokeStyle = "#14161b"; oc.fillStyle = "#fff"; const t = `${me.air.toFixed(1)}秒  ${Math.max(0, me.prog - jump.x).toFixed(0)}m`; oc.strokeText(t, q[0], q[1] - 12); oc.fillText(t, q[0], q[1] - 12); } }
+    for (const o of pops) { o.t -= dt; const q = scr(o.x, o.y + (0.8 - o.t) * 1.6, o.z); if (!q) continue; oc.globalAlpha = Math.min(1, o.t * 3); oc.font = `italic 900 ${17 + Math.min(16, o.s * 0.5)}px sans-serif`; oc.lineWidth = 4; oc.strokeStyle = "#14161b"; oc.strokeText(o.s, q[0], q[1]); oc.fillStyle = o.c; oc.fillText(o.s, q[0], q[1]); } oc.globalAlpha = 1; for (let i = pops.length; i--;) if (pops[i].t <= 0) pops.splice(i, 1);
     if (msgT > 0 && (msgT -= dt) <= 0) $("msg").className = "hud";
   }
   function results() {
@@ -150,5 +170,5 @@
   }
   if (!SHOT) { menu(true); draw(1, 0); requestAnimationFrame(loop); } else paused = false;
   // 確認用：時間を手で進める
-  G.dev = { me: () => me, race: () => race, tr, cfg, begin, setQuality, menu, results, R, post, run(n, f) { for (let i = 0; i < n; i++) { const a = f ? f(me, i) : null, A = a || Object.assign(G.autoDrive(me, tr, 0.98), {}); if (!a && me.battery > 40 && A.tight < 0.03) A.boost = true; sim(A); race.cars.forEach((c, k) => views[k].update(c, 1, 1 / 60)); rv.update(1 / 60, views); fx.update(1 / 60); camera(1 / 60); hud(1 / 60); } }, draw: () => draw(1, 0) };
+  G.dev = { views: () => views, me: () => me, race: () => race, tr, cfg, begin, setQuality, menu, results, R, post, run(n, f) { for (let i = 0; i < n; i++) { const a = f ? f(me, i) : null, A = a || Object.assign(G.autoDrive(me, tr, 0.98), {}); if (!a && me.battery > 40 && A.tight < 0.03) A.boost = true; sim(A); race.cars.forEach((c, k) => views[k].update(c, 1, 1 / 60)); rv.update(1 / 60, views); fx.update(1 / 60); camera(1 / 60); hud(1 / 60); } }, draw: () => draw(1, 0) };
 })(window.GAME);
