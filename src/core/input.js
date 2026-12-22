@@ -101,6 +101,11 @@
         cur["m" + a] = v;
       }
     },
+    // バトル用：十字キーは向きだけ。Z／A＝アクセル、X／B＝ブレーキ、C／RB・X＝ダッシュ（押した瞬間）
+    battle() {
+      const ps = pads(), any = (a) => ps.some(p => padHeld(p, a)), h = (k, a) => !!keys[k] || any(a), dash = !!keys.KeyC || any("dash") || any("item"), was = this.dashWas; this.dashWas = dash;
+      return { x: (h("ArrowRight", "right") ? 1 : 0) - (h("ArrowLeft", "left") ? 1 : 0), y: (h("ArrowDown", "down") ? 1 : 0) - (h("ArrowUp", "up") ? 1 : 0), gas: h("KeyZ", "accel"), brake: h("KeyX", "brake"), dash: dash && !was };
+    },
     held(player, action) { return !!cur[player + action]; },
     pressed(player, action) { return !!cur[player + action] && !prev[player + action]; },
     menu(action) { return !!cur["m" + action] && !prev["m" + action]; },

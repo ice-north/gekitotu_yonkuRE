@@ -26,15 +26,16 @@
     const L = []; for (const f of faces) if (f.b.x < x0 + w && f.b.x + f.b.w > x0 && f.b.y - f.Z < y0 + h && f.bot > y0) L.push([f.bot - 12, () => ctx.drawImage(f.cv, f.b.x, f.b.y - f.Z)]);
     for (const r of t.rocks) if (!r.broken && on(r.x, r.y, 30)) L.push([r.y, () => G.drawRock(ctx, r, R.time)]);
     for (const o of R.drops) if (on(o.x, o.y, 30) && (o.t > 180 || o.t % 16 < 10)) L.push([o.y, () => { const b = Math.sin(R.time * 0.1 + o.x) * 2 - 6, I = G.ITEMS[o.kind]; ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.beginPath(); ctx.ellipse(o.x, o.y + 7, 13, 6, 0, 0, 7); ctx.fill(); ctx.fillStyle = "#101018"; ctx.fillRect(o.x - 15, o.y - 15 + b, 30, 30); ctx.fillStyle = I.color; ctx.fillRect(o.x - 13, o.y - 13 + b, 26, 26); ctx.fillStyle = "#181820"; ctx.fillRect(o.x - 11, o.y - 11 + b, 22, 22); if (I.sprite) G.drawSprite(ctx, I.sprite, o.x, o.y + b, 0.62); else G.drawBombIcon(ctx, o.x, o.y + 2 + b, 1.1, false); }]);
+    // 自分の正面：無敵の向きを、うすい光の弧で見せる。受け止めた瞬間は強く光る
+    if (me.crashed <= 0 && R.state === "play") L.push([me.y + 0.1, () => { const g = Math.max(0, me.guardT || 0) / 14, a = 50 * Math.PI / 180; ctx.save(); ctx.translate(me.x, me.y - 7); const r = 29 + g * 4, arc = (c, w, q) => { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(0, 0, r, me.angle - a - q, me.angle + a + q); ctx.stroke(); }; arc("rgba(10,24,60,.75)", 6 + g * 4, 0.05); arc(g > 0 ? "#fffbe0" : "#48dcff", 3 + g * 4, 0); ctx.restore(); }]);
     for (const c of R.cars) if (on(c.x, c.y, 50)) L.push([c.y, () => { if (c.crashed > 0 && c.crashed % 6 < 3) return; G.drawCar(ctx, c, R); if (c.boss && c.crashed <= 0) { const y = c.y - 47; ctx.fillStyle = FC.YELLOW; ctx.beginPath(); for (const [a, b] of [[-11, 4], [-11, -7], [-5, -1], [0, -9], [5, -1], [11, -7], [11, 4]]) ctx.lineTo(c.x + a, y + b); ctx.fill(); } }]);
     L.sort((a, b) => a[0] - b[0]).forEach(q => q[1]()); G.fx.draw(ctx); ctx.restore(); G.hd2d.apply(ctx); hud(ctx, R, x0, y0);
   }
   const fmt = (f) => `${Math.floor(f / 3600)}:${String(Math.floor(f / 60) % 60).padStart(2, "0")}`;
   function hud(ctx, R, x0, y0) {
-    const me = R.me, Z = A.ZOOM; ui.panel(ctx, 14, 12, 300, 96, { accent: G.playerColor(me) }); const k = Math.max(0, me.hp / G.RULES.maxHp); me.uiHp = me.uiHp == null || me.uiHp < k ? k : Math.max(k, me.uiHp - 0.006);
+    const me = R.me, Z = A.ZOOM; ui.panel(ctx, 14, 12, 300, 74, { accent: G.playerColor(me) }); const k = Math.max(0, me.hp / G.RULES.maxHp); me.uiHp = me.uiHp == null || me.uiHp < k ? k : Math.max(k, me.uiHp - 0.006);
     ui.text(ctx, "たいりょく", 30, 38, "#ffffff", 14); ui.bar(ctx, 118, 25, 180, 16, k, k > 0.5 ? "#4ee08a" : k > 0.25 ? "#ffd34a" : "#ff5a5a", null, me.uiHp);
-    const full = me.special >= G.RULES.specialMax; ui.text(ctx, "ダッシュ", 30, 64, full ? "#ffd34a" : "#a0a8c0", 13); ui.bar(ctx, 118, 54, 180, 11, me.special / G.RULES.specialMax, full ? "#ffd34a" : "#58d8ff"); if (full) ui.text(ctx, "X で発動！", 208, 64, "#181008", 11, "center");
-    const tk = me.dashCharges > 0 ? 1 : 1 - me.dashCd / G.RULES.dashCooldown; ui.text(ctx, "タックル", 30, 90, tk >= 1 ? "#ffb347" : "#a0a8c0", 13); ui.bar(ctx, 118, 80, 180, 11, tk, tk >= 1 ? "#ffb347" : "#7a5a30");
+    const tk = 1 - (me.dashCd || 0) / A.DASH_CD; ui.text(ctx, "ダッシュ", 30, 68, tk >= 1 ? "#ffb347" : "#a0a8c0", 13); ui.bar(ctx, 118, 57, 180, 12, tk, tk >= 1 ? "#ffb347" : "#7a5a30");
     ui.panel(ctx, G.W / 2 - 130, 12, 260, 82, {}); ui.text(ctx, "のこり", G.W / 2 - 112, 60, "#ffffff", 18); ui.title(ctx, String(R.left), G.W / 2 + 46, 76, R.left <= 10 ? "#ff8a78" : G.UI.gold, 58, "right"); ui.text(ctx, "台", G.W / 2 + 58, 72, "#ffffff", 20);
     ui.panel(ctx, G.W - 254, 12, 240, 66, { flat: true }); ui.text(ctx, "SCORE", G.W - 238, 38, "#a0a8c0", 12); ui.text(ctx, String(R.score).padStart(6, "0"), G.W - 32, 40, "#ffffff", 18, "right"); ui.text(ctx, "TIME", G.W - 238, 64, "#a0a8c0", 12); ui.text(ctx, fmt(R.time + R.startTime), G.W - 32, 66, "#ffffff", 16, "right");
     // 小さな地図
@@ -42,7 +43,7 @@
     const dot = (c, col, q) => { ctx.fillStyle = col; ctx.fillRect(mx + c.x / A.T * s - q, my + c.y / A.T * s - q, q * 2, q * 2); }; for (const o of R.drops) dot(o, "#5cf09a", 2); const E = R.enemies(); for (const e of E) dot(e, e.boss ? "#ffd34a" : "#ff5a5a", e.boss ? 4 : 3); if (R.time % 30 < 20) dot(me, "#ffffff", 3.5);
     // 画面の外の敵は、ふちの矢印で知らせる
     for (const e of E) { const sx = (e.x - x0) * Z, sy = (e.y - y0) * Z; if (sx > 0 && sy > 0 && sx < G.W && sy < G.H) continue; const a = Math.atan2(sy - G.H / 2, sx - G.W / 2), X = Math.max(34, Math.min(G.W - 34, sx)), Y = Math.max(130, Math.min(G.H - 34, sy)); ctx.save(); ctx.translate(X, Y); ctx.rotate(a); ctx.fillStyle = "#101018"; ctx.beginPath(); ctx.moveTo(19, 0); ctx.lineTo(-13, -15); ctx.lineTo(-13, 15); ctx.fill(); ctx.fillStyle = e.boss ? "#ffd34a" : "#ff5a5a"; ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-10, -11); ctx.lineTo(-10, 11); ctx.fill(); ctx.restore(); }
-    if (R.countdown > 0) ui.shadowText(ctx, R.countdown > 40 ? "50台を ぜんぶ こわせ！" : "GO!", G.W / 2, 330, FC.YELLOW, R.countdown > 40 ? 46 : 84, "center");
+    if (R.countdown > 0) ui.shadowText(ctx, R.countdown > 40 ? "50台を ぜんぶ こわせ！" : "GO!", G.W / 2, 330, FC.YELLOW, R.countdown > 40 ? 46 : 84, "center"); if (R.countdown > 0) { ui.panel(ctx, G.W / 2 - 340, 620, 680, 92, {}); ui.text(ctx, "十字キー：むき　　Z：アクセル　　X：ブレーキ　　C：ダッシュ", G.W / 2, 658, "#ffffff", 19, "center"); ui.text(ctx, "じぶんの車は 正面だけ むてき！　よこと うしろに ちゅうい", G.W / 2, 692, G.UI.gold, 18, "center"); }
   }
   G.arenaView = { draw, reset() { forTrack = null; }, fmt };
 })(window.GAME);

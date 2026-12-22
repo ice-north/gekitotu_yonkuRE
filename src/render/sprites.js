@@ -397,7 +397,7 @@
     ctx.fillStyle = FC.DKGRAY; ctx.fillRect(p.x - bw / 2, top - 26, bw, 4);
     ctx.fillStyle = hpR > 0.5 ? FC.GREEN : hpR > 0.25 ? FC.YELLOW : FC.RED;
     ctx.fillRect(p.x - bw / 2, top - 26, bw * hpR, 4);
-    if (c.human) {
+    if (c.human && !c.noTag) {
       ctx.fillStyle = G.playerColor(c);
       ctx.fillRect(p.x - 13, top - 42, 26, 13);
       G.ui.text(ctx, c.label || (c.player + 1) + "P", p.x, top - 32, FC.WHITE, 12, "center");

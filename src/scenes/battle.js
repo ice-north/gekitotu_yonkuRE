@@ -15,7 +15,7 @@
     },
     draw(ctx) {
       G.arenaView.draw(ctx, R); G.fx.drawOverlay(ctx);
-      if (paused) { ctx.fillStyle = "rgba(0,0,0,.6)"; ctx.fillRect(0, 0, G.W, G.H); ui.shadowText(ctx, "PAUSE", G.W / 2, G.H / 2 - 20, FC.WHITE, 48, "center"); ui.text(ctx, "Enter:さいかい  ESC:やめる", G.W / 2, G.H / 2 + 40, FC.GRAY, 18, "center"); }
+      if (paused) { ctx.fillStyle = "rgba(0,0,0,.6)"; ctx.fillRect(0, 0, G.W, G.H); ui.shadowText(ctx, "PAUSE", G.W / 2, G.H / 2 - 20, FC.WHITE, 48, "center"); ui.text(ctx, "十字キー：むき　Z / A：アクセル　X / B：ブレーキ　C / RB：ダッシュ", G.W / 2, G.H / 2 + 40, FC.WHITE, 19, "center"); ui.text(ctx, "Enter:さいかい  ESC:やめる", G.W / 2, G.H / 2 + 84, "#b0b8d0", 18, "center"); }
       if (R.state !== "play" && R.overT > 60) {
         const win = R.state === "win", from = Math.floor(R.dead / 10) * 10; ctx.fillStyle = "rgba(0,0,0,.5)"; ctx.fillRect(0, 0, G.W, G.H); ui.panel(ctx, 280, 190, 640, 520, { selected: win, accent: win ? G.UI.gold : FC.RED });
         ui.title(ctx, win ? "50台 ぜんぶ こわした！" : "GAME OVER", G.W / 2, 262, win ? G.UI.gold : "#ff7a6a", win ? 38 : 48, "center");

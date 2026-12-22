@@ -1,8 +1,9 @@
 // src/battle/arena.js - バトルモードの中身（マップ・当たり・敵の出現・アイテム・勝ち負け）。描画は src/render/arena.js
 // ひとつの広いマップを自由に走り、体当たりで50台の敵を全部こわす。戦場にいる敵は同時に4台まで
+// 自分の車は正面だけ無敵：正面で触れた敵は必ずダメージ。よこ・うしろに当てられると自分がダメージ
 (function (G) {
   const T = 40, W = 64, H = 48, R = G.RULES;
-  const A = G.ARENA = { T, W, H, TOTAL: 50, ACTIVE: 4, ZOOM: 1.8, CAR_R: 12 };
+  const A = G.ARENA = { T, W, H, TOTAL: 50, ACTIVE: 4, ZOOM: 1.8, CAR_R: 12, FRONT: Math.cos(50 * Math.PI / 180), DASH_CD: 72, DASH_LEN: 17 };
 
   // ===== マップ：マス単位の置き物 [x, y, 幅, 高さ] と、路面 [中心x, 中心y, 半径x, 半径y] =====
   const MAP = {
@@ -47,10 +48,30 @@
   function sees(t, a, b) { const d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.ceil(d / 16); for (let i = 1; i < n; i++) if (t.isSolid(a.x + (b.x - a.x) * i / n, a.y + (b.y - a.y) * i / n)) return false; return true; }
   const wrap = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
 
+  // ===== 自分の車：十字キーで向き（8方向）、ボタンでアクセルとブレーキ =====
+  const GRIP = { road: [1, 0.42], offroad: [0.68, 0.26], ice: [0.97, 0.055], air: [1, 0.05] };                     // 路面ごとの [速さ, 向きへの付きやすさ]
+  function stepMe(c, R) {
+    const q = c.pad, t = R.track, [sf, gr] = GRIP[t.surface(c)], go = R.countdown <= 0;
+    // ななめをはなすとき、2つのキーが少しずれても ななめの向きを残す
+    let k = q.x || q.y ? q.x + "," + q.y : ""; if (c.held && c.held !== k && c.held.split(",").every(v => v !== "0") && k && (() => { const [a, b] = c.held.split(",").map(Number); return (q.x === a && !q.y) || (!q.x && q.y === b); })() && (c.slack = (c.slack || 0) + 1) < 6) k = c.held; else c.slack = 0; c.held = k;
+    let turn = 0; if (k) { const [a, b] = k.split(",").map(Number), want = Math.atan2(b, a); let e = wrap(want - c.angle); if (Math.abs(Math.abs(e) - Math.PI) < 0.02) e = Math.PI * (c.spinSide = c.spinSide || 1); turn = Math.max(-0.27, Math.min(0.27, e)); c.angle = Math.abs(e) <= 0.27 ? want : wrap(c.angle + turn); }
+    const max = c.maxSpeed * 1.2 * sf * (c.turbo > 0 ? 1.35 : 1) * (c.star > 0 ? 1.12 : 1), top = c.dashTime > 0 ? c.maxSpeed * 2.15 * Math.sqrt(sf) : max;
+    if (!go) c.speed = 0; else if (c.dashTime > 0) c.speed = top; else if (q.brake) c.speed = Math.max(0, c.speed - 0.17 - c.brakeRate * 0.3); else if (q.gas) c.speed += c.accelRate * 1.25 * sf * (c.turbo > 0 ? 1.7 : 1); else c.speed = Math.max(0, c.speed - 0.065); if (c.speed > top) c.speed = Math.max(top, c.speed - 0.16); c.speed *= 1 - Math.abs(turn) * 0.13;
+    c.vx += (Math.cos(c.angle) * c.speed - c.vx) * gr; c.vy += (Math.sin(c.angle) * c.speed - c.vy) * gr; c.vx += c.kbx; c.vy += c.kby; c.kbx *= 0.8; c.kby *= 0.8; if (Math.hypot(c.vx, c.vy) < 0.04) c.vx = c.vy = 0; c.x += c.vx; c.y += c.vy; c.spin = 0;
+    c.slip = Math.abs(Math.sin(Math.atan2(c.vy, c.vx) - c.angle)) * Math.hypot(c.vx, c.vy); t.resolveWall(c); if (c.wallHit > 1.2) { G.bump(c, 0, -c.wallHit * 0.7, -c.wallHit * 0.7); G.cam.shake(Math.min(3, c.wallHit)); }
+    if (go && q.dash && !(c.dashCd > 0)) { c.dashTime = A.DASH_LEN; c.dashCd = A.DASH_CD; c.dashSide = 0; G.bump(c, 0, 4, 1.5); G.fx.dashBurst(c); }
+    if (c.dashTime > 0) c.dashTime--; if (c.dashCd > 0) c.dashCd--; if (c.turbo > 0) c.turbo--; if (c.star > 0) c.star--; if (c.invincible > 0) c.invincible--; if (c.guardT > 0) c.guardT--;
+    // 車体の揺れ（見た目だけ）
+    const B = G.BODY, b = c.body, r = B.rough[t.surface(c)] || 0; if (r && c.speed > 0.5) b.vHeave += (Math.random() - 0.5) * r * c.speed * 0.5;
+    b.vRoll += (-turn * c.speed * 9 - b.roll) * B.stiff - b.vRoll * B.damp; b.vPitch += ((q.brake && c.speed > 0.4 ? -B.pitch : q.gas && c.speed < max * 0.9 ? B.pitch * 0.6 : 0) - b.pitch) * B.stiff - b.vPitch * B.damp; b.vHeave += -b.heave * B.stiff - b.vHeave * B.damp;
+    for (const [n, v, m] of [["roll", "vRoll", B.maxRoll], ["pitch", "vPitch", B.maxPitch], ["heave", "vHeave", B.maxHeave]]) b[n] = Math.max(-m, Math.min(m, b[n] + b[v]));
+    c.ctrl.accel = !!q.gas; c.ctrl.brake = !!q.brake; c.ctrl.steer = Math.sign(turn);
+  }
+
   function Arena(o) {
     this.track = makeTrack(); this.time = 0; this.countdown = 120; this.hitStop = 0; this.hitCd = {}; this.oils = []; this.bombs = []; this.drops = []; this.boom = [];
     this.made = this.dead = o.from || 0; this.score = o.score || 0; this.startTime = o.time || 0; this.view = { w: G.W / A.ZOOM, h: G.H / A.ZOOM }; this.state = "play"; this.overT = 0; this.combo = 0; this.comboT = 0;
-    const me = this.me = G.createCar(o.car, o.color, { human: true, player: 0 }); Object.assign(me, { x: px(32), y: px(24), angle: -Math.PI / 2, tough: 1, power: 1, rubber: 1.18 }); this.cars = [me]; this.map = flow(this.track, me.x, me.y, new Int16Array(W * H)); this.nextIn = 0; this.itemIn = 900;
+    const me = this.me = G.createCar(o.car, o.color, { human: true, player: 0 }); Object.assign(me, { x: px(32), y: px(24), angle: -Math.PI / 2, tough: 1, power: 1, special: 0, noTag: true, pad: { x: 0, y: 0 }, held: "" }); this.cars = [me]; this.map = flow(this.track, me.x, me.y, new Int16Array(W * H)); this.nextIn = 0; this.itemIn = 900;
   }
   const P = Arena.prototype;
   P.log = function () {};
@@ -64,7 +85,7 @@
     for (let k = 0; k < 60; k++) { const i = 2 + Math.floor(Math.random() * (W - 4)), j = 2 + Math.floor(Math.random() * (H - 4)), x = px(i + 0.5), y = px(j + 0.5), d = this.map[j * W + i]; if (this.track.solid[j * W + i] || d > 900 || d < 9 || this.inView({ x, y }, 50) || this.track.rocks.some(r => !r.broken && Math.hypot(r.x - x, r.y - y) < 40) || this.cars.some(c => Math.hypot(c.x - x, c.y - y) < 90)) continue; const s = Math.abs(d - 15); if (!best || s < best.s) best = { x, y, s }; }
     if (!best) return; let car; do { car = Math.floor(Math.random() * G.CARS.length); } while (car === me.carIdx);
     const c = G.createCar(car, (me.colorIdx + 1 + Math.floor(Math.random() * (G.BODY_COLORS.length - 1))) % G.BODY_COLORS.length, {});
-    Object.assign(c, { x: best.x, y: best.y, angle: Math.atan2(me.y - best.y, me.x - best.x), invincible: 0, boss, lv, tough: (1.0 + lv * 0.17) * (boss ? 2.4 : 1), power: (0.55 + lv * 0.09) * (boss ? 1.35 : 1), rubber: 0.84 + lv * 0.045 + (boss ? 0.05 : 0), brain: { back: 0, stuck: 0, born: this.time, sly: Math.random(), side: Math.random() < 0.5 ? 1 : -1, seen: false } });
+    Object.assign(c, { x: best.x, y: best.y, angle: Math.atan2(me.y - best.y, me.x - best.x), invincible: 0, boss, lv, tough: (1.05 + lv * 0.2) * (boss ? 2.4 : 1), power: (0.8 + lv * 0.13) * (boss ? 1.35 : 1), rubber: 0.9 + lv * 0.05 + (boss ? 0.05 : 0), brain: { back: 0, stuck: 0, born: this.time, sly: Math.min(0.95, 0.1 + lv * 0.17 + Math.random() * 0.3 + (boss ? 0.2 : 0)), plan: 0, flank: n % 2 === 0, slot: [1.9, -1.9, 2.7, -2.7][n % 4], side: Math.random() < 0.5 ? 1 : -1, seen: false } });
     this.cars.push(c); this.made++; if (boss) G.fx.banner("つよい隊長車が あらわれた！", G.FC.RED);
   };
 
@@ -76,34 +97,42 @@
     const d = Math.hypot(me.x - c.x, me.y - c.y), see = d < 460 && me.crashed <= 0 && sees(t, c, me); if (see && !b.seen) { b.seen = true; if (this.inView(c)) G.fx.text(c.x, c.y - 34, "!", G.FC.RED); }
     let tx, ty;
     if (b.away > 0) { b.away--; tx = c.x + (c.x - me.x) + b.side * (me.y - c.y); ty = c.y + (c.y - me.y) - b.side * (me.x - c.x); }        // 離れて勢いをつける
-    else if (see) { const lead = Math.min(26, d / 5) * (0.35 + c.lv * 0.14); tx = me.x + me.vx * lead; ty = me.y + me.vy * lead; if (b.sly < 0.45 && d > 110) { const s = Math.sign(Math.cos(me.angle) * (c.y - me.y) - Math.sin(me.angle) * (c.x - me.x)) || 1; tx += -Math.sin(me.angle) * s * 70; ty += Math.cos(me.angle) * s * 70; } }     // ずるい車は、よこへ回りこむ
+    else if (see) {
+      // 自分の正面にいる間は勝てないので、よこ・うしろへ回りこむ。正面からはずれていたら突っこむ
+      const rel = wrap(Math.atan2(c.y - me.y, c.x - me.x) - me.angle), front = Math.abs(rel) < 1.0, lead = Math.min(26, d / 5) * (0.3 + c.lv * 0.14); if (b.plan-- <= 0) { b.plan = 45 + Math.random() * 45; b.flank = Math.random() < b.sly; }
+      if (front && b.flank) { const s = Math.sign(rel) || b.side, a = me.angle + (Math.abs(rel) > 0.5 || d < 120 ? s * Math.min(2.4, Math.abs(rel) + 0.9) : b.slot), r = d < 150 ? 135 : 115; tx = me.x + Math.cos(a) * r; ty = me.y + Math.sin(a) * r; }
+      else { tx = me.x + me.vx * lead; ty = me.y + me.vy * lead; }
+    }
     else { let i = Math.floor(c.x / T), j = Math.floor(c.y / T); for (let k = 0; k < 2; k++) { let bi = i, bj = j, m = this.map[j * W + i]; for (const [a, e] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const v = this.map[(j + e) * W + i + a]; if (v < m) { m = v; bi = i + a; bj = j + e; } } i = bi; j = bj; } tx = px(i + 0.5); ty = px(j + 0.5); }
     let want = Math.atan2(ty - c.y, tx - c.x);
     // 岩と壁をよける：行きたい向きから少しずつずらして、空いている向きを選ぶ
     const free = (a) => { for (const l of [22, 42, 62]) { const x = c.x + Math.cos(a) * l, y = c.y + Math.sin(a) * l; if (t.isSolid(x, y)) return false; for (const r of t.rocks) if (!r.broken && (r.x - x) ** 2 + (r.y - y) ** 2 < 650) return false; } return true; };
     if (!(see && d < 75)) for (const s of [0, 0.4, -0.4, 0.8, -0.8, 1.25, -1.25, 1.8, -1.8]) if (free(want + s)) { want += s; break; }
     const e = wrap(want - c.angle); o.steer = Math.abs(e) < 0.07 ? 0 : Math.sign(e); if (Math.abs(e) > 1.5 && c.speed > c.maxSpeed * 0.55) { o.accel = false; o.brake = true; }
-    if (see && d < 105 && Math.abs(e) < 0.24 && Math.random() < 0.014 + c.lv * 0.009) o.dash = true;
+    if (see && d < 105 && Math.abs(e) < 0.24 && Math.abs(wrap(Math.atan2(c.y - me.y, c.x - me.x) - me.angle)) > 0.95 && Math.random() < 0.02 + c.lv * 0.012) o.dash = true;      // すきを見たら体当たり
   };
 
-  // ===== 体当たり：正面で当てた側が強い。よこ・うしろに当てられると痛い =====
+  // ===== 体当たり =====
+  //   自分の正面（左右50度）… 敵だけがダメージ。自分は減らない     自分のよこ・うしろ … 自分だけがダメージ     敵どうし … 軽い同士討ち
   P.collide = function () {
     const C = this.cars, q = A.CAR_R * 2 - 1;
     for (let i = 0; i < C.length; i++) for (let j = i + 1; j < C.length; j++) {
       const a = C[i], b = C[j]; if (a.crashed > 0 || b.crashed > 0) continue; const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy); if (d >= q || d < 0.001) continue;
       const nx = dx / d, ny = dy / d, ma = 6 + a.durability * 0.5 + (a.boss ? 6 : 0), mb = 6 + b.durability * 0.5 + (b.boss ? 6 : 0), sm = ma + mb, ov = q - d;
       a.x -= nx * ov * mb / sm; a.y -= ny * ov * mb / sm; b.x += nx * ov * ma / sm; b.y += ny * ov * ma / sm;
-      const va = Math.max(0, a.vx * nx + a.vy * ny), vb = Math.max(0, -(b.vx * nx + b.vy * ny)), cl = Math.min(5, va + vb); if (cl < 0.5) continue;
+      const va = Math.max(0, a.vx * nx + a.vy * ny), vb = Math.max(0, -(b.vx * nx + b.vy * ny)), cl = Math.min(5, va + vb); if (cl < 0.3) continue;
       const fa = Math.cos(a.angle) * nx + Math.sin(a.angle) * ny, fb = -(Math.cos(b.angle) * nx + Math.sin(b.angle) * ny), dash = a.dashTime > 0 || b.dashTime > 0, imp = (cl * 0.75 + 0.5) * (dash ? 1.5 : 1);     // fa,fb：1＝正面で当てている
+      const me = a.human ? a : b.human ? b : null, guard = me && ((me === a ? fa : fb) >= A.FRONT || me.star > 0);
       const weak = (c) => 1 + 0.35 * (1 - c.hp / R.maxHp);                                                        // 弱った車ほど遠くへはじける
-      a.kbx -= nx * imp * mb / sm * 2 * weak(a); a.kby -= ny * imp * mb / sm * 2 * weak(a); b.kbx += nx * imp * ma / sm * 2 * weak(b); b.kby += ny * imp * ma / sm * 2 * weak(b); a.speed *= 0.8; b.speed *= 0.8; for (const c of [a, b]) { const k = Math.hypot(c.kbx, c.kby), m = c.human ? 3.2 : 5.5; if (k > m) { c.kbx *= m / k; c.kby *= m / k; } }
+      a.kbx -= nx * imp * mb / sm * 2 * weak(a); a.kby -= ny * imp * mb / sm * 2 * weak(a); b.kbx += nx * imp * ma / sm * 2 * weak(b); b.kby += ny * imp * ma / sm * 2 * weak(b); if (guard) { me.kbx *= 0.25; me.kby *= 0.25; } for (const c of [a, b]) c.speed *= c === me && guard ? 0.9 : 0.8; for (const c of [a, b]) { const k = Math.hypot(c.kbx, c.kby), m = c.human ? 3.2 : 5.5; if (k > m) { c.kbx *= m / k; c.kby *= m / k; } }
       const hx = (a.x + b.x) / 2, hy = (a.y + b.y) / 2; G.fx.sparks(hx, hy, Math.min(2.5, cl / 1.5) * (dash ? 1.4 : 1)); G.shakeBody(a, -nx, -ny, cl * 1.4); G.shakeBody(b, nx, ny, cl * 1.4); if ((a.human || b.human) && cl > 2) G.cam.shake(Math.min(5, cl));
       for (const [c, o] of [[a, b], [b, a]]) { if (c.brain && (o.human || Math.random() < 0.5)) { c.brain.away = 26 + Math.random() * 30; if (Math.random() < 0.5) c.brain.side *= -1; } }
       const key = Math.min(a.id, b.id) + "_" + Math.max(a.id, b.id); if ((this.hitCd[key] || 0) > this.time) continue; this.hitCd[key] = this.time + 14;
-      const mul = (c) => (c.star > 0 ? 3 : c.specialTime > 0 ? 2 : c.turbo > 0 ? 1.3 : 1) * (c.dashTime > 0 ? 1.35 : 1), hit = (at, v, fA, fV) => cl * 11.5 * (0.35 + 0.65 * Math.max(0, fA)) * (fV > 0.6 ? 0.8 : 1.3) * mul(at) * at.power * (1 + at.attack * 0.07) / (1 + v.durability * 0.07) / v.tough;
-      let db = hit(a, b, fa, fb), da = hit(b, a, fb, fa); if (a.human) da *= 0.2; else if (b.human) db *= 0.2; else { da *= 0.35; db *= 0.35; }                              // 自分は打たれ強い。敵どうしの同士討ちは軽い
-      if (a.human && fa < 0.3) db *= 0.4; if (b.human && fb < 0.3) da *= 0.4;
-      for (const [v, m, at, s] of [[b, db, a, 1], [a, da, b, -1]]) { if (m > 7 && Math.abs(v.spin) < 0.1) v.spin += Math.sign(Math.cos(v.angle) * ny * s - Math.sin(v.angle) * nx * s || 1) * Math.min(0.24, m * 0.007); this.hurt(v, Math.min(m, at.star > 0 ? 200 : at.human ? 75 : 30), at, hx, hy); }
+      const mul = (c) => (c.star > 0 ? 3 : c.turbo > 0 ? 1.25 : 1) * (c.dashTime > 0 ? 1.45 : 1), str = (at, v) => mul(at) * at.power * (1 + at.attack * 0.07) / (1 + v.durability * 0.07) / v.tough, twist = (v, m) => { if (m > 7 && Math.abs(v.spin) < 0.1) v.spin += (Math.sign(Math.cos(v.angle) * ny - Math.sin(v.angle) * nx) || 1) * (v === b ? 1 : -1) * Math.min(0.24, m * 0.007); };
+      if (!me) { for (const [v, at, k] of [[b, a, va], [a, b, vb]]) this.hurt(v, Math.min(26, k * 4 * str(at, v)), at, hx, hy); continue; }
+      const en = me === a ? b : a, fe = me === a ? fb : fa, ve = me === a ? vb : va;                            // fe：敵が正面で来ているか  ve：敵が向かってくる速さ
+      if (guard) { const m = Math.max(11, cl * 10.5 * (fe > 0.6 ? 0.85 : 1.35)) * str(me, en); me.guardT = 14; twist(en, m); if (fe > 0.6 && this.time > (this.clangAt || 0)) { this.clangAt = this.time + 40; G.fx.text(hx, hy - 26, "ガキン！", "#e8f8ff"); G.fx.flash(hx, hy, 30); } this.hurt(en, Math.min(m, me.star > 0 ? 200 : 78), me, hx, hy); }
+      else if (ve > 0.35) this.hurt(me, Math.min(18, (5 + ve * 3.2) * en.power * (en.dashTime > 0 ? 1.3 : 1) * (1 + en.attack * 0.03) / (1 + me.durability * 0.05)), en, hx, hy);
     }
   };
   P.hurt = function (v, d, by, x, y, why) {
@@ -127,11 +156,12 @@
     if (this.hitStop > 0) { this.hitStop--; G.fx.update(); return; } this.time++; if (this.countdown > 0) this.countdown--; const me = this.me, t = this.track;
     if (this.state === "play") { if (this.time % 12 === 0 && me.crashed <= 0) flow(t, me.x, me.y, this.map); if (this.nextIn > 0) this.nextIn--; else if (this.made < A.TOTAL && this.cars.length - 1 < A.ACTIVE) { this.spawn(); this.nextIn = 34; } if (--this.itemIn <= 0) { this.itemIn = 1100; for (let k = 0; k < 30; k++) { const i = 2 + Math.random() * (W - 4), j = 2 + Math.random() * (H - 4); if (!t.isSolid(px(i), px(j)) && !t.rocks.some(r => Math.hypot(r.x - px(i), r.y - px(j)) < 40)) { this.drops.push({ x: px(i), y: px(j), kind: ["sus", "turbo", "star", "bomb"][Math.random() * 4 | 0], t: 1500 }); break; } } } }
     else this.overT++;
-    if (this.comboT > 0) this.comboT--; if (this.auto) this.auto(me, this); else G.readHumanCtrl(me);
-    for (const c of this.cars) { if (c.crashed > 0) { c.crashed--; continue; } if (c.brain && this.countdown <= 0) this.think(c); if (this.countdown <= 0) { G.tryDash(c); if (c.human) G.trySpecial(c); } G.stepCar(c, this);
+    if (this.comboT > 0) this.comboT--; if (this.auto) this.auto(me, this); else me.pad = G.input.battle();
+    for (const c of this.cars) { if (c.crashed > 0) { c.crashed--; continue; } if (c.brain && this.countdown <= 0) this.think(c); if (c === me) { stepMe(c, this); continue; } if (this.countdown <= 0) G.tryDash(c); G.stepCar(c, this);
       // はじかれて壁に当たると、追加のダメージ
-      if (c.wallHit > 1.5 && this.time - c.lastHitTime < 45 && !(c.slamAt > this.time)) { c.slamAt = this.time + 40; this.hurt(c, Math.min(34, c.wallHit * 8) / c.tough * (c.human ? 0.15 : 1), c.lastHitBy, c.x, c.y); if (!c.human && c.crashed <= 0 && this.inView(c)) G.fx.text(c.x, c.y - 30, "ガン！", "#ffffff"); } }
-    this.collide(); const hp = me.hp; G.battle.hazards(this); if (me.hp < hp) me.hp = hp - (hp - me.hp) * 0.25; for (const c of this.cars) if (c.crashed > R.respawnDelay - 2) this.down(c, c.lastHitBy);   // 岩に当たってこわれた車
+      if (c.wallHit > 1.5 && this.time - c.lastHitTime < 45 && !(c.slamAt > this.time)) { c.slamAt = this.time + 40; this.hurt(c, Math.min(34, c.wallHit * 8) / c.tough, c.lastHitBy, c.x, c.y); if (c.crashed <= 0 && this.inView(c)) G.fx.text(c.x, c.y - 30, "ガン！", "#ffffff"); } }
+    this.collide(); const iv = me.invincible; me.invincible = Math.max(1, iv); G.battle.hazards(this); me.invincible = iv; me.spin = 0;      // 岩に当たっても自分は減らない
+    for (const c of this.cars) if (c.crashed > R.respawnDelay - 2) this.down(c, c.lastHitBy);   // 岩に当たってこわれた車
     if (me.crashed <= 0) for (const o of this.drops) if (Math.hypot(o.x - me.x, o.y - me.y) < 27) { o.t = 0; this.take(o.kind); } for (const o of this.drops) o.t--; this.drops = this.drops.filter(o => o.t > 0);
     this.cars = this.cars.filter(c => c === me || c.crashed > 0 || c.hp > 0); this.cars = this.cars.filter(c => c === me || !(c.hp <= 0 && c.crashed <= 1)); if (me.hp <= 0) me.crashed = Math.max(me.crashed, 2);
     for (const c of this.cars) { if (c.turbo > 0 || c.star > 0 || c.dashTime > 0) { if (this.time % 3 === 0) c.ghosts.push({ x: c.x, y: c.y, z: 0, angle: c.angle, life: 12, star: c.star > 0, hue: this.time * 12 }); } for (const g of c.ghosts) g.life--; c.ghosts = c.ghosts.filter(g => g.life > 0); }
