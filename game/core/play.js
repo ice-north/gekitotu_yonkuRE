@@ -1,0 +1,154 @@
+// game/core/play.js - レースの画面：進行・カメラ・演出・表示・設定
+(function (G) {
+  const T = THREE, $ = (id) => document.getElementById(id), DT = 1 / 120, KEY = "gekitotu_re2_drive2", SHOT = /shot/.test(location.hash);
+  const cfg = Object.assign({ car: 18, color: "", cam: "fixed", ctrl: "rc", assist: 1, auto: 0, quality: "auto", dist: 1, level: 1 }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) { /* 保存できない環境ではそのまま */ } };
+
+  const R = new T.WebGLRenderer({ canvas: $("gl"), antialias: false, powerPreference: "high-performance", preserveDrawingBuffer: SHOT });
+  R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.outputColorSpace = T.LinearSRGBColorSpace;
+  const tr = new G.Track3(G.COURSES3D[0]), scene = new T.Scene(), world = G.buildWorld(tr), V = world.V, post = G.makePost(R); scene.add(world.root);
+  scene.background = new T.Color(V.sky); scene.fog = new T.Fog(V.sky, 48, 150); scene.add(new T.HemisphereLight(V.hemi[0], V.hemi[1], V.hemi[2]));
+  const sun = new T.DirectionalLight(V.sun, V.sunI); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -32, right: 32, top: 32, bottom: -32, near: 5, far: 120 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; scene.add(sun, sun.target);
+  { const E = new T.Scene(); E.background = new T.Color("#8fa6b4"); const q = (c, k, w, h, x, y, z) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k), side: 2 })); m.position.set(x, y, z); m.lookAt(0, 0, 0); E.add(m); }; q("#fff4dc", 6, 7, 7, -5, 10, 4); q("#cfe4ff", 2, 20, 9, 0, 6, -12); q("#5f7a3a", 0.7, 40, 40, 0, -8, 0); scene.environment = new T.PMREMGenerator(R).fromScene(E, 0.04).texture; }
+  const fx = G.makeEffects(scene), rv = G.makeRaceView(scene, fx), cam = new T.PerspectiveCamera(35, 16 / 9, 1, 220);
+
+  // ===== レースの用意 =====
+  let race = null, views = [], me, view, mode = "race", freeze = 0, shown = false, seedN = SHOT ? 7 : (Date.now() % 99991) + 1;
+  function begin(m) {
+    mode = m; for (const v of views) v.dispose(); const mine = { id: cfg.car, spec: G.carSpec(G.CARS[cfg.car]), color: cfg.color || null, name: "あなた" }, riv = m === "race" ? G.makeRivals(5, cfg.level, seedN, cfg.car).map(r => Object.assign(r, { name: G.CAR_JP[r.id] })) : [];
+    const cars = riv.slice(0, 3).concat([mine], riv.slice(3)); race = new G.Race3({ track: tr, laps: m === "race" ? 3 : 999, seed: seedN++, cars }); if (m !== "race") race.t = -1.4;
+    views = race.cars.map(c => { const v = G.makeCarView(scene, c.model, c.color); v.snap(c); return v; }); me = race.cars.find(c => c.human); view = views[me.id]; rv.set(race); focusOK = false; camYaw = Math.PI; freeze = 0; shown = false; $("res").hidden = true; $("feed").innerHTML = ""; $("list").innerHTML = "";
+  }
+
+  // ===== カメラ：向きは固定のまま、遠くから車を追う（コースに合わせて回る形も選べる） =====
+  let camYaw = Math.PI, shake = 0, zoom = 0; const focus = new T.Vector3(), look = new T.Vector3(); let focusOK = false;
+  function camera(dt) {
+    const v = me.speed || 0, s = me.loc.s, fixed = cfg.cam !== "course";
+    if (!fixed) { const a = tr.lerpAt(tr.tx, s + 4) + tr.lerpAt(tr.tx, s + 9), b = tr.lerpAt(tr.tz, s + 4) + tr.lerpAt(tr.tz, s + 9); camYaw += G.wrapPi(Math.atan2(a, b) - camYaw) * Math.min(1, (1.7 + v * 0.07) * dt); } else camYaw = Math.PI;
+    zoom += ((v * 0.24 + (me.boosting ? 1.6 : 0)) - zoom) * Math.min(1, 2 * dt);
+    const p = view.root.position, k = Math.min(1, (fixed ? 1.6 : 7) * dt), dead = me.dead > 0 ? 0.2 : 1, lx = (fixed ? me.vx * 0.3 : Math.sin(camYaw) * (2 + v * 0.17)) * dead, lz = (fixed ? me.vz * 0.24 : Math.cos(camYaw) * (2 + v * 0.17)) * dead, ty = Math.max(tr.height(s, me.loc.lat), p.y - 1.2) * 0.8 + p.y * 0.2;
+    if (!focusOK) { look.set(lx, 0, lz); focus.y = ty; focusOK = true; } look.x += (lx - look.x) * k; look.z += (lz - look.z) * k; focus.x = p.x + look.x; focus.z = p.z + look.z; focus.y += (ty - focus.y) * Math.min(1, 4 * dt);
+    const el = fixed ? 0.88 : 0.7, d = (fixed ? 29 + zoom * 0.35 : 12.6 + zoom) * cfg.dist, side = fixed ? 0 : 0.4, c = [Math.sin(camYaw + side), Math.cos(camYaw + side)]; shake *= Math.exp(-7 * dt); const j = () => (Math.random() - 0.5) * shake;
+    cam.position.set(focus.x - c[0] * Math.cos(el) * d + j(), focus.y + Math.sin(el) * d + j(), focus.z - c[1] * Math.cos(el) * d + j()); cam.lookAt(focus.x, focus.y, focus.z);
+    const L = V.dir, g = 64 / 2048 * 4, qx = Math.round((focus.x + c[0] * 3) / g) * g, qz = Math.round((focus.z + c[1] * 3) / g) * g; sun.position.set(qx + L[0] * 46, focus.y + L[1] * 46, qz + L[2] * 46); sun.target.position.set(qx, focus.y, qz);
+  }
+
+  // ===== 起きたことの演出 =====
+  const fmt = (t) => t ? `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, "0")}` : "-:--.--"; let msgT = 0;
+  function say(t, k) { const e = $("msg"); e.textContent = t; e.className = "hud on" + (k === 2 ? " gold" : k === 3 ? " bad" : ""); msgT = k ? 1.3 : 0.9; }
+  function feed(t) { const p = document.createElement("p"); p.textContent = t; $("feed").append(p); while ($("feed").children.length > 4) $("feed").firstChild.remove(); setTimeout(() => p.remove(), 3800); }
+  const nm = (i) => race.cars[i].name, near = (c) => Math.max(0, 1 - Math.hypot(c.x - me.x, c.z - me.z) / 22);
+  function carEvent(c, v, e) {
+    const mine = c === me, k = (G.SURFACES[c.surf] || {}).dust;
+    if (e[0] === "land") { const h = Math.min(1.6, e[1] / 9); if (h > 0.25) { fx.burst(c.x, c.y, c.z, 6 + h * 9 | 0, k, 0.5 + h * 0.6); v.hit(e[1]); } if (mine) { shake = Math.max(shake, h * 0.4); if (e[2] > 0.45) say(e[3] ? "ナイスジャンプ！ +" + Math.round(Math.min(16, e[2] * 18)) : "ななめ着地…", 0); } }
+    else if (e[0] === "wall") { const L = c.loc, n = [-L.tz * e[2], L.tx * e[2]]; fx.sparks(c.x + n[0] * 0.5, c.y, c.z + n[1] * 0.5, Math.min(12, 3 + e[1])); v.b.vr += e[2] * e[1] * 0.25; if (mine) shake = Math.max(shake, Math.min(0.55, e[1] * 0.05)); }
+    else if (e === "driftEnd" && mine && c.driftLen > 9) say((c.driftLen > 28 ? "スーパードリフト！ +" : "ドリフト +") + Math.round(c.driftLen), c.driftLen > 28 ? 2 : 0);
+  }
+  function events() {
+    for (const e of race.ev) {
+      const c = race.cars[e[1]], v = views[e[1]], k = e[0];
+      if (k === "car") carEvent(c, v, e[2]);
+      else if (k === "go") { $("count").textContent = "GO!"; goT = 0.8; }
+      else if (k === "launch") { if (c === me) say("ロケットスタート！", 2); }
+      else if (k === "tackle") { for (let i = 0; i < 9; i++) fx.puff(c.x, c.y + 0.2, c.z, c.vx * 0.3 + (Math.random() - 0.5) * 5, 0.8, c.vz * 0.3 + (Math.random() - 0.5) * 5, 0.4, 1, 0.35, "#ffffff", 0.45); v.b.vr += -e[2] * 1.6; }
+      else if (k === "bump") { const b = race.cars[e[2]], vn = e[3]; fx.sparks(e[4], e[5] - 0.2, e[6], Math.min(16, 3 + vn * 1.5 | 0)); v.b.vr += (Math.random() - 0.5) * vn * 0.4; if (c === me || b === me) { shake = Math.max(shake, Math.min(0.7, vn * 0.07)); if (vn > 5.5) freeze = Math.max(freeze, 0.045); } }
+      else if (k === "hurt") { const by = race.cars[e[3]]; if (e[2] > 5) rv.debris(c, v, Math.min(10, e[2] * 0.45 | 0), 0.8); if (e[2] > 3) pops.push({ x: c.x, y: c.y + 1, z: c.z, t: 0.8, s: Math.round(e[2]), c: c === me ? "#ff6a5a" : by === me ? "#ffd64a" : "#ffffff" }); if (by === me && e[4] === "slam") say("柵へ押しこんだ！", 2); }
+      else if (k === "spin") { rv.ring(c.x, c.y, c.z, 2.2, "#ffffff", 0.35); if (c === me) say("スピン！", 3); else if (race.cars[e[2]] === me) say("スピンを奪った！", 2); }
+      else if (k === "block") { rv.debris(c, { main: "#c99a5b" }, 10, 0.9); if (c === me) say("盾で防いだ！", 1); }
+      else if (k === "ko") { rv.boom(c, v); const by = race.cars[e[2]]; feed(by ? `${by.name} が ${c.name} を撃破` : `${c.name} がクラッシュ`); shake = Math.max(shake, near(c) * 1.1); if (c === me) { say("撃破された…", 3); freeze = 0.1; } else if (by === me) { say("撃破！ バッテリー +30", 2); freeze = 0.12; } }
+      else if (k === "respawn") { v.snap(c); rv.ring(c.x, c.y, c.z, 2, "#8fe3ff", 0.5); if (c === me) focusOK = focusOK && true; }
+      else if (k === "crate") { const b = e[3]; for (let i = 0; i < 12; i++) fx.stone(b.x, b.y + 0.7, b.z, (Math.random() - 0.5) * 9, 2 + Math.random() * 5, (Math.random() - 0.5) * 9, 0.1 + Math.random() * 0.14, i % 2 ? "#c08a4c" : "#8a5f2f", 0.9); if (c === me) say(e[2] ? G.ITEMS3[e[2]].jp + " を手に入れた" : "バッテリー +12", 0); }
+      else if (k === "use") { const it = e[2]; if (it === "noise") { rv.ring(c.x, c.y, c.z, 15, "#c07bff", 0.7); rv.ring(c.x, c.y, c.z, 10, "#e6c9ff", 0.55); } if (it === "tape") rv.ring(c.x, c.y, c.z, 2.4, "#7be07b", 0.5); if (it === "cell") rv.ring(c.x, c.y, c.z, 2.4, "#4fd3ff", 0.5); }
+      else if (k === "jam") { if (c === me) say("混信！ ハンドルが乱れる", 3); }
+      else if (k === "trap") { fx.sparks(c.x, c.y, c.z, 12); if (c === me) say("パンク！", 3); }
+      else if (k === "pop") { for (let i = 0; i < 10; i++) fx.puff(e[1], e[2], e[3], (Math.random() - 0.5) * 9, Math.random() * 4, (Math.random() - 0.5) * 9, 0.25, -0.5, 0.3, "#ffb060", 1, 3); }
+      else if (k === "lap") { if (c === me && e[2] < race.laps) { const b = c.best === e[3] && c.laps.length > 1; say(race.laps - e[2] === 1 && mode === "race" ? "最終周！" : `ラップ ${fmt(e[3])}${b ? " ベスト！" : ""}`, b || race.laps - e[2] === 1 ? 2 : 1); } }
+      else if (k === "finish") { if (c === me) { say(`${e[2] + 1}位でゴール！`, e[2] < 3 ? 2 : 1); endT = 2.6; } }
+    }
+    race.ev.length = 0;
+  }
+
+  // ===== 進行 =====
+  let paused = true, acc = 0, time = 0, goT = 0, endT = 0; const pops = [];
+  function shape(inp) {                                        // 操作の手助けと「行きたい方向へ倒す」の変換
+    const A = cfg.ctrl === "dir" ? 0 : cfg.assist;
+    if (cfg.ctrl === "dir" && inp.dx != null) { const m = Math.min(1, Math.hypot(inp.dx, inp.dy)); inp = Object.assign({}, inp, { steer: 0, thr: Math.max(inp.thr, m > 0.2 ? 1 : 0), brk: inp.brkOnly }); if (m > 0.2) { const c = camYaw, wx = Math.sin(c) * inp.dy - Math.cos(c) * inp.dx, wz = Math.cos(c) * inp.dy + Math.sin(c) * inp.dx; inp.steer = Math.max(-1, Math.min(1, (G.wrapPi(me.yaw - Math.atan2(wx, wz)) + (me.drift ? me.drift * me.B : 0)) * 2.4)); } }
+    if (A && me.ground && !me.drift && me.speed > 3) { const au = G.autoDrive(me, tr, 0.88), k = A === 2 ? 0.85 : 0.34; inp = Object.assign({}, inp, { tackSteer: inp.steer, steer: Math.max(-1, Math.min(1, inp.steer + au.steer * k * (1 - Math.min(1, Math.abs(inp.steer) * 1.15)))) }); if (A === 2 && me.speed > au.vt + 1) inp.thr = Math.min(inp.thr, 0.15); }
+    return inp;
+  }
+  function sim(raw) {
+    const inp = shape(raw), d = 2 * DT; views.forEach((v, i) => v.save(race.cars[i]));
+    for (let i = 0; i < 2; i++) race.step({ [me.id]: i ? Object.assign({}, inp, { tackle: false, item: false }) : inp }, DT);
+    time += d; race.cars.forEach((c, i) => { if (c.dead <= 0) { views[i].fx.brk = c.ctl.brk > 0.3 && c.u > 2; fx.car(c, tr, views[i].fx, d); } }); events();
+    if (endT > 0 && (endT -= d) <= 0) results();
+  }
+  function draw(a, dt) {
+    race.cars.forEach((c, i) => views[i].update(c, a, dt)); rv.update(dt, views); fx.update(dt); camera(dt); world.tick(time);
+    post.fin.uniforms.boost.value += ((me.boosting ? 1 : 0) - post.fin.uniforms.boost.value) * Math.min(1, 6 * dt);
+    if (Q.post) { R.toneMapping = T.NoToneMapping; R.outputColorSpace = T.LinearSRGBColorSpace; post.render(scene, cam); } else { R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.05; R.outputColorSpace = T.SRGBColorSpace; R.setRenderTarget(null); R.render(scene, cam); }
+    hud(dt);
+  }
+
+  // ===== 画質 =====
+  const LV = { high: { pr: 2, sh: 2048, grass: 1, post: true }, mid: { pr: 1.25, sh: 2048, grass: 0.55, post: true }, low: { pr: 0.85, sh: 1024, grass: 0.22, post: false } }; let Q = LV.high, lvName = "high";
+  function setQuality(n) { lvName = n; Q = LV[n]; R.setPixelRatio(Math.min(devicePixelRatio || 1, Q.pr)); world.blades.count = world.blades.userData.full * Q.grass | 0; if (sun.shadow.mapSize.x !== Q.sh) { sun.shadow.mapSize.set(Q.sh, Q.sh); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } size(); }
+  const ov = $("ov"), oc = ov.getContext("2d"); let OW = 1, OH = 1;
+  function size() { const w = innerWidth, h = innerHeight, k = Math.min(2, devicePixelRatio || 1); R.setSize(w, h, false); const b = new T.Vector2(); R.getDrawingBufferSize(b); post.size(b.x, b.y); cam.aspect = w / h; cam.fov = w < h ? 52 : 35; cam.updateProjectionMatrix(); fx.U.px.value = b.y / 2 / Math.tan(cam.fov * Math.PI / 360); ov.width = w * k; ov.height = h * k; oc.setTransform(k, 0, 0, k, 0, 0); OW = w; OH = h; }
+  addEventListener("resize", () => { size(); if (paused && race) draw(1, 0); });
+
+  // ===== 表示 =====
+  const map = $("map"), mc = map.getContext("2d"), B = (() => { const a = [1e9, -1e9, 1e9, -1e9]; for (let i = 0; i < tr.N; i++) { a[0] = Math.min(a[0], tr.x[i]); a[1] = Math.max(a[1], tr.x[i]); a[2] = Math.min(a[2], tr.z[i]); a[3] = Math.max(a[3], tr.z[i]); } return a; })(), mk = Math.min(156 / (B[1] - B[0]), 116 / (B[3] - B[2])), mp = (x, z) => [88 + (x - (B[0] + B[1]) / 2) * mk, 68 + (z - (B[2] + B[3]) / 2) * mk];
+  const mbg = document.createElement("canvas"); mbg.width = 352; mbg.height = 272; { const c = mbg.getContext("2d"); c.scale(2, 2); for (const [w, k] of [[9, "rgba(0,0,0,.45)"], [5.5, "#f3efe2"]]) { c.beginPath(); for (let i = 0; i <= tr.N; i += 3) c.lineTo(...mp(tr.x[i % tr.N], tr.z[i % tr.N])); c.closePath(); c.lineWidth = w; c.strokeStyle = k; c.lineJoin = "round"; c.stroke(); } const p = mp(tr.x[0], tr.z[0]); c.fillStyle = "#d2302c"; c.fillRect(p[0] - 1.5, p[1] - 5, 3, 10); }
+  const P3 = new T.Vector3(), scr = (x, y, z) => { P3.set(x, y, z).project(cam); return P3.z < 1 ? [(P3.x + 1) / 2 * OW, (1 - P3.y) / 2 * OH] : null; };
+  let listT = 0, key = "";
+  function hud(dt) {
+    $("spd").textContent = Math.round(me.dead > 0 ? 0 : me.speed * 3.4); $("bat").style.width = me.battery + "%"; $("batbox").className = me.boosting ? "use" : me.drift || me.draft > 0.3 ? "charge" : ""; $("hp").style.width = Math.max(0, me.hp) + "%"; $("hp").className = me.hp < 32 ? "low" : "";
+    $("lapt").textContent = fmt(Math.max(0, me.fin || race.t)); $("lapn").textContent = mode === "race" ? `${Math.min(race.laps, Math.max(1, me.laps.length + 1))}/${race.laps}` : me.laps.length + 1; $("rank").textContent = me.rank + 1; $("rk").style.visibility = mode === "race" ? "" : "hidden";
+    const it = me.item && G.ITEMS3[me.item], ks = it ? me.item : ""; if (ks !== key) { key = ks; $("item").className = it ? "on" : ""; $("item").style.setProperty("--c", it ? it.c : ""); $("itn").textContent = it ? it.jp : "アイテムなし"; $("itd").textContent = it ? it.d : ""; }
+    if ((listT -= dt) <= 0) { listT = 0.25; if (shown) table(); $("list").innerHTML = mode === "race" ? race.order.map((c, i) => `<li class="${c === me ? "me" : ""}${c.dead > 0 ? " out" : ""}">${i + 1}<i style="background:${views[c.id].main}"></i>${c.name}<em>${c.kos ? "撃破" + c.kos : ""}</em></li>`).join("") : ""; }
+    if (race.t < 0) $("count").textContent = race.t > -3 ? Math.ceil(-race.t) : ""; else if (goT > 0 && (goT -= dt) <= 0) $("count").textContent = "";
+    mc.setTransform(1, 0, 0, 1, 0, 0); mc.clearRect(0, 0, 352, 272); mc.drawImage(mbg, 0, 0); mc.scale(2, 2); const dot = (c, k, r) => { const p = mp(c.x, c.z); mc.fillStyle = "#14161b"; mc.beginPath(); mc.arc(p[0], p[1], r + 1.5, 0, 7); mc.fill(); mc.fillStyle = k; mc.beginPath(); mc.arc(p[0], p[1], r, 0, 7); mc.fill(); }; for (const c of race.cars) if (c !== me && c.dead <= 0) dot(c, views[c.id].main, 2.6); dot(me, "#ffd64a", 4);
+    // 車の上の印：自分は▼、相手は残りのボディ
+    oc.clearRect(0, 0, OW, OH); for (const c of race.cars) { if (c.dead > 0) continue; const p = views[c.id].root.position, q = scr(p.x, p.y + 1.15, p.z); if (!q || q[0] < -30 || q[0] > OW + 30 || q[1] < -20 || q[1] > OH + 20) continue; if (c === me) { oc.fillStyle = "#ffd64a"; oc.strokeStyle = "#14161b"; oc.lineWidth = 3; oc.beginPath(); oc.moveTo(q[0] - 8, q[1] - 15); oc.lineTo(q[0] + 8, q[1] - 15); oc.lineTo(q[0], q[1] - 3); oc.closePath(); oc.stroke(); oc.fill(); } else { oc.fillStyle = "#14161bcc"; oc.fillRect(q[0] - 19, q[1] - 9, 38, 7); oc.fillStyle = c.hp < 32 ? "#ff4a3a" : "#62d26f"; oc.fillRect(q[0] - 17.5, q[1] - 7.5, 35 * c.hp / 100, 4); } }
+    oc.textAlign = "center"; oc.lineJoin = "round"; for (const o of pops) { o.t -= dt; const q = scr(o.x, o.y + (0.8 - o.t) * 1.6, o.z); if (!q) continue; oc.globalAlpha = Math.min(1, o.t * 3); oc.font = `italic 900 ${17 + Math.min(16, o.s * 0.5)}px sans-serif`; oc.lineWidth = 4; oc.strokeStyle = "#14161b"; oc.strokeText(o.s, q[0], q[1]); oc.fillStyle = o.c; oc.fillText(o.s, q[0], q[1]); } oc.globalAlpha = 1; for (let i = pops.length; i--;) if (pops[i].t <= 0) pops.splice(i, 1);
+    if (msgT > 0 && (msgT -= dt) <= 0) $("msg").className = "hud";
+  }
+  function results() {
+    if (shown || mode !== "race") return; shown = true; const q = race.results(), i = q.findIndex(x => x.human), my = q[i]; $("rh").textContent = i === 0 ? "優勝！" : `${i + 1}位`; $("rs").textContent = `撃破 ${my.kos}回・撃破された ${my.outs}回・ベストラップ ${fmt(my.best)}`;
+    table(); $("res").hidden = false; $("again2").focus();
+  }
+  function table() {
+    const q = race.results(); $("rt").innerHTML = "<tr><th>順位</th><th>マシン</th><th>タイム</th><th>ベスト</th><th>撃破</th></tr>" + q.map(x => `<tr class="${x.human ? "me" : ""}"><td>${x.rank + 1}</td><td>${x.human ? "あなた（" + G.CAR_JP[x.model] + "）" : x.name}</td><td>${x.time ? fmt(x.time) : "走行中"}</td><td>${fmt(x.best)}</td><td>${x.kos}</td></tr>`).join("");
+  }
+
+  // ===== 設定 =====
+  const OPT = { level: [[0, "やさしい"], [1, "ふつう"], [2, "つよい"]], cam: [["fixed", "向き固定で追う"], ["course", "コースに合わせて回る"]], ctrl: [["rc", "ラジコン式（左右に切る）"], ["dir", "行きたい方向へ倒す"]], assist: [[0, "なし"], [1, "弱"], [2, "強"]], auto: [[0, "手動"], [1, "自動"]], quality: [["auto", "自動"], ["high", "高"], ["mid", "中"], ["low", "低"]], dist: [[0.7, "近い"], [1, "標準"], [1.35, "遠い"]] };
+  $("car").innerHTML = G.CAR_JP.map((n, i) => `<option value="${i}">${n}</option>`).join(""); $("car").value = cfg.car; const again = () => { begin(mode); draw(1, 0); $("go").hidden = true; }; $("car").onchange = (e) => { cfg.car = +e.target.value; cfg.color = ""; save(); paint(); again(); };
+  const COL = ["", "#c30f18", "#e87a1c", "#e8b81e", "#1c8a45", "#1f86bd", "#1f3d9a", "#7a3cae", "#e07aa8", "#f2f2ef", "#1a1b20"]; $("cols").innerHTML = COL.map(c => `<button data-c="${c}" aria-label="${c ? "色 " + c : "実車の色"}" style="background:${c || "linear-gradient(135deg,#d33,#eee 50%,#36c)"}"></button>`).join("");
+  $("cols").onclick = (e) => { const b = e.target.closest("button"); if (b) { cfg.color = b.dataset.c; save(); paint(); again(); } };
+  for (const k in OPT) { const e = $("o_" + k); e.innerHTML = OPT[k].map(([v, t]) => `<button data-v="${v}">${t}</button>`).join(""); e.onclick = (ev) => { const b = ev.target.closest("button"); if (!b) return; cfg[k] = isNaN(b.dataset.v) ? b.dataset.v : +b.dataset.v; save(); paint(); if (k === "quality") setQuality(cfg.quality === "auto" ? "high" : cfg.quality); if (k === "level") again(); focusOK = false; draw(1, 0); }; }
+  function paint() { for (const k in OPT) for (const b of $("o_" + k).children) b.className = String(cfg[k]) === b.dataset.v ? "on" : ""; for (const b of $("cols").children) b.className = b.dataset.c === cfg.color ? "on" : ""; }
+  function menu(on) { paused = on; $("menu").hidden = !on; G.input3.flush(); if (on) { paint(); ($("go").hidden ? $("start") : $("go")).focus(); } else $("gl").focus(); }
+  const play = (m) => { begin(m); $("go").hidden = false; menu(false); }; $("start").onclick = () => play("race"); $("solo").onclick = () => play("solo"); $("go").onclick = () => menu(false); $("gear").onclick = () => menu(true); $("again2").onclick = () => play("race"); $("tomenu").onclick = () => { $("res").hidden = true; again(); menu(true); };
+
+  // ===== タッチ =====
+  const tc = G.input3.touch; function useTouch() { if (tc.on) return; tc.on = true; cfg.auto = 1; $("pad").hidden = false; document.body.classList.add("touch"); }
+  addEventListener("touchstart", useTouch, { once: true, passive: true });
+  { const s = $("tsteer"); let id = null, x0 = 0, y0 = 0; s.addEventListener("pointerdown", e => { id = e.pointerId; x0 = e.clientX; y0 = e.clientY; s.setPointerCapture(id); }); s.addEventListener("pointermove", e => { if (e.pointerId === id) { tc.steer = Math.max(-1, Math.min(1, (e.clientX - x0) / 62)); tc.dy = Math.max(-1, Math.min(1, (y0 - e.clientY) / 62)); } }); const up = e => { if (e.pointerId === id) { id = null; tc.steer = tc.dy = 0; } }; s.addEventListener("pointerup", up); s.addEventListener("pointercancel", up);
+    for (const [b, k] of [["tbrk", "brk"], ["tbst", "boost"]]) { $(b).addEventListener("pointerdown", e => { tc[k] = 1; $(b).setPointerCapture(e.pointerId); }); for (const n of ["pointerup", "pointercancel"]) $(b).addEventListener(n, () => { tc[k] = 0; }); } $("ttck").addEventListener("pointerdown", () => { G.input3.once.tackle = true; }); $("titm").addEventListener("pointerdown", () => { G.input3.once.item = true; }); }
+
+  // ===== 起動 =====
+  begin("race"); setQuality(cfg.quality === "auto" ? "high" : cfg.quality); paint();
+  let lastT = 0, fpsT = 0, fpsN = 0, slow = 0;
+  function loop(t) {
+    requestAnimationFrame(loop); const dt = Math.min(0.1, (t - lastT) / 1000 || 0); lastT = t; const I = G.input3;
+    if (I.pressed("Escape") || I.padPressed(9)) { if (!$("res").hidden) $("tomenu").click(); else if (!paused || !$("go").hidden) menu(!paused); } fpsT += dt; fpsN++;
+    if (fpsT > 1) { const f = fpsN / fpsT; $("fps").textContent = Math.round(f) + " コマ/秒・画質" + { high: "高", mid: "中", low: "低" }[lvName]; fpsT = fpsN = 0; if (!paused && cfg.quality === "auto" && document.hasFocus()) { slow = f < 48 ? slow + 1 : 0; if (slow >= 3 && lvName !== "low") { slow = 0; setQuality(lvName === "high" ? "mid" : "low"); } } }
+    if (paused) return;
+    if ((I.pressed("KeyR") || I.padPressed(8)) && me.dead <= 0 && race.t > 0) race.respawn(me, true); if (I.pressed("KeyV")) { cfg.cam = cfg.cam === "course" ? "fixed" : "course"; focusOK = false; save(); }
+    const inp = I.read(dt, cfg.auto); if (freeze > 0) freeze -= dt; else { acc += dt; let first = true; while (acc >= 2 * DT) { acc -= 2 * DT; sim(Object.assign({}, inp, { tackle: first && I.once.tackle, item: first && I.once.item })); if (first) I.once.tackle = I.once.item = false; first = false; } } draw(Math.min(1, acc / (2 * DT)), dt);
+  }
+  if (!SHOT) { menu(true); draw(1, 0); requestAnimationFrame(loop); } else paused = false;
+  // 確認用：時間を手で進める
+  G.dev = { me: () => me, race: () => race, tr, cfg, begin, setQuality, menu, results, R, post, run(n, f) { for (let i = 0; i < n; i++) { const a = f ? f(me, i) : null, A = a || Object.assign(G.autoDrive(me, tr, 0.98), {}); if (!a && me.battery > 40 && A.tight < 0.03) A.boost = true; sim(A); race.cars.forEach((c, k) => views[k].update(c, 1, 1 / 60)); rv.update(1 / 60, views); fx.update(1 / 60); camera(1 / 60); hud(1 / 60); } }, draw: () => draw(1, 0) };
+})(window.GAME);

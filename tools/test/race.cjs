@@ -1,0 +1,21 @@
+// レースの試験：node tools/test/race.cjs [回数] （描画なし）
+globalThis.GAME = {}; const G = globalThis.GAME, R = __dirname + "/../../"; require("vm").runInThisContext(require("fs").readFileSync(R + "src/data/cars.js", "utf8"));
+for (const f of ["data/courses.js", "sim/track.js", "sim/car.js", "sim/driver.js", "sim/race.js"]) require(R + "game/" + f);
+const dt = 1 / 120, n = +process.argv[2] || 24; let bad = 0; const ok = (c, m) => { console.log((c ? "OK  " : "NG  ") + m); if (!c) bad++; };
+const tr = new G.Track3(G.COURSES3D[0]), sum = { t: [], gap: [], ko: 0, spin: 0, slam: 0, stuck: 0, fin: 0, use: {}, type: {}, place: {}, dmg: {}, lead: 0, wall: 0, tack: 0, hit: 0 };
+function play(seed, level) {
+  const cars = G.makeRivals(6, level == null ? 1 : level, seed), r = new G.Race3({ track: tr, laps: 3, seed, cars }); let lead = -1;
+  for (let k = 0; k < 120 * 240 && !r.over; k++) { r.step({}, dt); for (const e of r.ev) { if (e[0] === "ko") sum.ko++; if (e[0] === "spin") sum.spin++; if (e[0] === "tackle") sum.tack++; if (e[0] === "hurt") { sum.dmg[e[4]] = (sum.dmg[e[4]] || 0) + e[2]; if (e[4] === "slam") sum.slam++; if (e[4] === "tackle") sum.hit++; } if (e[0] === "use") sum.use[e[2]] = (sum.use[e[2]] || 0) + 1; if (e[0] === "respawn") sum.stuck++; if (e[0] === "car" && e[2][0] === "wall") sum.wall++; } r.ev.length = 0; if (r.t > 5 && r.order[0].id !== lead) { lead = r.order[0].id; sum.lead++; } }
+  return r;
+}
+const t0 = Date.now(); for (let s = 1; s <= n; s++) { const r = play(s), q = r.results(); sum.fin += q.filter(x => x.time).length; sum.t.push(q[0].time); sum.gap.push((q[5].time || 200) - q[0].time); q.forEach(x => { const t = r.cars[x.id].ai.type; (sum.type[t] = sum.type[t] || []).push(x.rank + 1); }); }
+const av = (a) => a.reduce((s, v) => s + v, 0) / a.length;
+console.log(`${n}レース（計算 ${((Date.now() - t0) / 1000).toFixed(1)}秒） 1位の平均 ${av(sum.t).toFixed(1)}秒  1位と6位の差 ${av(sum.gap).toFixed(1)}秒`);
+console.log(`1レースあたり：撃破 ${(sum.ko / n).toFixed(1)} スピン ${(sum.spin / n).toFixed(1)} タックル ${(sum.tack / n).toFixed(1)}（命中 ${(sum.hit / n).toFixed(1)}） 柵へ押し込み ${(sum.slam / n).toFixed(1)} 先頭交代 ${(sum.lead / n).toFixed(1)} 立ち往生 ${((sum.stuck - sum.ko) / n).toFixed(2)}`);
+console.log("ダメージの内訳", Object.entries(sum.dmg).map(([k, v]) => k + " " + (v / n | 0)).join("  ")); console.log("アイテム", Object.entries(sum.use).map(([k, v]) => k + " " + (v / n).toFixed(1)).join("  ")); console.log("性格別の平均順位", Object.entries(sum.type).map(([k, v]) => k + " " + av(v).toFixed(2)).join("  "));
+ok(sum.fin === n * 6, `全車完走 ${sum.fin}/${n * 6}`); ok((sum.stuck - sum.ko) / n < 0.5, "立ち往生がほぼない"); ok(sum.ko / n > 1 && sum.ko / n < 9, "撃破の回数がほどよい（1〜9）"); ok(Object.values(sum.type).every(v => av(v) > 2.4 && av(v) < 4.6), "性格による有利・不利が極端でない"); ok(sum.lead / n > 2, "先頭争いがある");
+{ const a = play(77).results(), b = play(77).results(); ok(JSON.stringify(a) === JSON.stringify(b), "同じ種なら同じレース"); }
+{ // 当てる場所ごとの結果
+  const one = (lon, tack, from) => { const mk = (id) => ({ id, spec: G.carSpec({ speed: 6, accel: 6, brake: 5, offroad: 6, attack: 6, durability: 6, handling: 6 }) }), r = new G.Race3({ track: tr, seed: 5, cars: [mk(0), mk(1)] }); r.t = 0.01; const [a, v] = r.cars, s = 30; G.placeCar(v, tr, s, 0.5); if (from === "side") G.placeCar(a, tr, s + lon, -1.3); else G.placeCar(a, tr, s - 1.9, 0.5); for (const c of [a, v]) { c.vx = Math.sin(c.yaw) * 14; c.vz = Math.cos(c.yaw) * 14; c.speed = 14; c.battery = 100; } const log = [], x0 = v.loc.lat; for (let k = 0; k < 70; k++) { r.step([{ steer: 0, thr: 1, brk: 0, tackle: k === 0 && tack, tackSteer: from === "side" ? 1 : 0 }, { steer: 0, thr: 1, brk: 0 }], dt); for (const e of r.ev) if (["spin", "hurt"].includes(e[0]) && e[1] === 1) log.push(e[0] + (e[0] === "hurt" ? e[2].toFixed(0) : "")); r.ev.length = 0; } return { log: log.join(","), push: v.loc.lat - x0, dv: v.speed }; };
+  const rear = one(-0.55, true, "side"), mid = one(0.35, true, "side"), back = one(0, true, "back"), slow = one(0.35, false, "side"); console.log("  横から後ろ寄り", rear, "\n  横から前寄り", mid, "\n  真後ろ", back); ok(rear.log.includes("spin") && !mid.log.includes("spin") && !back.log.includes("spin"), "後ろ寄りに当てたときだけスピン"); ok(mid.push > 0.9, "横から前寄りに当てると押し出せる " + mid.push.toFixed(1) + "u"); ok(back.dv > 14.5, "後ろから当てると突き飛ばす"); ok(!slow.log, "並んで走るだけではダメージなし"); }
+process.exit(bad ? 1 : 0);

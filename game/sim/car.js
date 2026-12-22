@@ -8,13 +8,15 @@
   const T = G.TUNING = {
     gravity: 21, brake: 24, coast: 2.6, minRadius: 3.0, steerRate: 9, yawResponse: 13, latDamp: 13,
     driftStartSpeed: 7, driftScrub: 7.5, driftCharge: 5.2, boostUse: 27, boostTop: 1.3, boostAcc: 1.9, cornerScrub: 3.2, airYaw: 1.5,
+    tackCost: 16, tackTime: 0.24, tackSide: 8.6, tackPush: 5.5, tackWait: 0.55, spinTime: 0.85,
   };
   // 性能（1〜9）→ 走りの数値
   G.carSpec = function (d) {
-    return { vmax: 15.2 + d.speed * 0.26, acc: 9.2 + d.accel * 0.62, brake: 0.8 + d.brake * 0.04, rough: 0.35 + d.offroad * 0.065, grip: 17.5 + d.handling * 0.85, drift: 21.5 + d.handling * 0.7, weight: 0.8 + d.durability * 0.05 };
+    return { vmax: 15.2 + d.speed * 0.26, acc: 9.2 + d.accel * 0.62, brake: 0.8 + d.brake * 0.04, rough: 0.35 + d.offroad * 0.065, grip: 17.5 + d.handling * 0.85, drift: 21.5 + d.handling * 0.7, weight: 0.8 + d.durability * 0.05, power: 0.8 + d.attack * 0.035 };
   };
   G.newCar = function (spec) {
     return { spec, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, om: 0, steer: 0, drift: 0, B: 0, driftT: 0, driftLen: 0, ground: true, air: 0, battery: 40, boosting: false, surf: "dirt",
+      hp: 100, inv: 0, shove: 0, spinT: 0, spinDir: 0, jam: 0, flat: 0, tackT: 0, tackDir: 0, tackCd: 0, free: 0, draft: 0, rubber: 1, shield: 0, dead: 0, clock: 0,
       loc: { i: 0, s: 0, lat: 0 }, prog: 0, lap: 0, pitch: 0, roll: 0, slope: 0, side: 0, bank: 0, speed: 0, u: 0, slip: 0, phi: 0, bump: 0, ev: [] };
   };
   G.placeCar = function (c, tr, s, lat) {
@@ -23,20 +25,35 @@
     tr.locate(c.x, c.z, null, c.loc);
   };
 
+  // タックル：ハンドルを切っていれば横へ体当たり、まっすぐなら前へ突進。バッテリーを使う
+  G.tackle = function (c, steer) {
+    if (!c.ground || c.tackT > 0 || c.tackCd > 0 || c.spinT > 0 || c.battery < T.tackCost || c.speed < 3) return false;
+    c.battery -= T.tackCost; c.tackT = T.tackTime; c.tackCd = T.tackTime + T.tackWait; c.tackDir = Math.abs(steer) > 0.25 ? Math.sign(steer) : 0; c.drift = 0;
+    if (!c.tackDir) { c.vx += Math.sin(c.yaw) * T.tackPush; c.vz += Math.cos(c.yaw) * T.tackPush; }
+    c.ev.push(["tackle", c.tackDir]); return true;
+  };
+
   // inp: { thr 0〜1, brk 0〜1, steer -1〜1（右が正）, boost }
   G.stepCar3 = function (c, inp, tr, dt) {
+    // 受けた影響の残り時間：shove=押されて踏ん張れない spinT=スピン jam=混信 flat=パンク free=タダのブースト
+    c.clock += dt; for (const k of ["inv", "shove", "spinT", "jam", "flat", "tackT", "tackCd", "free", "shield"]) if (c[k] > 0) c[k] = Math.max(0, c[k] - dt);
+    if (c.jam > 0) inp = Object.assign({}, inp, { steer: Math.max(-1, Math.min(1, inp.steer * 0.5 + Math.sin(c.clock * 11) * 0.3)) });
+    if (c.spinT > 0) inp = { thr: 0, brk: 0, steer: 0, boost: false };
     const S = c.spec, sf = G.SURFACES[c.surf] || G.SURFACES.dirt, rough = (k) => k >= 1 ? k : k + (1 - k) * (S.rough - 0.35) * 0.9;   // 悪路に強い車は落ち込みが小さい
     c.steer += Math.max(-T.steerRate * dt, Math.min(T.steerRate * dt, inp.steer - c.steer));
     let sy = Math.sin(c.yaw), cy = Math.cos(c.yaw), u = c.vx * sy + c.vz * cy, w = -c.vx * cy + c.vz * sy;   // u=前後 w=右への横すべり
     const v = Math.hypot(c.vx, c.vz);
-    c.boosting = !!inp.boost && c.battery > 0 && (c.boosting || c.battery > 6) && inp.thr > 0.1;
-    if (c.boosting) c.battery = Math.max(0, c.battery - T.boostUse * dt);
-    const vmax = S.vmax * rough(sf.v) * (c.boosting ? T.boostTop : 1), acc = S.acc * rough(sf.a) * (c.boosting ? T.boostAcc : 1), grip = rough(sf.g) * (1 + c.bank * 0.35);
+    c.boosting = c.free > 0 || (!!inp.boost && c.battery > 0 && (c.boosting || c.battery > 6) && inp.thr > 0.1);
+    if (c.boosting && c.free <= 0) c.battery = Math.max(0, c.battery - T.boostUse * dt);
+    const vmax = S.vmax * c.rubber * (1 + 0.055 * c.draft) * (c.flat > 0 ? 0.72 : 1) * rough(sf.v) * (c.boosting ? T.boostTop : 1), acc = S.acc * (1 + 0.2 * c.draft) * rough(sf.a) * (c.boosting ? T.boostAcc : 1), grip = rough(sf.g) * (1 + c.bank * 0.35) * (c.flat > 0 ? 0.6 : 1);
     const push = (sp) => sp < vmax ? inp.thr * acc * (1 - (Math.max(0, sp) / vmax) ** 2) : -Math.min(9, (sp - vmax) * 2.4);
 
-    if (c.ground) {
+    if (c.ground && c.spinT > 0) {                               // スピン：くるっと1回転しながらすべる
+      c.drift = 0; c.yaw += c.spinDir * (Math.PI * 2 / T.spinTime) * dt; c.om = 0;
+      const k = Math.max(0, 1 - 0.95 * dt); c.vx *= k; c.vz *= k;
+    } else if (c.ground) {
       // ドリフトの開始
-      if (!c.drift && inp.brk > 0.3 && Math.abs(c.steer) > 0.35 && u > T.driftStartSpeed) { c.drift = Math.sign(c.steer); c.driftT = 0; c.driftLen = 0; c.B = 0; c.rel = 0; c.phi = Math.atan2(c.vx, c.vz); c.ev.push("drift"); }
+      if (!c.drift && c.tackT <= 0 && c.shove <= 0 && inp.brk > 0.3 && Math.abs(c.steer) > 0.35 && u > T.driftStartSpeed) { c.drift = Math.sign(c.steer); c.driftT = 0; c.driftLen = 0; c.B = 0; c.rel = 0; c.phi = Math.atan2(c.vx, c.vz); c.ev.push("drift"); }
       if (c.drift) {
         const d = c.drift, st = c.steer * d;
         c.driftT += dt;
@@ -51,7 +68,7 @@
         c.battery = Math.min(100, c.battery + gain);
         // 終わり：遅くなった・逆にハンドルを切った・しばらくハンドルを戻した（一瞬ゆるめただけでは切れない）
         c.rel = st < 0.12 && inp.brk < 0.3 ? (c.rel || 0) + dt : 0;
-        if (nv < 5.5 || c.rel > 0.2 || (st < -0.35 && c.driftT > 0.12)) { c.drift = 0; c.ev.push("driftEnd"); }
+        if (nv < 5.5 || c.shove > 0.05 || c.rel > 0.2 || (st < -0.35 && c.driftT > 0.12)) { c.drift = 0; c.ev.push("driftEnd"); }
       } else {
         let a = push(u);
         if (inp.thr < 0.05 && Math.abs(u) > 0.05) a = -Math.sign(u) * Math.min(Math.abs(u) / dt, T.coast * sf.drag);
@@ -61,7 +78,8 @@
         u += a * dt;
         const A = S.grip * grip, lim = Math.min(Math.abs(u) / T.minRadius, A / Math.max(1, Math.abs(u))), want = c.steer * lim * Math.sign(u || 1);
         c.om += (want - c.om) * Math.min(1, T.yawResponse * dt);
-        w -= Math.sign(w) * Math.min(Math.abs(w), Math.min(Math.abs(w) * T.latDamp, A * 2.2) * dt);
+        if (c.tackT > 0 && c.tackDir) w = c.tackDir * T.tackSide * (0.45 + 0.55 * c.tackT / T.tackTime);                    // 横タックル中
+        else w -= Math.sign(w) * Math.min(Math.abs(w), Math.min(Math.abs(w) * T.latDamp, A * 2.2) * (c.shove > 0 ? 0.13 : 1) * dt);   // 押された直後は横へすべる
         // 車が回った分、速度の向きも一緒に回る（グリップしている間）
         c.yaw -= c.om * dt; sy = Math.sin(c.yaw); cy = Math.cos(c.yaw);
         c.vx = sy * u - cy * w; c.vz = cy * u + sy * w;
@@ -88,7 +106,7 @@
         const keep = 1 - Math.min(0.4, vn * 0.035) - 0.35 * dt; c.vx *= keep; c.vz *= keep;
         // 車の向きを柵に沿わせる
         const along = Math.atan2(L.tx, L.tz), back = Math.cos(c.yaw - along) < 0, diff = G.wrapPi((back ? along + Math.PI : along) - c.yaw);
-        c.yaw += diff * Math.min(1, vn * 0.06);
+        c.yaw += diff * Math.min(1, vn * 0.06) * Math.max(0, Math.min(1, (v - 5) / 5));   // 遅いときは沿わせない（ハンドルで抜け出せるように）
         if (vn > 1.2) c.ev.push(["wall", vn, sd]);
         if (vn > 4) c.drift = 0;
       }

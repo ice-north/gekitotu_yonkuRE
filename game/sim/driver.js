@@ -1,17 +1,64 @@
-// game/sim/driver.js - 自動運転（お手本の車・試験用）。先の曲がり具合から出してよい速さを決めて走る
+// game/sim/driver.js - CPUの走り。コースごとに走行ラインを1回だけ計算し、曲がり具合から出してよい速さを決める
+//   性格： run=逃げ（きれいに速く走る） hunt=差し（後ろについて直線で抜く） smash=壊し屋（体当たりを狙う） solid=堅実（無理をしない）
 (function (G) {
-  G.autoDrive = function (c, tr, skill) {
-    const v = Math.max(3, c.speed || 0), S = c.spec, k = skill || 1, L = c.loc;
-    // ラインどり：カーブの内側へ寄る
-    const ahead = 2.5 + v * 0.34, kA = tr.lerpAt(tr.curv, L.s + ahead * 1.1), half = tr.lerpAt(tr.half, L.s + ahead);
-    const lat = Math.max(-1, Math.min(1, kA * 16)) * (half - 1.5) * 0.75, p = tr.at(L.s + ahead, lat);
-    const err = G.wrapPi(c.yaw - Math.atan2(p.x - c.x, p.z - c.z));
-    let vt = 99;
-    for (let d = 2; d < 24; d += 2) {
-      const kk = Math.abs(tr.lerpAt(tr.curv, L.s + d)); if (kk < 0.02) continue;
-      const vc = Math.sqrt(S.grip * 0.98 / kk) * k; vt = Math.min(vt, Math.sqrt(vc * vc + 2 * 15 * Math.max(0, d - 3)));
+  const cl = (v, a, b) => Math.max(a, Math.min(b, v));
+  // 走行ライン：道幅の中で曲がりがゆるくなるように、横位置を少しずつならす
+  G.racingLine = function (tr) {
+    if (tr.line) return tr.line;
+    const N = tr.N, lat = new Float64Array(N), I = tr.I, X = (i) => tr.x[i] - tr.tz[i] * lat[i], Z = (i) => tr.z[i] + tr.tx[i] * lat[i];
+    for (const st of [16, 8, 4, 2]) for (let it = 0; it < 260; it++) for (let i = 0; i < N; i++) {
+      const a = I(i - st), b = I(i + st), mx = (X(a) + X(b)) / 2 - tr.x[i], mz = (Z(a) + Z(b)) / 2 - tr.z[i], lim = tr.half[i] - 1.15, want = -mx * tr.tz[i] + mz * tr.tx[i];
+      lat[i] = cl(lat[i] + (want - lat[i]) * 0.55, -lim, lim);
     }
-    const sharp = Math.abs(tr.lerpAt(tr.curv, L.s + 3)) > 0.085, st = Math.max(-1, Math.min(1, err * 2.6));
-    return { vt, err, steer: st, thr: v < vt ? 1 : 0, brk: v > vt + 1.5 || (sharp && !c.drift && v > 9 && Math.abs(st) > 0.45) ? 1 : 0, boost: Math.abs(tr.lerpAt(tr.curv, L.s + 8)) < 0.03 && Math.abs(err) < 0.15 && c.battery > 35 };
+    const curv = new Float64Array(N);
+    for (let i = 0; i < N; i++) { const a = I(i - 3), b = I(i + 3), d1 = Math.atan2(X(i) - X(a), Z(i) - Z(a)), d2 = Math.atan2(X(b) - X(i), Z(b) - Z(i)), l = (Math.hypot(X(i) - X(a), Z(i) - Z(a)) + Math.hypot(X(b) - X(i), Z(b) - Z(i))) / 2; curv[i] = -G.wrapPi(d2 - d1) / l; }
+    const sm = curv.map((_, i) => { let s = 0; for (let k = -2; k <= 2; k++) s += curv[I(i + k)]; return s / 5; });
+    return tr.line = { lat, curv: sm };
+  };
+  // skill＝速さの余裕（1で限界近く）  off＝ラインからずらす量（よける・狙う）
+  G.autoDrive = function (c, tr, skill, off) {
+    const v = Math.max(3, c.speed || 0), S = c.spec, k = skill || 1, L = c.loc, ln = G.racingLine(tr), ahead = 2.6 + v * 0.3;
+    const lim = tr.lerpAt(tr.half, L.s + ahead) - 0.7, p = tr.at(L.s + ahead, cl(tr.lerpAt(ln.lat, L.s + ahead) + (off || 0), -lim, lim));
+    const err = G.wrapPi(c.yaw - Math.atan2(p.x - c.x, p.z - c.z)) + (c.drift ? c.drift * c.B : 0), gk = (G.SURFACES[c.surf] || {}).g || 1;
+    let vt = 99, tight = 0;
+    for (let d = 1; d < 26; d += 1.5) { const kk = Math.abs(tr.lerpAt(ln.curv, L.s + d)); if (d < 9) tight = Math.max(tight, kk); if (kk < 0.015) continue; const vc = Math.sqrt(S.grip * gk * 0.97 / kk) * k; vt = Math.min(vt, Math.sqrt(vc * vc + 2 * 15 * Math.max(0, d - 2))); }
+    const now = tr.lerpAt(ln.curv, L.s + 3.5); let steer = cl(err * 2.6, -1, 1), brk = v > vt + 1.3 ? 1 : 0, thr = v < vt ? 1 : 0;
+    if (c.drift) { steer = cl(c.drift * 0.12 + err * 1.6, -1, 1); thr = 1; brk = v > vt + 5 ? 1 : 0; }
+    else if (k > 0.9 && Math.abs(now) > 0.078 && v > 10.5 && v < 17.5 && Math.sign(err) === Math.sign(now) && Math.abs(err) > 0.1 && c.battery < 92) { steer = Math.sign(now); brk = 1; thr = 1; }     // きついカーブはドリフトで充電
+    return { vt, err, tight, steer, thr, brk, boost: tight < 0.03 && Math.abs(err) < 0.16 };
+  };
+
+  const TYPES = {
+    run: { boostAt: 24, avoid: 1.25, tack: 0.12, aim: 0, keep: 18 }, hunt: { boostAt: 46, avoid: 0.8, tack: 0.4, aim: 0.25, keep: 20 },
+    smash: { boostAt: 58, avoid: 0.15, tack: 1, aim: 0.85, keep: 16 }, solid: { boostAt: 38, avoid: 1.5, tack: 0.06, aim: 0, keep: 40 },
+  };
+  G.AI_TYPES = TYPES;
+  // 1台ぶんの判断。race から周りの車・置き物を見て、操作を返す
+  G.aiThink = function (c, race) {
+    const tr = race.tr, A = c.ai, T = TYPES[A.type], L = c.loc, ln = G.racingLine(tr), line = tr.lerpAt(ln.lat, L.s + 5);
+    let off = 0, target = null, tackle = 0;
+    for (const o of race.cars) {
+      if (o === c || o.dead) continue; let d = o.prog - c.prog; d -= Math.round(d / tr.len) * tr.len; if (Math.abs(d) > 11) continue;
+      const side = o.loc.lat - L.lat, rel = c.speed - o.speed;
+      if (d > 0.6 && d < 3 + Math.max(0, rel) * 1.1 + 2.5 && Math.abs(side) < 1.5) off += (side > 0 || (side === 0 && c.id % 2) ? -1 : 1) * (1.7 - Math.abs(side)) * T.avoid * (1 - d / 14);      // 前の車をよけて抜く
+      if (Math.abs(d) < 1.3 && Math.abs(side) < 3.4 && c.battery > T.keep + 16 && o.inv <= 0) {                                    // 並んだら横タックル（後ろ寄りに当てるとスピンを奪える）
+        const good = d > -0.2 && d < 1.2 ? 1 : 0.45, wall = Math.abs(o.loc.lat) > o.loc.half - 1.6 && Math.sign(o.loc.lat) === Math.sign(side) ? 1.5 : 1;
+        if (race.rnd() < T.tack * good * wall * 0.12 * A.mood) tackle = Math.sign(side);
+      }
+      if (T.aim && d > -2.5 && d < 7 && Math.abs(side) < 5 && (!target || Math.abs(d) < target.d)) target = { d: Math.abs(d), o, dd: d };
+    }
+    if (target && c.battery > 28 && Math.abs(tr.lerpAt(tr.curv, L.s + 6)) < 0.06) off += cl(target.o.loc.lat - line, -3, 3) * T.aim * (target.dd > 2 ? 0.8 : 0.45);
+    for (const h of race.traps) { let d = h.prog0 - (c.prog % tr.len + tr.len) % tr.len; if (d < 0) d += tr.len; if (d < 12 && Math.abs(h.lat - (line + off)) < 1.6 && h.lat !== undefined) off += h.lat > line + off ? -1.8 : 1.8; }
+    if (!c.item) for (const b of race.crates) { if (b.t > 0) continue; let d = b.s - L.s; if (d < 0) d += tr.len; if (d < 15 && d > 1 && Math.abs(b.lat - L.lat) < 2.6) { off += cl(b.lat - (line + off), -2, 2) * 0.9; break; } }
+    A.off += (cl(off, -4, 4) - A.off) * 0.16;
+    const a = G.autoDrive(c, tr, A.skill, A.off), gapAhead = c.rank > 0 ? race.order[c.rank - 1].prog - c.prog : 99;
+    const use = c.battery > (T === TYPES.hunt && gapAhead < 9 ? 14 : T.boostAt) || (c.boosting && c.battery > T.keep * 0.6);
+    let item = false;
+    if (c.item) {
+      A.hold += 1 / 30; const n = (lo, hi, w) => race.cars.some(o => { if (o === c || o.dead) return false; const d = o.prog - c.prog; return d > lo && d < hi && Math.abs(o.loc.lat - L.lat) < w; });
+      item = A.hold > 0.7 && (c.item === "screws" ? n(-7, -1, 2.2) : c.item === "band" ? n(2, 13, 1.6) && a.tight < 0.05 : c.item === "shield" ? n(-4, 4, 3) : c.item === "cell" ? c.battery < 45 && a.tight < 0.03 : c.item === "noise" ? n(0, 12, 9) : c.hp < 62);
+      if (A.hold > 9) item = true; if (item) A.hold = 0;
+    }
+    return { steer: a.steer, thr: a.thr, brk: a.brk, boost: a.boost && use && c.speed < a.vt - 1, tackle: tackle !== 0, tackSteer: tackle, item };
   };
 })(typeof window !== "undefined" ? (window.GAME = window.GAME || {}) : globalThis.GAME);
