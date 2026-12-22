@@ -105,22 +105,22 @@ window.GAME = window.GAME || {};
   const HUB = { front: { x: 37, z: 40, w: 13, r: 15.4 }, rear: { x: 45.8, z: -40, w: 17, r: 15.4 } };
   const kitParts = {
     chassis(k) {
-      k.loft("black", [[50, [[12, 8], [13, 18], [0, 18]]], [30, [[15, 6], [15, 18], [0, 18]]], [-30, [[16, 5], [16, 20], [0, 20]]], [-54, [[12, 8], [12, 24], [0, 24]]]]);
-      k.box("black", [0, 21], [8, 19], [31, 48]);                       // 前の車軸の箱
-      k.box("black", [0, 21], [8, 28], [-51, -30]);                     // ギヤボックス
+      k.loft("chassis", [[50, [[12, 8], [13, 18], [0, 18]]], [30, [[15, 6], [15, 18], [0, 18]]], [-30, [[16, 5], [16, 20], [0, 20]]], [-54, [[12, 8], [12, 24], [0, 24]]]]);
+      k.box("chassis", [0, 21], [8, 19], [31, 48]);                       // 前の車軸の箱
+      k.box("chassis", [0, 21], [8, 28], [-51, -30]);                     // ギヤボックス
       k.cyl("cream", "x", [17, -36], 5.5, [21, 22.6]);                  // 横に見えるギヤ
       k.tube("metal", [[0, 15.4, 40], [36, 15.4, 40]], 1.3);            // 車軸
       k.tube("metal", [[0, 15.4, -40], [44, 15.4, -40]], 1.3);
-      k.tube("black", [[12, 20, 46], [24, 19, 42]], 1.6);               // 前のアーム
-      k.tube("black", [[12, 20, 33], [24, 19, 38]], 1.6);
+      k.tube("chassis", [[12, 20, 46], [24, 19, 42]], 1.6);               // 前のアーム
+      k.tube("chassis", [[12, 20, 33], [24, 19, 38]], 1.6);
       // 前バンパー：横いっぱいの細い棒と、それを支える板
-      k.tube("black", [[0, 15.8, 58.5], [40, 16.6, 59.5]], 1.4);
-      k.side("black", [[46, 8], [59, 14.4], [59, 16.4], [46, 11]], [0, 9]);
-      k.tube("black", [[9, 10, 48], [26, 15.6, 58.5]], 1.2);
+      k.tube("chassis", [[0, 15.8, 58.5], [40, 16.6, 59.5]], 1.4);
+      k.side("chassis", [[46, 8], [59, 14.4], [59, 16.4], [46, 11]], [0, 9]);
+      k.tube("chassis", [[9, 10, 48], [26, 15.6, 58.5]], 1.2);
       // 横の三角のガード
-      k.tube("black", [[14, 9, 6], [36, 9, -19]], 1.9);
-      k.tube("black", [[36, 9, -19], [20, 9, -31]], 1.9);
-      k.tube("black", [[20, 22, -18], [36, 9.5, -20]], 1.8);
+      k.tube("chassis", [[14, 9, 6], [36, 9, -19]], 1.9);
+      k.tube("chassis", [[36, 9, -19], [20, 9, -31]], 1.9);
+      k.tube("chassis", [[20, 22, -18], [36, 9.5, -20]], 1.8);
     },
     driver(k, z, y, c) {
       k.box(c.suit || "white", [0, 7], [y - 9, y - 4.5], [z - 4, z + 4]);
@@ -134,6 +134,14 @@ window.GAME = window.GAME || {};
       k.paint(c.spring, (x, yy, zz) => zz > z - 4 && zz < z + 4 && Math.abs(yy - y) < 4 && Math.floor(x / k.VX) % 2 ? c.groove || "dark" : null);
       k.cyl(c.end, "x", [y, z], 3.8, [8.6, 13]);
       k.box("black", [0, 8], [y - 9, y - 3], [z - 3, z]);
+    },
+    // 立った飾りダンパー。a=下 [x,y,z]、b=上
+    shock(k, a, b, spring, cap, r) {
+      r = r || 2.6;
+      k.tube(spring, [a, b], r);
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), u = b.map((v, i) => (v - a[i]) / L);
+      k.paint(spring, (x, y, z) => { const t = (x - a[0]) * u[0] + (y - a[1]) * u[1] + (z - a[2]) * u[2], d = Math.hypot(x - a[0] - u[0] * t, y - a[1] - u[1] * t, z - a[2] - u[2] * t); return d < r + 1 && t > 0 && t < L && Math.floor(t / k.VX) % 2 ? "dark" : null; });
+      if (cap) k.tube(cap, [b.map((v, i) => v - u[i] * 2.6), b], r + 0.3);
     },
     // 前を向いた丸いライト
     light(k, x, y, z, r, face) {
@@ -256,7 +264,7 @@ window.GAME = window.GAME || {};
   }
 
   const BASE = {
-    black: "#24262c", dark: "#131418", rubber: "#33353b", stud: "#393b42", hole: "#33353b", metal: "#8a8d96", chrome: "#a6aab3",
+    black: "#24262c", chassis: "#24262c", dark: "#131418", rubber: "#33353b", stud: "#393b42", hole: "#33353b", metal: "#8a8d96", chrome: "#a6aab3",
     white: "#f1f1ee", cream: "#d8d3bd", silver: "#8b8f99", glass: "#15171c", skin: "#b98a68",
   };
   const cache = {};
@@ -297,8 +305,8 @@ window.GAME = window.GAME || {};
         cache[key] = { body: geo(this.kit(id, vx), G.carDecal.layerOf), front: geo(buildWheel(HUB.front, M.hub || "white", M.slick, (vx || VX0) * 0.75), G.carDecal.hubLayer), rear: geo(buildWheel(HUB.rear, M.hub || "white", M.slick, (vx || VX0) * 0.75), G.carDecal.hubLayer) };
       }
       const g = cache[key], pal = this.palette(id, main);
-      const mat = cache["m" + key] || (cache["m" + key] = G.carDecal.material({ roughness: 0.36, metalness: 0.05, envMapIntensity: 0.55 }, G.carDecal.body(id, pal)));
-      const hk = "w" + (M.hub || "white"), rub = cache[hk] || (cache[hk] = G.carDecal.material({ roughness: 0.62, metalness: 0, envMapIntensity: 0.4 }, G.carDecal.hub(pal[M.hub || "white"])));
+      const mat = cache["m" + key] || (cache["m" + key] = G.carDecal.material(M.gold ? { roughness: 0.27, metalness: 0.6, envMapIntensity: 1.1 } : { roughness: 0.36, metalness: 0.05, envMapIntensity: 0.55 }, G.carDecal.body(id, pal)));
+      const hk = "w" + (M.spoke ? "s" : ""), rub = cache[hk] || (cache[hk] = G.carDecal.material({ roughness: 0.62, metalness: 0, envMapIntensity: 0.4 }, G.carDecal.hub(M.spoke)));
       const car = new T.Group(), body = new T.Mesh(g.body, mat), wheels = [];
       body.castShadow = body.receiveShadow = true;
       car.add(body);

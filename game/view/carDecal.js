@@ -36,6 +36,15 @@
         for (const s of [1, -1]) for (let i = 0; i < 4; i++) { c.beginPath(); c.moveTo(p[0] + s * W * 0.16, p[1] + H * (i * 0.3 - 0.35)); c.quadraticCurveTo(p[0] + s * W * 0.7, p[1] + H * (i * 0.35 - 1.1), p[0] + s * W * (1 - i * 0.14), p[1] + H * (i * 0.42 - 0.9)); c.quadraticCurveTo(p[0] + s * W * 0.6, p[1] + H * (i * 0.42 - 0.1), p[0] + s * W * 0.16, p[1] + H * (i * 0.3 - 0.05)); c.fill(); }
         c.beginPath(); c.moveTo(p[0], p[1] - H * 1.2); c.bezierCurveTo(p[0] + W * 0.42, p[1] - H * 0.2, p[0] + W * 0.26, p[1] + H, p[0], p[1] + H); c.bezierCurveTo(p[0] - W * 0.26, p[1] + H, p[0] - W * 0.42, p[1] - H * 0.2, p[0], p[1] - H * 1.2); c.fill();
       },
+      // 炎：a=根元の中心、w=長さ(mm、マイナスで後ろ向き)、h=太さ。m2 は縁の色
+      flame(m, a, w, h, m2) {
+        const draw = (col2, g) => { c.fillStyle = col(col2); c.beginPath(); const P = (u, v) => pt([a[0] + u * w, a[1] + v * h]);
+          const q = [[-0.02 - g, 0], [0.1, 0.42 + g], [0.34, 0.5 + g], [0.28, 0.24], [0.62, 0.46 + g], [0.55, 0.14], [1 + g, 0.3], [0.72, 0], [0.86 + g, -0.24], [0.5, -0.12], [0.56, -0.48 - g], [0.26, -0.22], [0.2, -0.5 - g], [0.06, -0.3 - g]];
+          c.moveTo(...P(...q[0])); for (let i = 1; i < q.length; i += 1) { const e = P(...q[i]); c.lineTo(e[0], e[1]); } c.closePath(); c.lineJoin = "round"; if (g) { c.strokeStyle = col(col2); c.lineWidth = 1.2 * k; c.stroke(); } c.fill(); };
+        if (m2) draw(m2, 0.03); draw(m, 0);
+      },
+      // 稲妻
+      bolt(m, a, w) { const p = pt(a), u = w * k / 10; c.fillStyle = col(m); c.beginPath(); [[1, -8], [-4, 1], [-0.6, 1], [-2, 8], [4, -2], [0.6, -2], [3, -8]].forEach(q => c.lineTo(p[0] + q[0] * u, p[1] + q[1] * u)); c.fill(); },
       bee(a, w) {
         const p = pt(a), u = w * k / 22; c.save(); c.translate(p[0], p[1]); c.rotate(-0.35);
         const e = (m, x, y, rx, ry, q) => { c.fillStyle = m; c.beginPath(); c.ellipse(x * u, y * u, rx * u, ry * u, q || 0, 0, 7); c.fill(); };
@@ -66,10 +75,10 @@
     // どの面にどの向きの絵を貼るか（車体の主な色の面と、ライトの白い面だけ）
     // n＝形の向き、d/s＝ボクセルの面の軸と向き
     layerOf(m, n, d, s, x, y, z) {
-      if (m === "white") return d === 2 && s > 0 && Math.abs(x) > 8 ? 5 : 0;
-      if (m !== "main") return 0;
+      if (m === "white" || m === "silver") return d === 2 && s > 0 && Math.abs(x) > 8 ? 5 : 0;
+      if (m !== "main" && m !== "sub") return 0;
       const ax = Math.abs(n[0]);
-      if (z < -41 && y > 38.6) return d === 0 && Math.abs(x) > 25 && s * x > 0 ? (x > 0 ? 2 : 3) : 0;          // ウイング：翼端板の外側だけ
+      if (z < -41 && y > 38.6) return d === 0 && s * x > 0 ? (x > 0 ? 2 : 3) : 0;          // ウイング：翼端板の外側だけ
       if (y > 38 && z > -41 && Math.abs(x) < 13) return d === 2 && s > 0 ? 5 : 0;                              // 屋根：正面だけ
       if (d === 1 && s < 0) return 0;
       if (Math.abs(x) > 8 && ax > 0.33 && (d !== 2 || ax > 0.6)) return x > 0 ? 2 : 3;
@@ -93,7 +102,7 @@
     // ステッカーの形：車体の上のふちに沿って張った帯（ボンネット・屋根・ウイング）
     sheets(k, M) {
       const T = window.THREE, pos = [], uv = [], idx = [], { nx, ny, nz, grid, mats, b, VX } = k;
-      const okM = mats.map(m => m === "main" || m === "silver" || m === "white");
+      const okM = mats.map(m => m === "main" || m === "sub" || m === "silver" || m === "white");
       const strip = (name, half, z0, z1, yMin) => {
         const pts = [];                                                             // 前後の位置ごとの、いちばん高い所
         for (let q = 0; q < nz; q++) {
@@ -105,14 +114,15 @@
         }
         const hull = [];                                                            // 上側の凸なふち（段の角をなぞる）
         for (const p of pts) { while (hull.length > 1) { const u = hull[hull.length - 2], v = hull[hull.length - 1]; if ((v[0] - u[0]) * (p[1] - u[1]) - (v[1] - u[1]) * (p[0] - u[0]) >= 0) hull.pop(); else break; } hull.push(p); }
-        const w = name === "wing" ? 25.5 : 15;
+        const w = name === "wing" ? 27 : M.sheetW || 15;
         for (let i = 0; i < hull.length; i++) {
           const n = pos.length / 3;
           for (const x of [-w, w]) { const P = [x, hull[i][1] + 0.18, hull[i][0]]; pos.push(...P); uv.push(...G.carDecal.uv(name === "wing" ? 4 : 1, P)); }
           if (i) idx.push(n - 2, n, n - 1, n - 1, n, n + 1);
         }
       };
-      strip("top", M.sheetHalf || 7, M.cockpit, 70, 10); strip("top", 6, -41, M.cockpit, 38.6); strip("wing", 22, -70, -41, 39);
+      strip("top", M.sheetHalf || 7, M.cockpit, 70, 10); strip("top", M.roofHalf || 6, M.tail ? -76 : -41, M.cockpit, M.roofMin || 38.6);
+      if (!M.tail) strip("wing", 22, -76, -41, 39);
       const g = new T.BufferGeometry();
       g.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
       return g;
@@ -143,12 +153,13 @@
       });
       return texture(cv);
     },
-    // ホイール：丸い穴6つと中心のナット
-    hub(color) {
+    // ホイール：丸い穴6つ（spoke なら6本スポーク）と中心のナット
+    hub(spoke) {
       const cv = document.createElement("canvas"); cv.width = cv.height = 256; const c = cv.getContext("2d"), k = 256 / 36;
       const dot = (f, x, y, r) => { c.fillStyle = f; c.beginPath(); c.arc(128 + x * k, 128 + y * k, r * k, 0, 7); c.fill(); };
       c.strokeStyle = "rgba(0,0,0,.28)"; c.lineWidth = 3; c.beginPath(); c.arc(128, 128, 9 * k, 0, 7); c.stroke();
-      for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; dot("#26282d", Math.cos(a) * 5.6, Math.sin(a) * 5.6, 1.6); }
+      if (spoke) for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + 0.3, b = a + 0.62; c.fillStyle = "#26282d"; c.beginPath(); c.arc(128, 128, 8.8 * k, a, b); c.arc(128, 128, 3.6 * k, b - 0.18, a + 0.18, true); c.fill(); }
+      else for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; dot("#26282d", Math.cos(a) * 5.6, Math.sin(a) * 5.6, 1.6); }
       dot("rgba(0,0,0,.35)", 0, 0, 2.5); dot("#c9ccd2", 0, 0, 1.7);
       return texture(cv);
     },
