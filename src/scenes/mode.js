@@ -2,6 +2,7 @@
 (function (G) {
   const FC = G.FC, ui = G.ui;
   const MODES = [
+    { id: "battle", label: "バトル", desc: ["ひろいマップで 敵をさがして 体当たり。", "50台 ぜんぶ こわせば クリア！（同時に出るのは4台まで）"] },
     { id: "career", label: "1P キャリア", desc: ["レースで賞金をかせいで マシンをパワーアップ。", "リーグを勝ちあがって チャンピオンをめざせ！"] },
     { id: "vs",     label: "2P たいせん", desc: ["ふたりで同時プレイ（キーボード2人 or パッド2台）。", "CPU4台もまじって らんせんに！"] },
     { id: "gp",     label: "グランプリ",  desc: ["全6コースを連戦。", "じゅんいポイント＋KOボーナスで そうごう優勝をめざせ！"] },
@@ -29,16 +30,22 @@
       ui.backdrop(ctx);
       ui.header(ctx, "MODE SELECT");
       MODES.forEach((m, i) => {
-        const y = 74 + i * 86, sel = i === idx;
-        ui.window(ctx, 200, y, G.W - 400, 80, sel ? FC.YELLOW : "#3a3a5a", sel ? "#16162a" : "#0f0f18");
-        ui.shadowText(ctx, m.label, 240, y + 32, sel ? FC.YELLOW : FC.WHITE, 26);
-        m.desc.forEach((d, k) => ui.text(ctx, d, 240, y + 54 + k * 19, sel ? "#d0d0e0" : "#707080", 16));
+        const y = 72 + i * 69, sel = i === idx;
+        ui.window(ctx, 150, y, G.W - 300, 63, sel ? FC.YELLOW : "#3a3a5a", sel ? "#16162a" : "#0f0f18");
+        ui.shadowText(ctx, m.label, 180, y + 40, sel ? FC.YELLOW : FC.WHITE, 25);
+        m.desc.forEach((d, k) => ui.text(ctx, d, 440, y + 27 + k * 22, sel ? "#d0d0e0" : "#8088a0", 15));
       });
 
       // ルール説明（レース × バトル）
       ui.window(ctx, 120, 505, G.W - 240, 300, FC.CYAN, "#0c0c16");
-      ui.text(ctx, "ルール：レースとバトルが同時にすすむ！", G.W / 2, 545, FC.CYAN, 22, "center");
-      const rules = [
+      ui.text(ctx, MODES[idx].id === "battle" ? "ルール：正面から ぶつけたほうが つよい！" : "ルール：レースとバトルが同時にすすむ！", G.W / 2, 545, FC.CYAN, 22, "center");
+      const rules = MODES[idx].id === "battle" ? [
+        "・ひろいマップを じゆうに走り、敵を見つけて 体当たりで こわす",
+        "・よこや うしろに ぶつけると 大ダメージ。じぶんも よこを とられると いたい",
+        "・はじいた敵が 壁や岩に ぶつかると さらにダメージ",
+        "・こわした敵が アイテムを落とす：しゅうり／ターボ／スター／ぜんめつボム",
+        "・C：タックル　X：ゲージ満タンで バトルダッシュ　10台ごとに 隊長車が出る",
+      ] : [
         "・きまった周回を走って ゴールをめざす（じゅんい＝ポイント）",
         "・体当たりで相手のHPをけずる。HP0で CRASH → 3秒後に少し前から復帰",
         "・相手をCRASHさせると KO！（KO 1回 = +" + G.KO_POINTS + "pt）",

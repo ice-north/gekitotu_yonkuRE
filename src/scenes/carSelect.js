@@ -14,6 +14,7 @@
   function next() {
     const s = G.session;
     if (s.mode === "vs" && player === 0) return G.scene.go("carSelect", { player: 1 });
+    if (s.mode === "battle") return G.scene.go("battle");
     if (s.mode === "gp") return G.startGrandPrix();
     if (s.mode === "online") { const j = s.autoJoin; s.autoJoin = null; return G.scene.go("online", j ? { join: j } : {}); }
     G.scene.go("courseSelect");
