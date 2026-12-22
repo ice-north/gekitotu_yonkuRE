@@ -9,9 +9,10 @@
   };
   const KEYS = Object.keys(G.ITEMS3), START = 3.4;
 
+  // ko … 撃破数勝負（その秒数で終わり、撃破の多い順）  dmg … ダメージの倍率  noItems … 部品箱なし
   // opts: { course, laps, seed, cars: [{ id（マシン番号）, spec, color, name, ai? { type, skill } }] }
   function Race3(o) {
-    this.tr = o.track || new G.Track3(o.course); this.laps = o.laps || this.tr.laps; this.t = -START; this.tick = 0; this.ev = []; this.over = false; this.done = 0;
+    this.tr = o.track || new G.Track3(o.course); this.laps = o.laps || this.tr.laps; this.t = -START; this.tick = 0; this.ev = []; this.over = false; this.done = 0; this.ko = o.ko || 0; this.dmg = o.dmg || 1;
     let sd = (o.seed || 1) % 2147483647 || 1; this.rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647;
     const tr = this.tr; G.racingLine(tr);
     this.cars = o.cars.map((d, i) => {
@@ -20,7 +21,7 @@
       const s = -3 - i * 2.1; G.placeCar(c, tr, (s + tr.len) % tr.len, i % 2 ? 1.9 : -1.9); c.prog = s; c.battery = 35; return c;
     });
     this.order = this.cars.slice(); this.traps = []; this.shots = []; this.pair = {}; this.rest = {}; this.clashes = []; this.chipSum = 0;
-    this.props = props(tr); this.crates = []; for (const r of tr.def.crates || []) { const s = tr.sAt(r.at), h = tr.lerpAt(tr.half, s); for (let i = 0; i < r.n; i++) { const a = r.l0 == null ? -1 : r.l0, b = r.l1 == null ? 1 : r.l1, lat = (r.n > 1 ? a + (b - a) * i / (r.n - 1) : (a + b) / 2) * (h - 1.5), p = tr.at(s, lat); this.crates.push({ s, lat, x: p.x, y: p.y, z: p.z, t: 0 }); } }
+    this.props = props(tr); this.crates = []; for (const r of o.noItems ? [] : tr.def.crates || []) { const s = tr.sAt(r.at), h = tr.lerpAt(tr.half, s); for (let i = 0; i < r.n; i++) { const a = r.l0 == null ? -1 : r.l0, b = r.l1 == null ? 1 : r.l1, lat = (r.n > 1 ? a + (b - a) * i / (r.n - 1) : (a + b) / 2) * (h - 1.5), p = tr.at(s, lat); this.crates.push({ s, lat, x: p.x, y: p.y, z: p.z, t: 0 }); } }
   }
   // 壊せる小物（コーン・空き缶・雪だるまなど）：当たると飛んでいき、しばらくすると戻る
   const props = (tr) => { const o = []; for (const q of tr.def.props || []) for (let i = 0; i < (q.n || 1); i++) { const s = (tr.sAt(q.at) + i * (q.gap || 3)) % tr.len, lat = q.lat * tr.lerpAt(tr.half, s) * (q.zig && i % 2 ? -1 : 1), p = tr.at(s, lat); o.push({ kind: q.kind, s, lat, x: p.x, y: p.y, z: p.z, dir: p.dir, t: 0 }); } return o; };
@@ -52,12 +53,14 @@
     }
     if (!go) return;
     this.clashStep(dt); this.contacts(dt); this.drafts(dt); this.things(dt);
-    this.order = this.cars.slice().sort((a, b) => (a.fin && b.fin ? a.place - b.place : a.fin ? -1 : b.fin ? 1 : b.prog - a.prog)); this.order.forEach((c, i) => { c.rank = i; });
+    if (this.ko && this.t >= this.ko && !this.done) { this.rankKo(); for (const c of this.order) { c.fin = this.t; c.place = this.done++; if (c.cl) this.endClash(c.cl, "lost", 1); send(this, "finish", c.id, c.place); } this.over = true; }
+    if (this.ko) this.rankKo(); else this.order = this.cars.slice().sort((a, b) => (a.fin && b.fin ? a.place - b.place : a.fin ? -1 : b.fin ? 1 : b.prog - a.prog)); this.order.forEach((c, i) => { c.rank = i; });
     if (this.cars.every(c => c.fin) || (this.endAt && this.t > this.endAt)) this.over = true;
     if (!this.endAt && this.done && this.cars.every(c => !c.human || c.fin)) this.endAt = this.t + 25;
   };
+  P.rankKo = function () { this.order = this.cars.slice().sort((a, b) => a.fin && b.fin ? a.place - b.place : b.kos - a.kos || a.outs - b.outs || b.prog - a.prog); };
   // 差のつき方をほんの少しだけならす（最高速で±2.5%まで）
-  P.rubber = function () { const h = this.cars.filter(c => c.human && !c.fin), ref = h.length ? h.reduce((s, c) => s + c.prog, 0) / h.length : this.order[2] ? this.order[2].prog : 0; for (const c of this.cars) c.rubber = c.ai ? cl(1 + (ref - c.prog) * 0.0006, 0.975, 1.025) : 1; };
+  P.rubber = function () { const h = this.cars.filter(c => c.human && !c.fin), ref = h.length ? h.reduce((s, c) => s + c.prog, 0) / h.length : this.order[2] ? this.order[2].prog : 0; const k = this.ko ? 0.09 : 0.025; for (const c of this.cars) c.rubber = c.ai ? cl(1 + (ref - c.prog) * (this.ko ? 0.003 : 0.0006), 1 - k, 1 + k) : 1; };
   P.respawn = function (c, stuck) {
     const s = c.loc.s, p = c.prog, b = c.battery; G.placeCar(c, this.tr, s, this.tr.isles.length && this.tr.isleAt(s, 6) ? this.tr.lerpAt(G.racingLine(this.tr, c.route).lat, s) : cl(this.tr.lerpAt(G.racingLine(this.tr).lat, s), -2.5, 2.5)); c.prog = p; c.battery = Math.max(b, 25); c.vx = Math.sin(c.yaw) * 7; c.vz = Math.cos(c.yaw) * 7; c.speed = 7;
     if (c.cl) this.endClash(c.cl, "lost", 1);
@@ -68,7 +71,7 @@
   P.damage = function (v, d, by, why) {
     if (v.inv > 0 || v.dead > 0 || v.fin || d <= 0) return;
     if (v.shield > 0 && by) { v.shield = 0; v.inv = 0.4; send(this, "block", v.id); return; }
-    v.hp -= d; send(this, "hurt", v.id, d, by ? by.id : -1, why);
+    d *= this.dmg / v.spec.tough; v.hp -= d; send(this, "hurt", v.id, d, by ? by.id : -1, why);
     if (by && by !== v) { by.battery = Math.min(100, by.battery + d * 0.55); v.hitBy = by.id; }
     if (v.hp <= 0) { v.hp = 0; v.dead = 2; v.outs++; v.drift = 0; v.boosting = false; v.item = null; if (by && by !== v) { by.kos++; by.battery = Math.min(100, by.battery + 30); } send(this, "ko", v.id, by && by !== v ? by.id : -1); }
   };
@@ -109,14 +112,14 @@
   };
   P.endClash = function (k, why, rest) { k.a.cl = k.b.cl = null; k.over = true; this.rest[k.key] = this.t + rest; send(this, "part", k.a.id, k.b.id, why, k.t); };
   // 静かに削る（数字は出さない）
-  P.chip = function (v, d, by) { if (v.inv > 0 || v.dead > 0 || v.fin || v.shield > 0) return; v.hp -= d; v.scar = Math.min(1, (v.scar || 0) + d * 0.02); this.chipSum += d; v.hitBy = by.id; if (v.hp <= 0) { v.hp = 0.01; this.damage(v, 1, by, "grind"); } };
+  P.chip = function (v, d, by) { if (v.inv > 0 || v.dead > 0 || v.fin || v.shield > 0) return; d *= this.dmg / v.spec.tough; v.hp -= d; v.scar = Math.min(1, (v.scar || 0) + d * 0.02); this.chipSum += d; v.hitBy = by.id; if (v.hp <= 0) { v.hp = 0.01; this.damage(v, 1, by, "grind"); } };
   // せり合い中の操作：相手へ切った分は「押す力」になり、向きは道に沿って保たれる
   P.clashInput = function (c, q) {
     const k = c.cl, o = k.a === c ? k.b : k.a, side = Math.sign((o.x - c.x) * -Math.cos(c.yaw) + (o.z - c.z) * Math.sin(c.yaw)) || 1, own = q.tackSteer != null && !c.ai ? q.tackSteer : c.ai ? (q.push || 0) * side : q.steer;
     c.push = own * side; const s = c.loc.s + 2 + c.speed * 0.2, road = Math.atan2(this.tr.lerpAt(this.tr.tx, s), this.tr.lerpAt(this.tr.tz, s)), err = G.wrapPi(c.yaw - road);
     return Object.assign({}, q, { steer: cl(own * (c.push > 0 ? 0.12 : 0.75) + err * 1.9, -1, 1), brk: q.brk > 0.3 && c.speed > 9 ? q.brk * 0.6 : 0 });
   };
-  const force = (c) => (0.3 + Math.max(0, c.push || 0)) * c.spec.weight * (0.6 + 0.4 * c.spec.power) * (c.boosting ? 1.4 : 1) * (c.flat > 0 ? 0.6 : 1);
+  const force = (c) => (0.3 + Math.max(0, c.push || 0)) * c.spec.weight * (0.6 + 0.4 * c.spec.power) * (c.boosting ? 1.4 : 1) * c.spec.push * (c.flat > 0 ? 0.6 : 1);
   P.clashStep = function (dt) {
     for (const k of this.clashes) {
       const { a, b } = k; k.t += dt;
@@ -135,7 +138,7 @@
       // 柵との間にはさまれているか
       k.pin = null; for (const [c, q, w] of [[a, -1, -k.p], [b, 1, k.p]]) { const L = c.loc; if (w > 0.05 && Math.abs(L.lat) > L.half + this.tr.runoff - 0.75 && Math.sign(L.lat) === sd * q * (r[0] * -L.tz + r[1] * L.tx > 0 ? 1 : -1)) k.pin = c; }
       this.chip(a, (3.4 * (1 - 0.6 * k.p) * b.spec.power + (k.pin === a ? 13 : 0)) * dt, b); this.chip(b, (3.4 * (1 + 0.6 * k.p) * a.spec.power + (k.pin === b ? 13 : 0)) * dt, a);
-      const wn = k.p > 0 ? a : b; wn.battery = Math.min(100, wn.battery + (3 + 10 * Math.abs(k.p)) * dt);
+      const wn = k.p > 0 ? a : b; wn.battery = Math.min(100, wn.battery + (3 + 10 * Math.abs(k.p)) * wn.spec.charge * dt);
       if (this.tick % 5 === 0) send(this, "grind", a.id, b.id, (a.x + b.x) / 2, (a.y + b.y) / 2 + 0.32, (a.z + b.z) / 2, k.p, k.pin ? k.pin.id : -1, sd);
       this.strikes(k, r, sd, f);
     }
@@ -159,7 +162,7 @@
 
   // スリップストリーム：前の車のすぐ後ろは速く、バッテリーもたまる
   P.drafts = function (dt) {
-    for (const c of this.cars) { let on = 0; if (c.dead <= 0 && c.speed > 9 && c.ground) for (const o of this.cars) { if (o === c || o.dead > 0 || o.speed < 8 || Math.abs(o.y - c.y) > 2) continue; const dx = o.x - c.x, dz = o.z - c.z, f = dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw), l = Math.abs(-dx * Math.cos(c.yaw) + dz * Math.sin(c.yaw)); if (f > 1.3 && f < 7.5 && l < 0.95) on = Math.max(on, 1 - (f - 1.3) / 9); } c.draft += (on - c.draft) * Math.min(1, 4 * dt); if (c.draft > 0.2 && !c.boosting) c.battery = Math.min(100, c.battery + 9 * c.draft * dt); }
+    for (const c of this.cars) { let on = 0; if (c.dead <= 0 && c.speed > 9 && c.ground) for (const o of this.cars) { if (o === c || o.dead > 0 || o.speed < 8 || Math.abs(o.y - c.y) > 2) continue; const dx = o.x - c.x, dz = o.z - c.z, f = dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw), l = Math.abs(-dx * Math.cos(c.yaw) + dz * Math.sin(c.yaw)); if (f > 1.3 && f < 7.5 && l < 0.95) on = Math.max(on, 1 - (f - 1.3) / 9); } c.draft += (on - c.draft) * Math.min(1, 4 * dt); if (c.draft > 0.2 && !c.boosting) c.battery = Math.min(100, c.battery + 9 * c.draft * c.spec.charge * dt); }
   };
 
   // ===== アイテム =====
@@ -194,7 +197,7 @@
   // CPUの顔ぶれ：性格と車を散らす。level 0〜2（やさしい・ふつう・つよい）
   G.makeRivals = function (n, level, seed, exclude) {
     let sd = (seed || 1) * 7919 % 2147483647 || 1; const r = () => (sd = sd * 16807 % 2147483647) / 2147483647, T = ["run", "hunt", "smash", "solid"], used = [exclude], out = [], base = [0.77, 0.9, 0.98][level];
-    for (let i = 0; i < n; i++) { let m; do { m = r() * G.CARS.length | 0; } while (used.includes(m)); used.push(m); const t = T[(i + (seed || 0)) % 4]; out.push({ id: m, spec: G.carSpec(G.CARS[m]), ai: { type: t, skill: base + (r() - 0.5) * 0.05 + (t === "run" ? 0.015 : t === "solid" ? -0.015 : 0), mood: [0.6, 1, 1.35][level] } }); }
+    for (let i = 0; i < n; i++) { let m; do { m = r() * G.CARS.length | 0; } while (used.includes(m)); used.push(m); const t = T[(i + (seed || 0)) % 4]; out.push({ id: m, spec: G.specOf ? G.specOf(m) : G.carSpec(G.CARS[m]), ai: { type: t, skill: base + (r() - 0.5) * 0.05 + (t === "run" ? 0.015 : t === "solid" ? -0.015 : 0), mood: [0.6, 1, 1.35][level] } }); }
     return out;
   };
 })(typeof window !== "undefined" ? (window.GAME = window.GAME || {}) : globalThis.GAME);

@@ -12,7 +12,8 @@
   };
   // 性能（1〜9）→ 走りの数値
   G.carSpec = function (d) {
-    return { vmax: 15.2 + d.speed * 0.26, acc: 9.2 + d.accel * 0.62, brake: 0.8 + d.brake * 0.04, rough: 0.35 + d.offroad * 0.065, grip: 17.5 + d.handling * 0.85, drift: 21.5 + d.handling * 0.7, weight: 0.8 + d.durability * 0.05, power: 0.8 + d.attack * 0.035 };
+    return { vmax: 15.2 + d.speed * 0.26, acc: 9.2 + d.accel * 0.62, brake: 0.8 + d.brake * 0.04, rough: 0.35 + d.offroad * 0.065, grip: 17.5 + d.handling * 0.85, drift: 21.5 + d.handling * 0.7, weight: 0.8 + d.durability * 0.05, power: 0.8 + d.attack * 0.035,
+      charge: 1, use: 1, bst: 1, tough: 1, push: 1, tyre: null };   // たまりやすさ・ブーストの減り・ブーストの強さ・頑丈さ・押す力・タイヤ（路面ごとの食いつき）
   };
   G.newCar = function (spec) {
     return { spec, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, om: 0, steer: 0, drift: 0, B: 0, driftT: 0, driftLen: 0, ground: true, air: 0, battery: 40, boosting: false, surf: "dirt",
@@ -44,8 +45,8 @@
     let sy = Math.sin(c.yaw), cy = Math.cos(c.yaw), u = c.vx * sy + c.vz * cy, w = -c.vx * cy + c.vz * sy;   // u=前後 w=右への横すべり
     const v = Math.hypot(c.vx, c.vz);
     c.boosting = c.free > 0 || (!!inp.boost && c.battery > 0 && (c.boosting || c.battery > 6) && inp.thr > 0.1);
-    if (c.boosting && c.free <= 0) c.battery = Math.max(0, c.battery - T.boostUse * dt);
-    const vmax = S.vmax * c.rubber * (1 + 0.055 * c.draft) * (c.flat > 0 ? 0.72 : 1) * rough(sf.v) * (c.boosting ? T.boostTop : 1), acc = S.acc * (1 + 0.2 * c.draft) * rough(sf.a) * (c.boosting ? T.boostAcc : 1), grip = rough(sf.g) * (1 + c.bank * 0.35) * (c.flat > 0 ? 0.6 : 1);
+    if (c.boosting && c.free <= 0) c.battery = Math.max(0, c.battery - T.boostUse * S.use * dt);
+    const vmax = S.vmax * c.rubber * (1 + 0.055 * c.draft) * (c.flat > 0 ? 0.72 : 1) * rough(sf.v) * (c.boosting ? 1 + (T.boostTop - 1) * S.bst : 1), ty = S.tyre && S.tyre[c.surf] || 1, acc = S.acc * (1 + 0.2 * c.draft) * rough(sf.a) * (c.boosting ? 1 + (T.boostAcc - 1) * S.bst : 1) * ty, grip = ty * rough(sf.g) * (1 + c.bank * 0.35) * (c.flat > 0 ? 0.6 : 1);
     const push = (sp) => sp < vmax ? inp.thr * acc * (1 - (Math.max(0, sp) / vmax) ** 2) : -Math.min(9, (sp - vmax) * 2.4);
 
     if (c.ground && c.spinT > 0) {                               // スピン：くるっと1回転しながらすべる
@@ -64,7 +65,7 @@
         const nv = Math.max(0, v + (push(v) * 0.92 - T.driftScrub * c.B * c.B * 2.1 - inp.brk * 9) * dt);
         c.vx = Math.sin(phi) * nv; c.vz = Math.cos(phi) * nv;
         const ny = phi - d * c.B; c.om = -G.wrapPi(ny - c.yaw) / dt; c.yaw = ny;
-        const gain = Math.max(0, c.B - 0.2) * nv * T.driftCharge * dt; c.driftLen += gain;
+        const gain = Math.max(0, c.B - 0.2) * nv * T.driftCharge * S.charge * dt; c.driftLen += gain;
         c.battery = Math.min(100, c.battery + gain);
         // 終わり：遅くなった・逆にハンドルを切った・しばらくハンドルを戻した（一瞬ゆるめただけでは切れない）
         c.rel = st < 0.12 && inp.brk < 0.3 ? (c.rel || 0) + dt : 0;
@@ -138,7 +139,7 @@
         const g2 = tr.height(L.s + 0.4 * fs, L.lat + 0.4 * fl), slope = (g2 - gy) / 0.4, sp = c.vx * Math.sin(c.yaw) + c.vz * Math.cos(c.yaw), hit = slope * sp - c.vy;
         const ang = Math.abs(G.wrapPi(Math.atan2(c.vx, c.vz) - c.yaw)), clean = ang < 0.3;
         c.ev.push(["land", hit, c.air, clean]);
-        if (c.air > 0.3 && clean) c.battery = Math.min(100, c.battery + Math.min(16, c.air * 18));   // きれいな着地でバッテリー回復
+        if (c.air > 0.3 && clean) c.battery = Math.min(100, c.battery + Math.min(16, c.air * 18) * S.charge);   // きれいな着地でバッテリー回復
         if (!clean) { c.vx *= 0.85; c.vz *= 0.85; } else if (hit > 9) { c.vx *= 0.95; c.vz *= 0.95; }
         c.y = gy; c.vy = Math.max(0, slope * sp); c.ground = true; c.bump = hit;
       }

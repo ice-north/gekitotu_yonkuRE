@@ -1,6 +1,6 @@
 // 全コースの試験：node tools/test/courses.cjs [レース数] [コースid …]（描画なし。省略すると全コースを並列で）
 const cp = require("child_process"), R = __dirname + "/../../"; globalThis.GAME = {}; const G = globalThis.GAME;
-require("vm").runInThisContext(require("fs").readFileSync(R + "src/data/cars.js", "utf8")); for (const f of ["data/courses.js", "sim/track.js", "sim/car.js", "sim/driver.js", "sim/race.js", "sim/check.js"]) require(R + "game/" + f);
+require("vm").runInThisContext(require("fs").readFileSync(R + "src/data/cars.js", "utf8")); for (const f of ["data/courses.js", "data/careerData.js", "sim/track.js", "sim/car.js", "sim/setup.js", "sim/driver.js", "sim/race.js", "sim/check.js"]) require(R + "game/" + f);
 const n = +process.argv[2] || 10, ids = process.argv.slice(3);
 if (!ids.length) { const all = G.COURSES3D.map(c => c.id); let bad = 0, run = 0; const next = () => { const id = all.shift(); if (!id) { if (!run) process.exit(bad ? 1 : 0); return; } run++; cp.execFile("node", [__filename, n, id], (e, o) => { process.stdout.write(o); if (e) bad++; run--; next(); }); }; for (let i = 0; i < 4; i++) next(); return; }
 const dt = 1 / 120, mid = G.carSpec({ speed: 7, accel: 6, brake: 5, offroad: 6, attack: 6, durability: 6, handling: 6 }); let bad = 0;

@@ -1,0 +1,56 @@
+// game/core/career.js - キャリアの進行：記録・お金・メダル・レースの組み立て（画面には触らない）
+(function (G) {
+  const KEY = "gekitotu_re2_v1", N = 6; let D = null;
+  const store = () => { try { return localStorage; } catch (e) { return null; } };
+  const evId = (l, e) => l + "-" + e, num = (v, a, b, d) => typeof v === "number" && isFinite(v) ? Math.max(a, Math.min(b, v)) : d;
+  // 読み込んだ記録を確かめる。おかしい所は捨てて、続けられる形に直す
+  function clean(q) {
+    if (!q || q.v !== 1 || !Array.isArray(q.cars)) return null; const own = [], seen = {};
+    const parts = (Array.isArray(q.parts) ? q.parts : []).filter((p, i, a) => G.part(p) && a.indexOf(p) === i);
+    for (const c of q.cars) { if (!c || !Number.isInteger(c.id) || !G.CARS[c.id] || seen[c.id]) continue; seen[c.id] = 1; const s = G.newSetup(); for (const k of G.SLOTS) { const p = c.parts && c.parts[k.id]; if (parts.includes(p) && G.part(p).slot === k.id) s.parts[k.id] = p; } for (const t of G.TUNES) s.tune[t.id] = Math.round(num(c.tune && c.tune[t.id], -2, 2, 0)); own.push({ id: c.id, color: /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : "", parts: s.parts, tune: s.tune }); }
+    if (!own.length) return null; const medals = {}, best = {}; G.LEAGUES.forEach((L, l) => L.ev.forEach((_, e) => { const k = evId(l, e), m = q.medals && q.medals[k], b = q.best && q.best[k]; if ([1, 2, 3].includes(m)) medals[k] = m; if (typeof b === "number" && b > 5 && b < 9999) best[k] = b; }));
+    const st = q.stat || {}; return { v: 1, money: Math.round(num(q.money, 0, 9999999, 0)), active: Math.round(num(q.active, 0, own.length - 1, 0)), cars: own, parts, medals, best, stat: { races: num(st.races, 0, 1e6, 0), kos: num(st.kos, 0, 1e6, 0), earned: num(st.earned, 0, 1e9, 0) }, champ: !!q.champ };
+  }
+  const C = G.career = {
+    get data() { return D; }, evId,
+    load() { const s = store(); try { D = s ? clean(JSON.parse(s.getItem(KEY))) : D; } catch (e) { D = null; } return D; },
+    has() { if (D) return true; const s = store(); try { return !!(s && clean(JSON.parse(s.getItem(KEY)))); } catch (e) { return false; } },
+    save() { const s = store(); try { if (s) s.setItem(KEY, JSON.stringify(D)); return true; } catch (e) { return false; } },
+    set(q) { D = clean(q); return D; },
+    fresh(id) { D = { v: 1, money: 500, active: 0, cars: [Object.assign({ id, color: "" }, G.newSetup())], parts: [], medals: {}, best: {}, stat: { races: 0, kos: 0, earned: 0 }, champ: false }; C.save(); return D; },
+    car() { return D.cars[D.active]; }, spec(c) { c = c || C.car(); return G.specOf(c.id, c); },
+    // ===== 進みぐあい =====
+    medal: (l, e) => D.medals[evId(l, e)] || 0,                    // 3=金 2=銀 1=銅
+    cleared: (l) => C.medal(l, G.LEAGUES[l].ev.length - 1) > 0,
+    league() { let l = 0; while (l < G.LEAGUES.length - 1 && C.cleared(l)) l++; return l; },
+    open(l, e) { const L = G.LEAGUES[l]; if (l > C.league()) return false; return e < L.ev.length - 1 || L.ev.every((_, i) => i === e || C.medal(l, i) > 0); },      // 最後の相手は、ほかの全部でメダルを取ると出てくる
+    // ===== 買い物 =====
+    buyPart(id) { const p = G.part(id); if (!p || D.parts.includes(id) || p.lg > C.league() || D.money < p.price) return false; D.money -= p.price; D.parts.push(id); C.fit(id); return true; },
+    fit(id) { const p = G.part(id); if (!p || !D.parts.includes(id)) return false; C.car().parts[p.slot] = id; C.save(); return true; },
+    strip(slot) { delete C.car().parts[slot]; C.save(); },
+    tune(id, v) { C.car().tune[id] = Math.max(-2, Math.min(2, Math.round(v) || 0)); C.save(); },
+    owned: (id) => D.cars.findIndex(c => c.id === id),
+    buyCar(id) { const I = G.CAR_INFO[id]; if (!I || C.owned(id) >= 0 || I.lg > C.league() || D.money < I.price) return false; D.money -= I.price; const s = G.newSetup(); s.parts = Object.assign({}, C.car().parts); D.cars.push(Object.assign({ id, color: "" }, s)); D.active = D.cars.length - 1; C.save(); return true; },
+    use(id) { const i = C.owned(id); if (i < 0) return false; D.active = i; C.save(); return true; },
+    // ===== レースの組み立て =====
+    times(l, course) { return G.TT[l].map(k => Math.round(G.PAR[course] * k * 10) / 10); },
+    event(l, e, seed) {
+      const L = G.LEAGUES[l], [type, course, who] = L.ev[e], me = C.car(), W = who && G.RIVALS[who], o = { type, course, l, e, laps: 3, seed, me: { id: me.id, spec: C.spec(), color: me.color || null, name: "あなた" }, rivals: [], who: W };
+      const boss = (r, add) => ({ id: r.car, color: r.color, name: r.jp, spec: G.specOf(r.car, null, L.car + 0.012 + add), ai: { type: r.type, skill: Math.min(0.99, L.skill + 0.045 + add), mood: L.mood } });
+      if (type === "time") return Object.assign(o, { noItems: true, times: C.times(l, course) });
+      if (type === "duel") return Object.assign(o, { rivals: [boss(W, 0)] });
+      const pack = (n, skip) => G.makeRivals(n, 1, seed * 3 + l * 7 + e, me.id).filter(r => !(skip || []).includes(r.id)).map(r => Object.assign(r, { name: G.CAR_JP[r.id], spec: G.specOf(r.id, null, L.car), ai: Object.assign(r.ai, { skill: r.ai.skill - 0.9 + L.skill, mood: L.mood }) }));
+      if (type === "final") { const R = G.RIVALS; o.rivals = [boss(R.sakura, -0.03), boss(R.tetsu, -0.03), boss(R.nagisa, -0.025), ...pack(5, [12, 11, 22, 23]).slice(0, 1), boss(W, 0)]; return o; }
+      o.rivals = pack(N - 1); if (type === "ko") Object.assign(o, { ko: 100, laps: 99, dmg: 1.7 }); return o;
+    },
+    // 成績 → メダル（0〜3）
+    judge(o, r) { if (o.type === "time") { const i = o.times.findIndex(t => r.best && r.best <= t); return i < 0 ? 0 : 3 - i; } if (o.type === "duel" || o.type === "final") return r.rank === 0 ? 3 : 0; return r.rank < 3 ? 3 - r.rank : 0; },
+    // 終わったレースの記録と賞金
+    finish(o, r) {
+      const k = evId(o.l, o.e), L = G.LEAGUES[o.l], m = C.judge(o, r), old = D.medals[k] || 0, lg0 = C.league(), again = old > 0 && m <= old, base = Math.round(G.PRIZE[3 - m] * L.mul * (o.type === "duel" || o.type === "final" ? m ? 1.5 : 1 : 1) * (again ? 0.6 : 1) / 10) * 10, kb = Math.round(r.kos * 80 * L.mul / 10) * 10;
+      const was = D.champ; if (m > old) D.medals[k] = m; if (r.best && (!D.best[k] || r.best < D.best[k])) D.best[k] = r.best; if (o.type === "final" && m) D.champ = true;
+      D.money += base + kb; D.stat.races++; D.stat.kos += r.kos; D.stat.earned += base + kb; C.save();
+      return { medal: m, base, kb, again, up: C.league() > lg0 ? C.league() : -1, champ: D.champ && !was, bossOpen: o.e < L.ev.length - 1 && !old && m > 0 && C.open(o.l, L.ev.length - 1) && !C.medal(o.l, L.ev.length - 1) };
+    },
+  };
+})(typeof window !== "undefined" ? (window.GAME = window.GAME || {}) : globalThis.GAME);

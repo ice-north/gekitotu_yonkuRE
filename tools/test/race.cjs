@@ -1,6 +1,6 @@
 // レースの試験：node tools/test/race.cjs [回数] （描画なし）
 globalThis.GAME = {}; const G = globalThis.GAME, R = __dirname + "/../../"; require("vm").runInThisContext(require("fs").readFileSync(R + "src/data/cars.js", "utf8"));
-for (const f of ["data/courses.js", "sim/track.js", "sim/car.js", "sim/driver.js", "sim/race.js"]) require(R + "game/" + f);
+for (const f of ["data/courses.js", "data/careerData.js", "sim/track.js", "sim/car.js", "sim/setup.js", "sim/driver.js", "sim/race.js"]) require(R + "game/" + f);
 const dt = 1 / 120, n = +process.argv[2] || 24; let bad = 0; const ok = (c, m) => { console.log((c ? "OK  " : "NG  ") + m); if (!c) bad++; };
 const tr = new G.Track3(G.COURSES3D[0]), av = (a) => a.reduce((s, v) => s + v, 0) / (a.length || 1), S = { t: [], gap: [], ko: 0, spin: 0, badSpin: 0, stuck: 0, fin: 0, use: {}, type: {}, dmg: {}, lead: 0, tack: 0, cl: [], win: 0, parry: 0, pin: 0, chip: 0, why: {} };
 function play(seed, level) {
