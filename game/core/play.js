@@ -1,21 +1,29 @@
 // game/core/play.js - レースの画面：進行・カメラ・演出・表示・設定
 (function (G) {
   const T = THREE, $ = (id) => document.getElementById(id), DT = 1 / 120, KEY = "gekitotu_re2_drive2", SHOT = /shot/.test(location.hash);
-  const cfg = Object.assign({ car: 18, color: "", cam: "fixed", ctrl: "rc", assist: 1, auto: 0, quality: "auto", dist: 1, level: 1 }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
+  const cfg = Object.assign({ car: 18, color: "", cam: "fixed", ctrl: "rc", assist: 1, auto: 0, quality: "auto", dist: 1, level: 1, course: "garden1", best: {} }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) { /* 保存できない環境ではそのまま */ } };
 
   const R = new T.WebGLRenderer({ canvas: $("gl"), antialias: false, powerPreference: "high-performance", preserveDrawingBuffer: SHOT });
   R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.outputColorSpace = T.LinearSRGBColorSpace;
-  const tr = new G.Track3(G.COURSES3D[0]), scene = new T.Scene(), world = G.buildWorld(tr), V = world.V, post = G.makePost(R); scene.add(world.root);
-  scene.background = new T.Color(V.sky); scene.fog = new T.Fog(V.sky, 48, 150); scene.add(new T.HemisphereLight(V.hemi[0], V.hemi[1], V.hemi[2]));
-  const sun = new T.DirectionalLight(V.sun, V.sunI); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -32, right: 32, top: 32, bottom: -32, near: 5, far: 120 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; scene.add(sun, sun.target);
-  { const E = new T.Scene(); E.background = new T.Color("#8fa6b4"); const q = (c, k, w, h, x, y, z) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k), side: 2 })); m.position.set(x, y, z); m.lookAt(0, 0, 0); E.add(m); }; q("#fff4dc", 6, 7, 7, -5, 10, 4); q("#cfe4ff", 2, 20, 9, 0, 6, -12); q("#5f7a3a", 0.7, 40, 40, 0, -8, 0); scene.environment = new T.PMREMGenerator(R).fromScene(E, 0.04).texture; }
+  let tr = null, world = null, V = null; const scene = new T.Scene(), post = G.makePost(R);
+  const hemi = new T.HemisphereLight("#fff", "#888", 1), sun = new T.DirectionalLight("#fff", 1), pmrem = new T.PMREMGenerator(R); let envT = null; scene.add(hemi); scene.background = new T.Color(); scene.fog = new T.Fog("#fff", 48, 150);
+  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -32, right: 32, top: 32, bottom: -32, near: 5, far: 120 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; scene.add(sun, sun.target);
   const fx = G.makeEffects(scene), rv = G.makeRaceView(scene, fx), cam = new T.PerspectiveCamera(35, 16 / 9, 1, 220);
+  // コースを読み込む：前の景色を片付けて、道・景色・光・小さな地図を作り直す
+  function load(def) {
+    if (tr && tr.def === def) return; if (world) world.dispose(); tr = new G.Track3(def); world = G.buildWorld(tr); V = world.V; scene.add(world.root); fx.reset(V);
+    scene.background.set(V.sky); scene.fog.color.set(V.sky); scene.fog.near = V.fog[0]; scene.fog.far = V.fog[1]; hemi.color.set(V.hemi[0]); hemi.groundColor.set(V.hemi[1]); hemi.intensity = V.hemi[2]; sun.color.set(V.sun); sun.intensity = V.sunI;
+    const E = new T.Scene(), [a, b, g] = V.env3; E.background = new T.Color(a); const q = (c, k, w, h, x, y, z) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k), side: 2 })); m.position.set(x, y, z); m.lookAt(0, 0, 0); E.add(m); };
+    if (V.lamps) for (const x of [-7, 0, 7]) for (const z of [-6, 4]) q(b, 7, 3, 1.4, x, 9, z); else q(b, 6, 7, 7, -5, 10, 4); q("#cfe4ff", V.lamps ? 0.5 : 2, 20, 9, 0, 6, -12); q(g, 0.7, 40, 40, 0, -8, 0);
+    if (envT) envT.dispose(); envT = pmrem.fromScene(E, 0.04); scene.environment = envT.texture; E.traverse(o => { if (o.geometry) { o.geometry.dispose(); o.material.dispose(); } }); drawMap(); if (Q) grass();
+  }
 
   // ===== レースの用意 =====
   let race = null, views = [], me, view, mode = "race", freeze = 0, shown = false, seedN = SHOT ? 7 : (Date.now() % 99991) + 1;
+  const courseDef = () => G.COURSES3D.find(c => c.id === cfg.course) || G.COURSES3D[0];
   function begin(m) {
-    mode = m; for (const v of views) v.dispose(); const mine = { id: cfg.car, spec: G.carSpec(G.CARS[cfg.car]), color: cfg.color || null, name: "あなた" }, riv = m === "race" ? G.makeRivals(5, cfg.level, seedN, cfg.car).map(r => Object.assign(r, { name: G.CAR_JP[r.id] })) : [];
+    mode = m; load(courseDef()); for (const v of views) v.dispose(); const mine = { id: cfg.car, spec: G.carSpec(G.CARS[cfg.car]), color: cfg.color || null, name: "あなた" }, riv = m === "race" ? G.makeRivals(5, cfg.level, seedN, cfg.car).map(r => Object.assign(r, { name: G.CAR_JP[r.id] })) : [];
     const cars = riv.slice(0, 3).concat([mine], riv.slice(3)); race = new G.Race3({ track: tr, laps: m === "race" ? 3 : 999, seed: seedN++, cars }); if (m !== "race") race.t = -1.4;
     views = race.cars.map(c => { const v = G.makeCarView(scene, c.model, c.color); v.snap(c); return v; }); me = race.cars.find(c => c.human); view = views[me.id]; rv.set(race); focusOK = false; camYaw = Math.PI; freeze = 0; shown = false; $("res").hidden = true; $("feed").innerHTML = ""; $("list").innerHTML = "";
   }
@@ -46,6 +54,7 @@
       const h = Math.min(1.7, e[1] / 8); if (h > 0.25) { fx.burst(c.x, c.y, c.z, 6 + h * 9 | 0, k, 0.5 + h * 0.6); v.hit(e[1]); if (h > 0.7) { rv.ring(c.x, c.y, c.z, 2 + h * 2.4, "#fff1d6", 0.32); fx.grind(c.x, c.y + 0.12, c.z, c.vx, c.vz, 5 + h * 9 | 0, v.main, "#b9bdc6"); } }
       if (mine) { shake = Math.max(shake, h * 0.45); kick = Math.max(kick, h * 0.75); jump.on = 0; if (e[2] > 0.45) say(e[3] ? `ナイスジャンプ！ ${(c.prog - jump.x).toFixed(1)}m  バッテリー +${Math.round(Math.min(16, e[2] * 18))}` : "ななめ着地…", h > 1 && e[3] ? 2 : 0); }
     }
+    else if (e === "pad") { for (let i = 0; i < 10; i++) fx.puff(c.x, c.y + 0.2, c.z, c.vx * 0.2 + (Math.random() - 0.5) * 6, 1 + Math.random() * 2, c.vz * 0.2 + (Math.random() - 0.5) * 6, 0.16, -0.2, 0.3, "#59d8ff", 1, 4); if (mine) say("加速パネル！", 1); }
     else if (e[0] === "wall") { const L = c.loc, n = [-L.tz * e[2], L.tx * e[2]]; fx.sparks(c.x + n[0] * 0.5, c.y, c.z + n[1] * 0.5, Math.min(12, 3 + e[1])); v.b.vr += e[2] * e[1] * 0.25; if (mine) shake = Math.max(shake, Math.min(0.55, e[1] * 0.05)); }
     else if (e === "driftEnd" && mine && c.driftLen > 9) say((c.driftLen > 28 ? "スーパードリフト！ +" : "ドリフト +") + Math.round(c.driftLen), c.driftLen > 28 ? 2 : 0);
   }
@@ -76,14 +85,15 @@
       else if (k === "jam") { if (c === me) say("混信！ ハンドルが乱れる", 3); }
       else if (k === "trap") { fx.sparks(c.x, c.y, c.z, 12); if (c === me) say("パンク！", 3); }
       else if (k === "pop") { for (let i = 0; i < 10; i++) fx.puff(e[1], e[2], e[3], (Math.random() - 0.5) * 9, Math.random() * 4, (Math.random() - 0.5) * 9, 0.25, -0.5, 0.3, "#ffb060", 1, 3); }
-      else if (k === "lap") { if (c === me && e[2] < race.laps) { const b = c.best === e[3] && c.laps.length > 1; say(race.laps - e[2] === 1 && mode === "race" ? "最終周！" : `ラップ ${fmt(e[3])}${b ? " ベスト！" : ""}`, b || race.laps - e[2] === 1 ? 2 : 1); } }
+      else if (k === "prop") { rv.smash(e[2], c); if (c === me) shake = Math.max(shake, 0.12); }
+      else if (k === "lap") { if (c === me && !cfg.auto2 && (!cfg.best[tr.def.id] || e[3] < cfg.best[tr.def.id])) { cfg.best[tr.def.id] = Math.round(e[3] * 1000) / 1000; if (!SHOT) save(); } if (c === me && e[2] < race.laps) { const b = c.best === e[3] && c.laps.length > 1; say(race.laps - e[2] === 1 && mode === "race" ? "最終周！" : `ラップ ${fmt(e[3])}${b ? " ベスト！" : ""}`, b || race.laps - e[2] === 1 ? 2 : 1); } }
       else if (k === "finish") { if (c === me) { say(`${e[2] + 1}位でゴール！`, e[2] < 3 ? 2 : 1); endT = 2.6; } }
     }
     race.ev.length = 0;
   }
 
   // ===== 進行 =====
-  let paused = true, acc = 0, time = 0, goT = 0, endT = 0, pinT = 0; const pops = [];
+  let Q = null, lvName = "high", paused = true, acc = 0, time = 0, goT = 0, endT = 0, pinT = 0; const pops = [];
   function shape(inp) {                                        // 操作の手助けと「行きたい方向へ倒す」の変換
     const A = cfg.ctrl === "dir" ? 0 : cfg.assist;
     if (cfg.ctrl === "dir" && inp.dx != null) { const m = Math.min(1, Math.hypot(inp.dx, inp.dy)); inp = Object.assign({}, inp, { steer: 0, thr: Math.max(inp.thr, m > 0.2 ? 1 : 0), brk: inp.brkOnly }); if (m > 0.2) { const c = camYaw, wx = Math.sin(c) * inp.dy - Math.cos(c) * inp.dx, wz = Math.cos(c) * inp.dy + Math.sin(c) * inp.dx; inp.steer = Math.max(-1, Math.min(1, (G.wrapPi(me.yaw - Math.atan2(wx, wz)) + (me.drift ? me.drift * me.B : 0)) * 2.4)); } }
@@ -99,23 +109,31 @@
   // 砂煙の中でも車が見えるように、画面上の車の位置を煙の描画へ渡す
   const V3 = new T.Vector3(), V2 = new T.Vector2();
   function cuts() { cam.updateMatrixWorld(); R.getDrawingBufferSize(V2); const u = fx.U2.cut.value; for (let i = 0; i < 6; i++) { const v = views[i], c = race.cars[i]; if (!v || c.dead > 0) { u[i].set(-999, -999, 1, 1); continue; } const p = v.root.position, d = V3.set(p.x, p.y + 0.35, p.z).distanceTo(cam.position); V3.project(cam); u[i].set((V3.x + 1) / 2 * V2.x, (V3.y + 1) / 2 * V2.y, 0.95 * fx.U.px.value / d, c === me ? 0.1 : 0.34); } }
+  function breath(dt) { for (const h of world.heads) if (Math.random() < dt * 0.35 && Math.abs(h.x - focus.x) < 26) { const a = h.dir; fx.cloud(h.x + (Math.random() - 0.5), h.y + 4.4, h.z, (Math.random() - 0.5), 0.5, (Math.random() - 0.5), 0.5, 1.1, 1.3, "#ffffff", 0.4); } }
   function draw(a, dt) {
-    race.cars.forEach((c, i) => views[i].update(c, a, dt)); rv.update(dt, views); { const p = view.root.position, f = 2.8 + me.speed * 0.1, l = Math.hypot(me.vx, me.vz) || 1; fx.U2.me.value.set(p.x, p.y, p.z); fx.U2.ah.value.set(p.x + me.vx / l * f, p.y, p.z + me.vz / l * f); } fx.update(dt); camera(dt); cuts(); world.tick(time);
+    race.cars.forEach((c, i) => views[i].update(c, a, dt)); rv.update(dt, views); { const p = view.root.position, f = 2.8 + me.speed * 0.1, l = Math.hypot(me.vx, me.vz) || 1; fx.U2.me.value.set(p.x, p.y, p.z); fx.U2.ah.value.set(p.x + me.vx / l * f, p.y, p.z + me.vz / l * f); } fx.update(dt); camera(dt); cuts(); world.tick(time, focus); world.fade(view.root.position, dt); if (V.breath && dt > 0) breath(dt);
     post.fin.uniforms.boost.value += ((me.boosting ? 1 : 0) - post.fin.uniforms.boost.value) * Math.min(1, 6 * dt);
     if (Q.post) { R.toneMapping = T.NoToneMapping; R.outputColorSpace = T.LinearSRGBColorSpace; post.render(scene, cam); } else { R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.05; R.outputColorSpace = T.SRGBColorSpace; R.setRenderTarget(null); R.render(scene, cam); }
     hud(dt);
   }
 
   // ===== 画質 =====
-  const LV = { high: { pr: 2, sh: 2048, grass: 1, post: true, dens: 1 }, mid: { pr: 1.25, sh: 2048, grass: 0.55, post: true, dens: 0.7 }, low: { pr: 0.85, sh: 1024, grass: 0.22, post: false, dens: 0.38 } }; let Q = LV.high, lvName = "high";
-  function setQuality(n) { lvName = n; Q = LV[n]; fx.dens = Q.dens; R.setPixelRatio(Math.min(devicePixelRatio || 1, Q.pr)); world.blades.count = world.blades.userData.full * Q.grass | 0; if (sun.shadow.mapSize.x !== Q.sh) { sun.shadow.mapSize.set(Q.sh, Q.sh); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } size(); }
+  const LV = { high: { pr: 2, sh: 2048, grass: 1, post: true, dens: 1 }, mid: { pr: 1.25, sh: 2048, grass: 0.55, post: true, dens: 0.7 }, low: { pr: 0.85, sh: 1024, grass: 0.22, post: false, dens: 0.38 } }; const grass = () => { if (world.blades) world.blades.count = world.blades.userData.full * Q.grass | 0; };
+  function setQuality(n) { lvName = n; Q = LV[n]; fx.dens = Q.dens; R.setPixelRatio(Math.min(devicePixelRatio || 1, Q.pr)); grass(); if (sun.shadow.mapSize.x !== Q.sh) { sun.shadow.mapSize.set(Q.sh, Q.sh); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } size(); }
   const ov = $("ov"), oc = ov.getContext("2d"); let OW = 1, OH = 1;
   function size() { const w = innerWidth, h = innerHeight, k = Math.min(2, devicePixelRatio || 1); R.setSize(w, h, false); const b = new T.Vector2(); R.getDrawingBufferSize(b); post.size(b.x, b.y); cam.aspect = w / h; cam.fov = w < h ? 52 : 35; cam.updateProjectionMatrix(); fx.U.px.value = b.y / 2 / Math.tan(cam.fov * Math.PI / 360); ov.width = w * k; ov.height = h * k; oc.setTransform(k, 0, 0, k, 0, 0); OW = w; OH = h; }
   addEventListener("resize", () => { size(); if (paused && race) draw(1, 0); });
 
   // ===== 表示 =====
-  const map = $("map"), mc = map.getContext("2d"), B = (() => { const a = [1e9, -1e9, 1e9, -1e9]; for (let i = 0; i < tr.N; i++) { a[0] = Math.min(a[0], tr.x[i]); a[1] = Math.max(a[1], tr.x[i]); a[2] = Math.min(a[2], tr.z[i]); a[3] = Math.max(a[3], tr.z[i]); } return a; })(), mk = Math.min(156 / (B[1] - B[0]), 116 / (B[3] - B[2])), mp = (x, z) => [88 + (x - (B[0] + B[1]) / 2) * mk, 68 + (z - (B[2] + B[3]) / 2) * mk];
-  const mbg = document.createElement("canvas"); mbg.width = 352; mbg.height = 272; { const c = mbg.getContext("2d"); c.scale(2, 2); for (const [w, k] of [[9, "rgba(0,0,0,.45)"], [5.5, "#f3efe2"]]) { c.beginPath(); for (let i = 0; i <= tr.N; i += 3) c.lineTo(...mp(tr.x[i % tr.N], tr.z[i % tr.N])); c.closePath(); c.lineWidth = w; c.strokeStyle = k; c.lineJoin = "round"; c.stroke(); } const p = mp(tr.x[0], tr.z[0]); c.fillStyle = "#d2302c"; c.fillRect(p[0] - 1.5, p[1] - 5, 3, 10); }
+  const map = $("map"), mc = map.getContext("2d"), mbg = document.createElement("canvas"); mbg.width = 352; mbg.height = 272; let mp = () => [0, 0];
+  // コースの形を枠の中に描く（小さな地図と、コース選択の図）
+  function shape2(c, t, W, H, pad, wide, face) {
+    const a = [1e9, -1e9, 1e9, -1e9]; for (let i = 0; i < t.N; i++) { a[0] = Math.min(a[0], t.x[i]); a[1] = Math.max(a[1], t.x[i]); a[2] = Math.min(a[2], t.z[i]); a[3] = Math.max(a[3], t.z[i]); } const k = Math.min((W - pad * 2) / (a[1] - a[0]), (H - pad * 2) / (a[3] - a[2])), f = (x, z) => [W / 2 + (x - (a[0] + a[1]) / 2) * k, H / 2 + (z - (a[2] + a[3]) / 2) * k];
+    c.lineJoin = "round"; c.lineCap = "round"; const line = (i0, i1, w, col) => { c.beginPath(); for (let i = i0; i <= i1; i += 2) c.lineTo(...f(t.x[i % t.N], t.z[i % t.N])); c.lineWidth = w; c.strokeStyle = col; c.stroke(); };
+    line(0, t.N + 2, wide + 3.5, "rgba(0,0,0,.45)"); line(0, t.N + 2, wide, face); for (let i = 0; i < t.N; i++) if (t.over[i] && !t.over[t.I(i - 1)]) { let j = i; while (t.over[j % t.N]) j++; line(i, j, wide + 3, "#14161b"); line(i, j, wide, face); }
+    const p = f(t.x[0], t.z[0]); c.save(); c.translate(p[0], p[1]); c.rotate(Math.atan2(t.tz[0], t.tx[0])); c.fillStyle = "#d2302c"; c.fillRect(-1.5, -wide * 0.9, 3, wide * 1.8); c.restore(); return f;
+  }
+  function drawMap() { const c = mbg.getContext("2d"); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 352, 272); c.scale(2, 2); mp = shape2(c, tr, 176, 136, 10, 5.5, "#f3efe2"); }
   const P3 = new T.Vector3(), scr = (x, y, z) => { P3.set(x, y, z).project(cam); return P3.z < 1 ? [(P3.x + 1) / 2 * OW, (1 - P3.y) / 2 * OH] : null; };
   let listT = 0, key = "";
   function hud(dt) {
@@ -144,12 +162,15 @@
   // ===== 設定 =====
   const OPT = { level: [[0, "やさしい"], [1, "ふつう"], [2, "つよい"]], cam: [["fixed", "向き固定で追う"], ["course", "コースに合わせて回る"]], ctrl: [["rc", "ラジコン式（左右に切る）"], ["dir", "行きたい方向へ倒す"]], assist: [[0, "なし"], [1, "弱"], [2, "強"]], auto: [[0, "手動"], [1, "自動"]], quality: [["auto", "自動"], ["high", "高"], ["mid", "中"], ["low", "低"]], dist: [[0.7, "近い"], [1, "標準"], [1.35, "遠い"]] };
   $("car").innerHTML = G.CAR_JP.map((n, i) => `<option value="${i}">${n}</option>`).join(""); $("car").value = cfg.car; const again = () => { begin(mode); draw(1, 0); $("go").hidden = true; }; $("car").onchange = (e) => { cfg.car = +e.target.value; cfg.color = ""; save(); paint(); again(); };
+  $("courses").innerHTML = G.COURSES3D.map(c => `<button data-id="${c.id}"><canvas width="216" height="128"></canvas><b>${c.name}</b><small>${G.VENUES[c.venue].jp}</small></button>`).join("");
+  G.COURSES3D.forEach((d, i) => { const c = $("courses").children[i].firstChild.getContext("2d"); c.scale(2, 2); shape2(c, new G.Track3(d), 108, 64, 7, 4, "#fff"); });
+  $("courses").onclick = (e) => { const b = e.target.closest("button"); if (b) { cfg.course = b.dataset.id; save(); paint(); again(); } };
   const COL = ["", "#c30f18", "#e87a1c", "#e8b81e", "#1c8a45", "#1f86bd", "#1f3d9a", "#7a3cae", "#e07aa8", "#f2f2ef", "#1a1b20"]; $("cols").innerHTML = COL.map(c => `<button data-c="${c}" aria-label="${c ? "色 " + c : "実車の色"}" style="background:${c || "linear-gradient(135deg,#d33,#eee 50%,#36c)"}"></button>`).join("");
   $("cols").onclick = (e) => { const b = e.target.closest("button"); if (b) { cfg.color = b.dataset.c; save(); paint(); again(); } };
   for (const k in OPT) { const e = $("o_" + k); e.innerHTML = OPT[k].map(([v, t]) => `<button data-v="${v}">${t}</button>`).join(""); e.onclick = (ev) => { const b = ev.target.closest("button"); if (!b) return; cfg[k] = isNaN(b.dataset.v) ? b.dataset.v : +b.dataset.v; save(); paint(); if (k === "quality") setQuality(cfg.quality === "auto" ? "high" : cfg.quality); if (k === "level") again(); focusOK = false; draw(1, 0); }; }
-  function paint() { for (const k in OPT) for (const b of $("o_" + k).children) b.className = String(cfg[k]) === b.dataset.v ? "on" : ""; for (const b of $("cols").children) b.className = b.dataset.c === cfg.color ? "on" : ""; }
+  function paint() { for (const k in OPT) for (const b of $("o_" + k).children) b.className = String(cfg[k]) === b.dataset.v ? "on" : ""; const cd = courseDef(), bt = cfg.best[cd.id]; for (const b of $("courses").children) { b.className = "v-" + G.COURSES3D.find(c => c.id === b.dataset.id).venue + (b.dataset.id === cd.id ? " on" : ""); b.setAttribute("aria-pressed", b.dataset.id === cd.id); } $("ctip").textContent = `${cd.name}：${cd.tip}　自己ベスト ${bt ? fmt(bt) : "まだありません"}`; for (const b of $("cols").children) b.className = b.dataset.c === cfg.color ? "on" : ""; }
   function menu(on) { paused = on; $("menu").hidden = !on; G.input3.flush(); if (on) { paint(); ($("go").hidden ? $("start") : $("go")).focus(); } else $("gl").focus(); }
-  const play = (m) => { begin(m); $("go").hidden = false; menu(false); }; $("start").onclick = () => play("race"); $("solo").onclick = () => play("solo"); $("go").onclick = () => menu(false); $("gear").onclick = () => menu(true); $("again2").onclick = () => play("race"); $("tomenu").onclick = () => { $("res").hidden = true; again(); menu(true); };
+  const play = (m) => { $("res").hidden = true; begin(m); $("go").hidden = false; menu(false); }; $("start").onclick = () => play("race"); $("solo").onclick = () => play("solo"); $("go").onclick = () => menu(false); $("gear").onclick = () => menu(true); $("again2").onclick = () => play("race"); $("nextc").onclick = () => { const i = G.COURSES3D.indexOf(courseDef()); cfg.course = G.COURSES3D[(i + 1) % G.COURSES3D.length].id; save(); play("race"); }; $("tomenu").onclick = () => { $("res").hidden = true; again(); menu(true); };
 
   // ===== タッチ =====
   const tc = G.input3.touch; function useTouch() { if (tc.on) return; tc.on = true; cfg.auto = 1; $("pad").hidden = false; document.body.classList.add("touch"); }
@@ -170,5 +191,5 @@
   }
   if (!SHOT) { menu(true); draw(1, 0); requestAnimationFrame(loop); } else paused = false;
   // 確認用：時間を手で進める
-  G.dev = { views: () => views, me: () => me, race: () => race, tr, cfg, begin, setQuality, menu, results, R, post, run(n, f) { for (let i = 0; i < n; i++) { const a = f ? f(me, i) : null, A = a || Object.assign(G.autoDrive(me, tr, 0.98), {}); if (!a && me.battery > 40 && A.tight < 0.03) A.boost = true; sim(A); race.cars.forEach((c, k) => views[k].update(c, 1, 1 / 60)); rv.update(1 / 60, views); fx.update(1 / 60); camera(1 / 60); hud(1 / 60); } }, draw: () => draw(1, 0) };
+  G.dev = { views: () => views, me: () => me, race: () => race, get tr() { return tr; }, get world() { return world; }, scene, load, cam, cfg, begin, setQuality, menu, results, R, post, run(n, f) { for (let i = 0; i < n; i++) { const a = f ? f(me, i) : null, A = a || Object.assign(G.autoDrive(me, tr, 0.98), {}); if (!a && me.battery > 40 && A.tight < 0.03) A.boost = true; sim(A); race.cars.forEach((c, k) => views[k].update(c, 1, 1 / 60)); rv.update(1 / 60, views); fx.update(1 / 60); camera(1 / 60); world.fade(view.root.position, 1 / 60); hud(1 / 60); } }, draw: () => draw(1, 0) };
 })(window.GAME);

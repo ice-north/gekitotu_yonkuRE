@@ -1,5 +1,7 @@
 // game/view/effects.js - 土けむり・小石・火花・ブーストの炎・タイヤ痕
 (function (G) {
+  // 路面ごとのはね：[色1, 色2, 量, 大きさ]
+  const SPLASH = { mud: ["#4a3622", "#5d4326", 42, 0.12], grass: ["#7fa04a", "#97b75c", 24, 0.075], sand: ["#e2c48c", "#cfae74", 26, 0.08], snow: ["#ffffff", "#e3edf6", 26, 0.1], deep: ["#ffffff", "#e3edf6", 40, 0.13], ice: ["#dff4ff", "#a9dcf0", 22, 0.08] };
   G.makeEffects = function (scene) {
     const T = THREE, N = 700, pos = new Float32Array(N * 3), col = new Float32Array(N * 4), siz = new Float32Array(N), P = Array.from({ length: N }, () => ({ life: 0 })); let head = 0;
     const g = new T.BufferGeometry(); g.setAttribute("position", new T.BufferAttribute(pos, 3)); g.setAttribute("tint", new T.BufferAttribute(col, 4)); g.setAttribute("size", new T.BufferAttribute(siz, 1));
@@ -22,14 +24,16 @@
     // タイヤ痕：車ごとに左右の帯
     const SK = 1600, sp = new Float32Array(SK * 12), sa = new Float32Array(SK * 4), ix = []; for (let i = 0; i < SK; i++) ix.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 1, i * 4 + 3, i * 4 + 2);
     const sg = new T.BufferGeometry(); sg.setAttribute("position", new T.BufferAttribute(sp, 3)); sg.setAttribute("al", new T.BufferAttribute(sa, 1)); sg.setIndex(ix); let sh = 0;
-    const skid = new T.Mesh(sg, new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, vertexShader: "attribute float al; varying float a; void main(){ a = al; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }", fragmentShader: "varying float a; void main(){ gl_FragColor = vec4(.045, .025, .012, a); }" })); skid.frustumCulled = false; skid.renderOrder = 1; scene.add(skid);
+    const skid = new T.Mesh(sg, new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, vertexShader: "attribute float al; varying float a; void main(){ a = al; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }", uniforms: { col: { value: new T.Vector3(0.045, 0.025, 0.012) } }, fragmentShader: "varying float a; uniform vec3 col; void main(){ gl_FragColor = vec4(col, a); }" })); skid.frustumCulled = false; skid.renderOrder = 1; scene.add(skid);
     const C = new T.Color(), R = () => Math.random() - 0.5;
     const fx = {
       U,
       puff(x, y, z, vx, vy, vz, size, grow, life, color, a, hot) { const p = P[head]; head = (head + 1) % N; C.set(color); Object.assign(p, { x, y, z, vx, vy, vz, size, grow, life, max: life, r: C.r * (hot || 1), g: C.g * (hot || 1), b: C.b * (hot || 1), a, hot: !!hot }); },
-      dens: 1, U2,
+      dens: 1, U2, lit: 1,
+      // コースを替えるとき：残っている煙とタイヤ痕を消し、会場の明るさと痕の色を合わせる
+      reset(V) { for (const l of [P, Dq, Q]) for (const p of l) p.life = 0; sa.fill(0); sg.attributes.al.needsUpdate = true; fx.lit = V.dust || 1; skid.material.uniforms.col.value.set(...(V.skid || [0.045, 0.025, 0.012])); },
       // 砂煙の塊をひとつ。life 秒かけて広がって消える
-      cloud(x, y, z, vx, vy, vz, size, grow, life, color, a) { if (Math.random() > fx.dens) return; const p = Dq[dh]; dh = (dh + 1) % DN; C.set(color); const k = 0.94 + Math.random() * 0.14; Object.assign(p, { x, y, z, vx, vy, vz, size, grow, life, max: life, r: C.r * k, g: C.g * k, b: C.b * k, a, ro: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.9 }); },
+      cloud(x, y, z, vx, vy, vz, size, grow, life, color, a) { if (Math.random() > fx.dens) return; const p = Dq[dh]; dh = (dh + 1) % DN; C.set(color); const k = (0.94 + Math.random() * 0.14) * fx.lit; Object.assign(p, { x, y, z, vx, vy, vz, size, grow, life, max: life, r: C.r * k, g: C.g * k, b: C.b * k, a, ro: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.9 }); },
       stone(x, y, z, vx, vy, vz, s, color, life) { const p = Q[kh]; cubes.setColorAt(kh, C.set(color)); cubes.instanceColor.needsUpdate = true; kh = (kh + 1) % K; Object.assign(p, { x, y, z, vx, vy, vz, s, life: life || 0.9, r: Math.random() * 6, fl: y - 0.25 }); },
       // 着地・踏み切りの砂。k＝強さ。輪になって広がる低い煙と、跳ね上がる砂つぶ
       burst(x, y, z, n, color, k) {
@@ -43,16 +47,16 @@
       // 1台ぶん。o は車ごとの記録（前の輪の位置など）
       car(c, tr, o, dt) {
         const f = [Math.sin(c.yaw), Math.cos(c.yaw)], rr = [-f[1], f[0]], dust = (G.SURFACES[c.surf] || {}).dust, slide = c.ground ? Math.max(c.drift ? 0.55 : 0, Math.min(1, c.slip * 2.2)) * Math.min(1, c.speed / 8) : 0;
-        const mud = c.surf === "mud", grass = c.surf === "grass", spd = c.speed, v0 = o.v == null ? spd : o.v, push = Math.max(0, (spd - v0) / dt); o.v = spd; o.acc = (o.acc || 0) + (push - (o.acc || 0)) * Math.min(1, 6 * dt);
+        const SF = G.SURFACES[c.surf] || G.SURFACES.dirt, sm = SF.smoke, dirty = SF.dirty == null ? 1 : SF.dirty, spl = SPLASH[c.surf], spd = c.speed, v0 = o.v == null ? spd : o.v, push = Math.max(0, (spd - v0) / dt); o.v = spd; o.acc = (o.acc || 0) + (push - (o.acc || 0)) * Math.min(1, 6 * dt);
         const kick = Math.min(1, o.acc / 9) * (spd < 11 ? 1 : 0.35), hard = c.ground ? Math.max(slide, kick, c.boosting ? 0.45 : 0) : 0, B = (sd, k) => [c.x - f[0] * (0.45 + (k || 0)) + rr[0] * 0.42 * sd, c.z - f[1] * (0.45 + (k || 0)) + rr[1] * 0.42 * sd];
         if (c.ground && spd > 1.5) {
           // 1) 後ろに残る大きな煙
-          o.q = (o.q || 0) + (Math.min(1, spd / 14) * 17 + hard * 30) * (mud ? 0.35 : 1) * dt;
-          while (o.q > 1) { o.q--; const [x, z] = B(Math.random() < 0.5 ? 1 : -1, 0.15), k = 0.55 + hard * 0.75; fx.cloud(x, c.y + 0.18, z, c.vx * 0.12 + R() * 1.1, 0.5 + Math.random() * 0.6 + hard * 0.7, c.vz * 0.12 + R() * 1.1, 0.8 + hard * 0.55, 1.75 + hard * 1.5, 1.05 + Math.random() * 0.55 + hard * 0.6, dust, (grass ? 0.12 : 0.33) + hard * 0.26 * k); }
+          o.q = (o.q || 0) + (Math.min(1, spd / 14) * 17 * sm + hard * 30 * Math.max(dirty, sm)) * dt;
+          while (o.q > 1) { o.q--; const [x, z] = B(Math.random() < 0.5 ? 1 : -1, 0.15), k = 0.55 + hard * 0.75; fx.cloud(x, c.y + 0.18, z, c.vx * 0.12 + R() * 1.1, 0.5 + Math.random() * 0.6 + hard * 0.7, c.vz * 0.12 + R() * 1.1, 0.8 + hard * 0.55, 1.75 + hard * 1.5, 1.05 + Math.random() * 0.55 + hard * 0.6, dust, 0.33 * Math.min(1, sm) + hard * 0.26 * k); }
           // 2) 後輪がかき上げる砂：加速は真後ろへ、ドリフトは曲がる外側へ扇形に飛ぶ
-          if (hard > 0.12) { o.s = (o.s || 0) + hard * 95 * dt * fx.dens; const out = c.drift ? c.drift : 0; while (o.s > 1) { o.s--; const sd = Math.random() < 0.5 ? 1 : -1, [x, z] = B(sd), a = 3 + Math.random() * 4.5 * hard, l = -out * (2 + Math.random() * 4.5) + R() * 2.2; fx.puff(x, c.y + 0.1, z, c.vx * 0.35 - f[0] * a + rr[0] * l, 1.6 + Math.random() * 3.6 * hard, c.vz * 0.35 - f[1] * a + rr[1] * l, 0.13 + Math.random() * 0.1, 0.25, 0.35 + Math.random() * 0.25, dust, 0.75); if (Math.random() < 0.16) fx.stone(x, c.y + 0.1, z, c.vx * 0.3 - f[0] * a + rr[0] * l, 2 + Math.random() * 4 * hard, c.vz * 0.3 - f[1] * a + rr[1] * l, 0.05 + Math.random() * 0.08, dust, 0.7); } }
+          if (hard > 0.12 && sm > 0.35) { o.s = (o.s || 0) + hard * 95 * dt * fx.dens; const out = c.drift ? c.drift : 0; while (o.s > 1) { o.s--; const sd = Math.random() < 0.5 ? 1 : -1, [x, z] = B(sd), a = 3 + Math.random() * 4.5 * hard, l = -out * (2 + Math.random() * 4.5) + R() * 2.2; fx.puff(x, c.y + 0.1, z, c.vx * 0.35 - f[0] * a + rr[0] * l, 1.6 + Math.random() * 3.6 * hard, c.vz * 0.35 - f[1] * a + rr[1] * l, 0.13 + Math.random() * 0.1, 0.25, 0.35 + Math.random() * 0.25, dust, 0.75); if (Math.random() < 0.16) fx.stone(x, c.y + 0.1, z, c.vx * 0.3 - f[0] * a + rr[0] * l, 2 + Math.random() * 4 * hard, c.vz * 0.3 - f[1] * a + rr[1] * l, 0.05 + Math.random() * 0.08, dust, 0.7); } }
           // 3) 路面ごと：泥はねと、ちぎれた芝
-          if ((mud || grass) && spd > 4) { o.m = (o.m || 0) + (mud ? 42 : 24) * (0.4 + hard) * dt * fx.dens; while (o.m > 1) { o.m--; const sd = Math.random() < 0.5 ? 1 : -1, [x, z] = B(sd); fx.stone(x, c.y + 0.1, z, c.vx * 0.35 + rr[0] * sd * (1 + Math.random() * 3.5) + R() * 2, 2.4 + Math.random() * 3.6, c.vz * 0.35 + rr[1] * sd * (1 + Math.random() * 3.5) + R() * 2, mud ? 0.07 + Math.random() * 0.1 : 0.05 + Math.random() * 0.05, mud ? (Math.random() < 0.5 ? "#4a3622" : "#5d4326") : (Math.random() < 0.5 ? "#7fa04a" : "#97b75c"), 0.65); } }
+          if (spl && spd > 4) { o.m = (o.m || 0) + spl[2] * (0.4 + hard) * dt * fx.dens; while (o.m > 1) { o.m--; const sd = Math.random() < 0.5 ? 1 : -1, [x, z] = B(sd); fx.stone(x, c.y + 0.1, z, c.vx * 0.35 + rr[0] * sd * (1 + Math.random() * 3.5) + R() * 2, 2.4 + Math.random() * 3.6, c.vz * 0.35 + rr[1] * sd * (1 + Math.random() * 3.5) + R() * 2, spl[3] * (0.6 + Math.random() * 0.8), spl[Math.random() * 2 | 0], 0.65); } }
           // 4) 波板：乗り越えるたびに両輪からポンと出る
           if (Math.abs(c.vy) > 1.1 && !(o.bp > 0)) { o.bp = 0.1; for (const sd of [1, -1]) { const [x, z] = B(sd); fx.cloud(x, c.y + 0.15, z, rr[0] * sd * 1.6 + c.vx * 0.15, 0.8, rr[1] * sd * 1.6 + c.vz * 0.15, 0.45, 1.6, 0.7, dust, 0.3); } } o.bp = (o.bp || 0) - dt;
         }
