@@ -2,13 +2,13 @@
 // 公式の製品写真から撮影角度を割り出し、左右対称の点を使って測った寸法で作っている。
 // 材質 "main" が色替えの対象。車名・スポンサーのロゴは入れず、色と模様・ゼッケンだけ
 (function (G) {
-  const between = (v, a, b) => v >= a && v <= b;
   const M = G.CAR_MODELS = {};
 
   // ===== ホットショットJr.：赤い車体、銀の平たい屋根、丸いライト2つ、大きな赤いウイング =====
   M[18] = {
+    cockpit: -8,                                              // 運転席の前のふち（ここより前がボンネット）
     hub: "silver",
-    palette: { main: "#c30f18", red: "#c30f18", yellow: "#f0c020" },
+    palette: { main: "#c30f18", red: "#c30f18", yellow: "#f0c020", orange: "#e87a1c" },
     build(k, P) {
       k.loft("main", [
         [39, [[13, 19], [14, 24], [11, 26.5], [0, 26.5]]],
@@ -39,25 +39,30 @@
       // 丸いライト（ボンネットの後ろ寄り）
       k.box("main", [11.5, 15], [28, 32], [0, 4]);
       P.light(k, 13.4, 34, 4.5, 4.2, "white");
-      k.paint("white", (x, y, z) => between(z, 3, 6) && Math.abs(x - 13.4) < 2.2 && Math.abs(y - 34) < 1.8 && Math.abs(Math.abs(y - 34) - Math.abs(x - 13.4)) < 0.9 ? "red" : null);
       P.frontShock(k, 22.5, 50.5, { spring: "chrome", end: "red" });
       k.box("red", [9.5, 13], [15, 22], [48, 53]);
       // ウイング
       P.wing(k, "main", [-44, 41], [-61, 48], 27, { up: 3, down: 3 });
-      k.textTop("white", "4WD", [0, -52.5], 1.6, "main");
-      // ゼッケンと横の白い模様
-      k.paint("main", (x, y, z) => x > 19.5 && between(z, -20, 8) && y < 24 && y < 25 - Math.abs(z + 4) * 0.25 ? (y > 23.2 - Math.abs(z + 4) * 0.25 ? "yellow" : "white") : null);
-      k.textSide("dark", "3", [-7, 18], 1, 18);
-      k.paint("main", (x, y, z) => x < 6 && between(z, 20, 29) && y > 27 ? "white" : null);
-      k.textTop("dark", "3", [0, 24.5], 1.1);
-      k.paint("main", (x, y, z) => x < 6.5 && between(z, 7, 15) && y > 29 && (Math.floor(x / 1.5) + Math.floor(z / 1.5)) % 2 ? "yellow" : null);
+    },
+    decal(d) {
+      d.top.box("white", [-6.4, 18.6], [6.4, 30.4], 1); d.top.text("dark", "3", [0, 24.6], 11.5);
+      d.top.wings("yellow", [0, 11.5], 17, 8.5);
+      d.wing.text("white", "4WD", [0, -52.6], 10.5, { edge: "dark", ew: 1.8, italic: true });
+      d.side((g) => {
+        g.poly("white", [[10, 13], [10, 18], [3, 22], [-8, 24], [-26, 24], [-26, 13]]);
+        g.line("yellow", [[10, 19], [3, 23], [-8, 25], [-26, 25]], 1); g.line("orange", [[10, 20.4], [3, 24.4], [-8, 26.4], [-26, 26.4]], 0.8);
+        g.text("dark", "3", [-3, 18.2], 9.5);
+        g.box("white", [-57, 42.6], [-49.5, 50.4], 0.6); g.text("dark", "3", [-53.2, 46.5], 7);
+      });
+      d.front.lamp([13.4, 34], 4.4, (g, c) => g.star("red", c, 3.1));
     },
   };
 
   // ===== ホーネットJr.：黒い車体に橙と黄の帯、銀のロールバー、後ろへ広がるフェンダー、幅広ウイング =====
   M[19] = {
+    cockpit: 4,
     hub: "silver",
-    palette: { main: "#1a1b20", red: "#d8232a", yellow: "#ffc933", orange: "#f08a1c", deep: "#d9601a" },
+    palette: { main: "#1a1b20", red: "#d8232a", yellow: "#ffc933", orange: "#f08a1c", deep: "#d9601a", cream2: "#ffe08a" },
     build(k, P) {
       k.loft("main", [
         [48, [[13, 18.5], [14, 20], [13, 21.8], [0, 22]]],
@@ -81,35 +86,35 @@
       P.driver(k, -14, 34.5, { helmet: "red", suit: "white", visor: "dark" });
       k.tube("chrome", [[11.8, 34, 5], [8.4, 41.3, -2.5], [8.6, 43.6, -28], [12.5, 38.5, -36]], 1.35);
       k.side("main", [[-1.5, 38.6], [-1.5, 42.6], [-4, 43.6], [-29, 45.6], [-29, 43], [-4, 40.4]], [0, 8]);
-      k.paint("main", (x, y, z) => z > -3 && y > 38 && x < 6 && between(y, 39.4, 41.6) ? "red" : null);
       // ボンネットの段と空気抜き
       k.side("main", [[16, 31], [16, 33], [5, 36.8], [5, 33]], [0, 11.5]);
-      k.paint("main", (x, y, z, X) => between(X, 1, 9) && between(z, 6, 15) && y > 32.5 && Math.floor(z / 1.5) % 2 ? "silver" : null);
       // ウイング
       P.wing(k, "main", [-43.5, 43.5], [-61, 47.5], 27.5, { up: 1.2, down: 4.5 });
-      k.paint("main", (x, y, z) => { if (y < 41 || z > -42.5 || x > 26.5) return null; const q = x + (z + 61) * 0.45; return between(q, 19.5, 21.5) ? "yellow" : between(q, 21.5, 24) ? "orange" : between(q, 24, 26) ? "deep" : null; });
-      // 帯：鼻先から窓の下を通って、屋根の後ろへ上がる
-      k.paint("main", (x, y, z) => {
-        if (z > 44 && y > 19) return z > 46.4 ? "deep" : z > 45 ? "orange" : "yellow";
-        if (x < 11.5 || z > 34 || z < -46 || (x < 14 && z > -29 && y > 34)) return null;
-        const top = z > -18 ? 24 + (34 - z) * 0.2 : 34.4 + (-18 - z) * 0.45, d = top - y;
-        return between(d, -1.2, 1.4) ? "yellow" : between(d, 1.4, 3.2) ? "orange" : between(d, 3.2, 4.8) ? "deep" : null;
-      });
-      k.textSide("white", "7", [-15, 20.5], 1.15, 17);
-      k.paint("main", (x, y, z) => x < 5.5 && between(z, 20, 30) && y > 24 ? "white" : null);         // 白い四角のマーク
-      k.paint("white", (x, y, z, X) => between(z, 23, 27) && y > 24 && between(X, -2, 4) && (z > 25 || X > 0) ? "yellow" : null);
-      k.textTop("red", "7", [0.8, 36.2], 1.3, "main");                 // 赤い縁取りの7
-      k.textTop("red", "7", [-0.8, 37.6], 1.3, "main");
-      k.textTop("white", "7", [0, 36.9], 1.2, ["main", "red"]);
       for (const x of [18.5]) { k.cyl("metal", "z", [x, 25], 3, [35, 42]); P.light(k, x, 25, 43, 4.4, "white"); }
-      k.paint("white", (x, y, z) => z > 41 && Math.abs(x - 18.5) < 2.4 && Math.abs(y - 25) < 0.9 ? "dark" : null);
+    },
+    decal(d) {
+      // 鼻先の山形の帯
+      d.top.line("yellow", [[-15, 41.5], [0, 44.2], [15, 41.5]], 1.6); d.top.line("orange", [[-15, 43.3], [0, 46], [15, 43.3]], 2); d.top.line("deep", [[-15, 45.6], [0, 48.4], [15, 45.6]], 2.6);
+      d.front.box("deep", [-15, 18], [15, 21.6]);
+      d.top.text("white", "7", [0, 36], 11, { edge: "red", ew: 2, italic: true });
+      d.top.box("white", [-6.6, 19.4], [6.6, 30], 1.2); d.top.bee([0, 24.7], 11);
+      for (let i = 0; i < 4; i++) d.top.line("metal", [[2, 7 + i * 2.2], [9.4, 7 + i * 2.2]], 0.9);
+      d.front.box("red", [-6.4, 39.2], [6.4, 42]); d.top.line("red", [[-6, -4.4], [6, -4.4]], 1.6);
+      d.side((g) => {
+        const L = (o) => [[41, 24 + o], [34, 27 + o], [2, 33.4 + o], [-19, 36.2 + o], [-29, 39 + o], [-36, 45 + o]];
+        g.line("deep", L(-7.4), 1.8); g.line("orange", L(-5.6), 2); g.line("yellow", L(-3.6), 2.2); g.line("cream2", L(-1.8), 1.5);
+        g.text("white", "7", [-20, 20.6], 10.5, { edge: "red", ew: 1.8, italic: true });
+      });
+      for (const s of [1, -1]) [["cream2", 15.5], ["yellow", 17.8], ["orange", 20.2], ["deep", 22.4]].forEach(([m, x]) => d.wing.line(m, [[s * (x + 5), -63], [s * (x + 3.4), -55], [s * x, -50], [s * x, -47], [s * 30, -43 + (x - 22) * 0.55]], 2.3));
+      d.front.lamp([18.5, 25], 4.4, (g, c) => { g.box("dark", [c[0] - 2.6, c[1] - 1.3], [c[0] + 2.6, c[1] + 1.3]); g.box("white", [c[0] - 1.4, c[1] - 0.4], [c[0] + 1.4, c[1] + 0.4]); });
     },
   };
 
   // ===== フォックスJr.：細い鼻先と張り出した横、銀と水色の模様、黄色いダンパー =====
   M[1] = {
+    cockpit: -5,
     hub: "metal",
-    palette: { main: "#15305c", sky: "#1f86bd", yellow: "#f2c21c", orange: "#e8632a" },
+    palette: { main: "#15305c", sky: "#1f86bd", yellow: "#f2c21c", orange: "#e8632a", red: "#c8283a" },
     build(k, P) {
       k.loft("main", [
         [42, [[8, 17], [9.5, 20], [9, 22.8], [0, 23]]],
@@ -126,41 +131,36 @@
       P.driver(k, -20, 34.5, { helmet: "white", suit: "white", visor: "dark", chin: "white" });
       k.tube("black", [[12.4, 35.6, -5], [8.8, 42, -14.5], [9, 44, -37], [13, 36.5, -47]], 1.3);
       k.side("main", [[-13, 39.6], [-13, 42.8], [-15.5, 44.2], [-38, 46], [-38, 43.2], [-15.5, 41]], [0, 9]);
-      k.paint("main", (x, y, z) => y > 39 && z > -38.5 && z < -12 ? (x > 7.4 ? "sky" : x > 5.9 ? "orange" : "silver") : null);
-      k.paint("silver", (x, y, z) => y > 42 && between(z, -29, -22) && x < 4 - Math.abs(z + 25) * 0.5 ? "yellow" : null);
-      // ボンネットの大きな銀の盾形
-      k.paint("main", (x, y, z) => {
-        if (y < 21 || z < -6 || z > 27) return null;
-        const w = z > 14 ? 9.5 * Math.sqrt(Math.max(0, 1 - ((z - 14) / 13) ** 2)) : 9.5 + (14 - z) * 0.12;
-        return x < w - 2.4 ? "silver" : x < w - 1 ? "orange" : x < w + 0.4 ? "sky" : null;
-      });
-      k.paint("silver", (x, y, z, X) => {                                          // 黄色い3つの山（文字の代わりの模様）
-        if (!between(z, 3, 10) || y < 28 || y > 38 || x > 7.6) return null;
-        const q = ((X + 7.6) / 5.1) % 1; return Math.abs(q - 0.5) * 5 < (z - 3) * 0.33 ? "yellow" : null;
-      });
-      k.paint("main", (x, y, z) => x < 6 && between(z, 28.5, 38.5) && y > 21 ? "white" : null);
-      k.textTop("dark", "3", [0, 33.5], 1.05);
-      // 張り出しの上面：銀と水色
-      k.paint("main", (x, y, z) => {
-        if (x < 12.6 || z > 24 || z < -48 || y < 23) return null;
-        const c = 13.6 + (z > -16 ? (20 - z) * 0.13 : 4.7 - (-16 - z) * 0.1);       // 後ろへ広がる三角の面
-        return x < c ? "silver" : x < c + 1.2 ? "orange" : z < 0 && y > 25 ? "sky" : null;
-      });
-      k.paint(["main", "sky"], (x, y, z) => x > 19 && between(z, -16, -6) && between(y, 13.5, 24) ? "white" : null);
-      k.textSide("dark", "3", [-11, 19], 1, 18);
       // 前の黄色いダンパーと黒いアーム
       P.frontShock(k, 21, 49.5, { spring: "yellow", end: "yellow", groove: "orange" });
       k.side("black", [[44, 20], [44, 23], [28, 27], [28, 23]], [12, 16]);
       // 後ろの黄色いダンパー
       k.tube("yellow", [[17, 28, -55], [16, 41, -50]], 2.6);
-      k.paint("yellow", (x, y, z) => z < -45 && Math.floor(y / 1.5) % 2 ? "orange" : null);
+      k.paint("yellow", (x, y, z) => z < -45 && Math.floor(y / k.VX) % 2 ? "orange" : null);
       P.wing(k, "main", [-42, 41], [-58, 47], 26.5, { up: 2.4, down: 4 });
-      k.paint("main", (x, y, z) => y > 40 && z < -40 && x < 25 ? (z < -51 || x > 22 ? "sky" : between(z, -51, -49.4) || x > 20.6 ? "orange" : null) : null);
+    },
+    decal(d) {
+      const sh = (w, z) => [[-w, -7], [-w - 0.6, 6], [-w + 0.4, 15], [-w * 0.72, z - 5], [-w * 0.4, z - 1.4], [0, z], [w * 0.4, z - 1.4], [w * 0.72, z - 5], [w - 0.4, 15], [w + 0.6, 6], [w, -7]];
+      d.top.poly("sky", sh(11.2, 28)); d.top.poly("orange", sh(9.6, 26.4)); d.top.poly("silver", sh(8.7, 25.5));
+      d.top.fox("yellow", [0, 7], 13); d.top.line("red", [[-5, 16.4], [5, 16.4]], 1.4); d.top.line("dark", [[-3.6, 18.8], [3.6, 18.8]], 0.9);
+      d.top.box("white", [-6.2, 29.4], [6.2, 40.6], 0.8); d.top.text("dark", "3", [0, 35.1], 11.5);
+      d.top.box("sky", [-9.6, -40], [9.6, -11]); d.top.box("orange", [-7.4, -40], [7.4, -11]); d.top.box("silver", [-6.6, -40], [6.6, -11]); d.top.fox("yellow", [0, -26], 10);
+      d.front.box("sky", [-9.6, 38], [9.6, 45]); d.front.box("orange", [-7.4, 38], [7.4, 45]); d.front.box("silver", [-6.6, 38], [6.6, 45]);
+      d.side((g) => {
+        g.poly("silver", [[25, 22], [5, 31.5], [-8, 38], [-54, 38], [-54, 33.4], [-24, 32.4], [-14, 28], [2, 25.4]]);
+        g.poly("sky", [[-3, 25.6], [-14, 28], [-24, 32.4], [-24, 26], [-14, 22.4], [-8, 21.6]]);
+        g.line("orange", [[25, 21.4], [2, 25.2], [-14, 27.8], [-24, 32.2], [-54, 33.2]], 1.1);
+        g.box("white", [-13, 12.6], [-2.8, 21.4], 0.5); g.text("dark", "3", [-7.9, 17], 8.6);
+      });
+      d.wing.box("sky", [-26, -62], [26, -52]); d.wing.poly("sky", [[-26, -54], [-26, -44], [-21.6, -44], [-20, -52]]); d.wing.poly("sky", [[26, -54], [26, -44], [21.6, -44], [20, -52]]);
+      d.wing.line("orange", [[-21, -43], [-19, -51], [19, -51], [21, -43]], 1.1); d.wing.line("silver", [[-19.6, -43], [-17.8, -49.6], [17.8, -49.6], [19.6, -43]], 1);
+      d.wing.text("yellow", "4WD", [0, -54.9], 5, { edge: "dark", ew: 0.8, italic: true, space: 1.2 });
     },
   };
 
   // ===== ブーメランJr.：白い車体、鋭い鼻先、高い肩、立った大きなウイング =====
   M[0] = {
+    cockpit: 1.5,
     hub: "white",
     palette: { main: "#f2f2ef", blue: "#1f3d9a", red: "#cf2338", yellow: "#f3b21a" },
     build(k, P) {
@@ -175,28 +175,13 @@
       k.box("black", [0, 21], [8, 29], [-51, -29]);
       k.cyl("cream", "x", [17, -36], 5.5, [21, 22.6]);
       k.box("silver", [0, 9], [33, 38.6], [-50, -30]);
-      k.paint("silver", (x, y, z) => y > 37 && Math.floor(x / 1.5) % 3 === 1 && Math.floor(-z / 1.5) % 3 === 1 ? "dark" : null);
       k.fill(null, [-14, 14, 26, 48, -27, 3], (x, y, z) => Math.abs(x) < 11.6 && y > 26 && z < 2.5 && z > -26);
       k.box("dark", [0, 11.6], [21, 26.5], [-26, 2]);
       P.driver(k, -10, 33.5, { helmet: "white", suit: "white", visor: "dark" });
-      k.paint("main", (x, y, z) => between(z, 2, 8) && y > 29 && x < 13 ? (z > 6.6 ? "red" : "black") : null);       // 窓の下の黒い帯
-      k.paint("black", (x, y, z) => between(z, 3.4, 5) && y > 29 && y < 34 && x < 10 && Math.floor(x / 1.5) % 2 === 0 ? "yellow" : null);
       k.tube("black", [[12, 31, 3], [9, 39.5, -6]], 1.3);
       k.tube("black", [[12.5, 33, -10], [9.4, 41, -13]], 1.3);
       k.side("main", [[-4.5, 37.6], [-4.5, 40.4], [-8, 42.4], [-19, 44.6], [-30, 39], [-30, 36.4], [-19, 41.8], [-8, 39.8]], [0, 9.6]);
       k.side("main", [[-17, 37], [-17, 43.6], [-30, 39], [-30, 34]], [8.4, 12]);
-      k.paint("main", (x, y, z) => y > 40 && between(z, -21, -19) && x < 9 ? "blue" : null);
-      // 横の模様：鼻先の横から肩へ回る銀・赤・青の帯
-      k.paint("main", (x, y, z) => {
-        if (z > 14 || x < 12.4) return null;
-        if (y > 40) return null;
-        const e = z > -22 ? 21 + (14 - z) * 0.27 : 30.7 + (-22 - z) * 0.17, d = y - e;   // 銀の面の上のふち
-        const back = -4 - (y - 14) * 0.75;                                               // 青が始まる位置
-        if (z < -22) return between(d, 0, 1.2) ? "red" : between(d, -3.4, 0) ? "silver" : between(d, -4.6, -3.4) ? "red" : between(d, -6.4, -4.6) ? "blue" : null;
-        return between(d, 0, 1.2) ? "red" : d >= 0 ? null : z > back ? (z > 12.8 ? "red" : "silver") : z > back - 1.3 ? "red" : z > back - 7 ? "blue" : null;
-      });
-      k.textTop("dark", "8", [0, 21], 1.4, "main");
-      k.textSide("dark", "8", [21, 21.5], 1.1, 12);
       k.box("blue", [8, 13], [24.4, 27], [35, 41]);
       k.side("black", [[44, 20], [44, 23], [28, 26], [28, 22]], [13, 18]);
       k.box("black", [2.4, 3.6], [23, 26], [38, 44]);
@@ -204,10 +189,24 @@
       k.cyl("yellow", "x", [38, -44], 2.6, [9, 14]);
       k.tube("black", [[19, 34, -53], [21, 35, -60]], 2.2);
       P.wing(k, "main", [-42.5, 41], [-62, 50.5], 25, { up: 1.8, down: 4.5, stayX: 11 });
-      k.paint("main", (x, y, z) => {
-        if (z > -41.5 || y < 39.5 || x > 24) return null;
-        return x < 7.6 && between(z, -60, -44) ? "blue" : between(x, 14, 15.2) ? "red" : between(x, 15.2, 18.4) ? "silver" : between(x, 18.4, 19.8) ? "red" : between(x, 19.8, 21.4) ? "blue" : null;
+    },
+    decal(d) {
+      d.top.text("dark", "8", [0, 21.5], 12);
+      d.top.arc("dark", [0, 25], 10, 1.1);
+      d.top.box("dark", [-14, 1], [14, 8.4]); d.top.line("red", [[-15, 9], [15, 9]], 1.3);
+      for (let i = -4; i <= 4; i++) d.top.box("yellow", [i * 2.5 - 0.9, 3.2], [i * 2.5 + 0.9, 6.2]);
+      d.top.line("blue", [[-10, -19.6], [-6, -21.4], [6, -21.4], [10, -19.6]], 1.6);
+      d.side((g) => {
+        // 銀の大きな面、後ろへ上がる赤い線、青い三日月
+        g.poly("silver", [[15, 12], [13, 19.5], [4, 23], [-10, 26.6], [-24, 34.4], [-54, 37.6], [-54, 34], [-30, 30], [-23, 24], [-20, 12]]);
+        g.poly("blue", [[-8, 12], [-13, 20], [-20, 26.4], [-30, 31.6], [-54, 35.2], [-54, 32.6], [-32, 28.6], [-27, 24], [-24, 12]]);
+        g.line("red", [[15.6, 12], [13.6, 20], [4, 23.6], [-10, 27.2], [-24, 35], [-54, 38.2]], 1.2);
+        g.line("red", [[-7.4, 12], [-12.4, 20.2], [-19.6, 27], [-30, 32.2], [-54, 35.8]], 1);
+        g.text("dark", "8", [21.5, 21.5], 8.4);
       });
+      d.wing.box("blue", [-8.6, -61], [8.6, -45]);
+      for (const s of [1, -1]) { d.wing.line("red", [[s * 14, -66], [s * 14, -40]], 1); d.wing.line("silver", [[s * 16.4, -66], [s * 16.4, -40]], 3.6); d.wing.line("red", [[s * 18.8, -66], [s * 18.8, -40]], 1); d.wing.line("blue", [[s * 20.3, -66], [s * 20.3, -40]], 1.8); }
+      d.wing.text("white", "4WD", [0, -48.4], 3.6, { italic: true });
     },
   };
 })(window.GAME);

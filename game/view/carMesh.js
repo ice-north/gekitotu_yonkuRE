@@ -1,16 +1,10 @@
 // game/view/carMesh.js - マシンの立体を組み立てる
 // 部品（断面をつないだ車体・板・パイプ・円柱…）を順に置いてボクセルにし、面だけのメッシュにする。
 // 単位は mm。+z＝前、+y＝上、+x＝車の左。x は基本的に左右対称で作る
-// ボクセル化は THREE なしで動く（Nodeで試験できる）。形のデータは game/data/carModels.js
+// ボクセル化は THREE なしで動く（Nodeで試験できる）。数字・線・絵はデカール（game/view/carDecal.js）。形のデータは game/data/carModels.js
 window.GAME = window.GAME || {};
 (function (G) {
-  const VX0 = 1.0, U = 1.1;                                   // ボクセルの標準の大きさ(mm)、文字の1ドットの大きさ(mm)
-  const FONT = {                                              // 5×7 の太い数字・文字
-    0: "01110110111101111011110111101101110", 1: "00110011100011000110001100011001111", 2: "01110110110001100110011001100011111",
-    3: "11110000110001101110000110001111110", 4: "00111010111001111111000110001100011", 5: "11111110001111000011000111101101110",
-    6: "01110110001111011011110111101101110", 7: "11111000110011000110011000110001100", 8: "01110110111101101110110111101101110",
-    9: "01110110111101101111000110001101110", W: "10101101011010110101111111111101010", D: "11110110111101111011110111101111110",
-  };
+  const VX0 = 2.0;                                            // ボクセルの標準の大きさ(mm)
 
   // ===== 部品を置く道具 =====
   function Kit(b, VX) {
@@ -103,33 +97,6 @@ window.GAME = window.GAME || {};
           if (m) grid[o] = idOf(m);
         }
       },
-      // 数字・文字を上の面に書く（前から見て読める向き）。c=[x,z] は中心
-      textTop(m, s, c, scale, only) {
-        const u = U * (scale || 1), w = (s.length * 6 - 1) * u, id = idOf(m), ok = [].concat(only || []).map(idOf);
-        for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) {
-          // 前に立つ人から見て左＝車の右（-x）、上＝後ろ（-z）
-          const cx = Math.floor((px(i) - c[0] + w / 2) / u + 1e-6), cy = Math.floor((pz(k) - c[1] + 3.5 * u) / u + 1e-6);
-          if (cx < 0 || cy < 0 || cy > 6 || cx >= s.length * 6 - 1 || cx % 6 === 5) continue;
-          if (FONT[s[Math.floor(cx / 6)]][cy * 5 + cx % 6] !== "1") continue;
-          for (let j = ny - 1; j >= 0; j--) { const o = (k * ny + j) * nx + i; if (!grid[o]) continue;
-            // 坂の面でも文字が途切れないよう、少し下まで塗る
-            for (let q = 0; q < 3 / VX && j - q >= 0; q++) { const o2 = (k * ny + j - q) * nx + i; if (grid[o2] && (!ok.length || ok.includes(grid[o2]))) grid[o2] = id; }
-            break;
-          }
-        }
-      },
-      // 数字を左右の側面に書く。c=[z,y] は中心
-      textSide(m, s, c, scale, minX, only) {
-        const u = U * (scale || 1), w = (s.length * 6 - 1) * u, id = idOf(m), ok = [].concat(only || ['main', 'white', 'sky']).map(idOf);
-        for (const dir of [1, -1]) for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) {
-          const cx = Math.floor(((c[0] - pz(k)) * dir + w / 2) / u + 1e-6), cy = Math.floor((c[1] - py(j) + 3.5 * u) / u + 1e-6);
-          if (cx < 0 || cy < 0 || cy > 6 || cx >= s.length * 6 - 1 || cx % 6 === 5 || FONT[s[Math.floor(cx / 6)]][cy * 5 + cx % 6] !== "1") continue;
-          for (let q = 0; q < nx / 2; q++) {
-            const i = dir > 0 ? nx - 1 - q : q, o = (k * ny + j) * nx + i;
-            if (ok.includes(grid[o])) { if (Math.abs(px(i)) >= (minX || 0)) for (let e = 0; e < 2 / VX; e++) if (ok.includes(grid[o - e * dir])) grid[o - e * dir] = id; break; }
-          }
-        }
-      },
     };
     return K;
   }
@@ -151,20 +118,20 @@ window.GAME = window.GAME || {};
       k.side("black", [[46, 8], [59, 14.4], [59, 16.4], [46, 11]], [0, 9]);
       k.tube("black", [[9, 10, 48], [26, 15.6, 58.5]], 1.2);
       // 横の三角のガード
-      k.tube("black", [[14, 8, 6], [36, 8.5, -19]], 1.4);
-      k.tube("black", [[36, 8.5, -19], [20, 10, -31]], 1.4);
+      k.tube("black", [[14, 9, 6], [36, 9, -19]], 1.9);
+      k.tube("black", [[36, 9, -19], [20, 9, -31]], 1.9);
       k.tube("black", [[20, 22, -18], [36, 9.5, -20]], 1.8);
     },
     driver(k, z, y, c) {
       k.box(c.suit || "white", [0, 7], [y - 9, y - 4.5], [z - 4, z + 4]);
       k.ball(c.helmet, [0, y, z], [4.6, 5, 5.2]);
-      k.box(c.visor || "dark", [0, 3.6], [y - 0.4, y + 1.6], [z + 3, z + 6]);
+      k.box(c.visor || "dark", [0, 3], [y - 0.6, y + 1.4], [z + 3, z + 6]);
       if (c.chin) k.box(c.chin, [0, 2.4], [y - 4.5, y - 1.2], [z + 3, z + 6]);
     },
     // 前に横向きに付く飾りダンパー
     frontShock(k, y, z, c) {
       k.cyl(c.spring, "x", [y, z], 3, [0, 9]);
-      k.paint(c.spring, (x, yy, zz) => zz > z - 4 && zz < z + 4 && Math.abs(yy - y) < 4 && Math.floor(x / 1.5 + 0.5) % 2 ? c.groove || "dark" : null);
+      k.paint(c.spring, (x, yy, zz) => zz > z - 4 && zz < z + 4 && Math.abs(yy - y) < 4 && Math.floor(x / k.VX) % 2 ? c.groove || "dark" : null);
       k.cyl(c.end, "x", [y, z], 3.8, [8.6, 13]);
       k.box("black", [0, 8], [y - 9, y - 3], [z - 3, z]);
     },
@@ -195,10 +162,6 @@ window.GAME = window.GAME || {};
     k.fill(null, [w - 4.6, w + 3, -18, 18, -18, 18], (x, y, z) => x > w - 4.6 && Math.hypot(y, z) < 9.8);
     one(hubMat, 9.4, 11.2, w - 4.6, w - 1);                                 // リム
     one(hubMat, 0, 9.8, w - 6.2, w - 4.4);                                    // 円盤
-    for (let i = 0; i < 6; i++) {                                           // 丸い穴6つ
-      const a = i * Math.PI / 3, hy = Math.cos(a) * 5.6, hz = Math.sin(a) * 5.6;
-      k.fill("hole", [w - 5.4, w - 4, hy - 2, hy + 2, hz - 2, hz + 2], (x, y, z) => x < w - 4.3 && (y - hy) ** 2 + (z - hz) ** 2 < 2.3);
-    }
     one(hubMat, 0, 2.3, w - 5, w - 2.6);
     k.fill(null, [-1, 2.8, -18, 18, -18, 18], (x, y, z) => x < 2.8 && Math.hypot(y, z) < 9.5);  // 内側もくぼむ
     one("dark", 0, 9.5, 2.8, 4.4);
@@ -216,29 +179,36 @@ window.GAME = window.GAME || {};
   }
 
   // ===== メッシュにする（隣が空の面だけ。角の陰りを頂点の色に焼き込む） =====
-  function meshData(k, palette) {
-    const { nx, ny, nz, grid, mats, b, VX } = k, pos = [], nor = [], col = [], idx = [];
+  function meshData(k, palette, layerOf) {
+    const { nx, ny, nz, grid, mats, b, VX } = k, pos = [], nor = [], col = [], uv = [], ao4 = [], idx = [];
     const at = (x, y, z) => (x < 0 || y < 0 || z < 0 || x >= nx || y >= ny || z >= nz) ? 0 : grid[(z * ny + y) * nx + x];
     const rgb = mats.map(m => { if (!m) return null; const h = parseInt((palette[m] || "#ff00ff").slice(1), 16); return [h >> 16 & 255, h >> 8 & 255, h & 255].map(v => Math.pow(v / 255, 2.2)); });
     // 光の当たり方：ボクセルの面の向きと、まわりの形から求めた「なめらかな面」の向きを混ぜる（階段の縞を目立たせない）
     const SM = Math.max(2, Math.round(3 / VX)), near = [];
     for (let a = -SM; a <= SM; a++) for (let e = -SM; e <= SM; e++) for (let c = -SM; c <= SM; c++) if (a * a + e * e + c * c <= SM * SM + 1) near.push([a, e, c]);
     const normals = [null], nKey = {}, nCache = new Map();
+    // 形だけから求めた面の向き（絵の貼り先と、貼る角度を決めるのに使う）
+    const rawCache = new Map();
+    const raw = (x, y, z) => {
+      const ck = (z * ny + y) * nx + x; let v = rawCache.get(ck); if (v) return v;
+      const g = [0, 0, 0];
+      for (const o of near) if (!at(x + o[0], y + o[1], z + o[2])) { g[0] += o[0]; g[1] += o[1]; g[2] += o[2]; }
+      const l = Math.hypot(...g) || 1; v = g.map(q => q / l); rawCache.set(ck, v); return v;
+    };
     const normalId = (x, y, z, d, sg) => {
       const ck = ((z * ny + y) * nx + x) * 6 + d * 2 + (sg > 0 ? 1 : 0);
       let v = nCache.get(ck); if (v) return v;
-      const g = [0, 0, 0];
-      for (const o of near) if (!at(x + o[0], y + o[1], z + o[2])) { g[0] += o[0]; g[1] += o[1]; g[2] += o[2]; }
-      const l = Math.hypot(...g) || 1, n = g.map(q => q / l * 0.72); n[d] += sg * 0.42;
+      const n = raw(x, y, z).map(q => q * 0.72); n[d] += sg * 0.42;
       const l2 = Math.hypot(...n) || 1, qn = n.map(q => Math.round(q / l2 * 7));
       if (qn[d] * sg < 1) qn[d] = sg;
       const key = qn.join();
       v = nKey[key] || (nKey[key] = normals.push(qn.map(q => q / Math.hypot(...qn))) - 1);
       nCache.set(ck, v); return v;
     };
+    const px = [b.x0 + VX / 2, b.y0 + VX / 2, b.z0 + VX / 2];
     const N = [nx, ny, nz], O = [b.x0, b.y0, b.z0], AO = [0.52, 0.7, 0.86, 1];
     for (let d = 0; d < 3; d++) {
-      const u = (d + 1) % 3, v = (d + 2) % 3, nu = N[u], nv = N[v], mask = new Int32Array(nu * nv);        // 向き | 材質6bit | 陰り8bit
+      const u = (d + 1) % 3, v = (d + 2) % 3, nu = N[u], nv = N[v], mask = new Int32Array(nu * nv);        // 貼り先3bit | 向き13bit | 材質6bit | 陰り8bit
       for (const s of [1, -1]) for (let w = 0; w < N[d]; w++) {
         const p = [0, 0, 0];
         for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
@@ -251,7 +221,8 @@ window.GAME = window.GAME || {};
           const ao = (e, f, c) => e && f ? 0 : 3 - e - f - c;
           p[d] = w; p[u] = i; p[v] = j;
           const nid = normalId(p[0], p[1], p[2], d, s);
-          mask[j * nu + i] = nid << 14 | m << 8 | ao(L, B, q(-1, -1)) | ao(Rr, B, q(1, -1)) << 2 | ao(Rr, T, q(1, 1)) << 4 | ao(L, T, q(-1, 1)) << 6;
+          const ly = layerOf ? layerOf(mats[m], raw(p[0], p[1], p[2]), d, s, px[0] + p[0] * VX, px[1] + p[1] * VX, px[2] + p[2] * VX) : 0;
+          mask[j * nu + i] = ly << 27 | nid << 14 | m << 8 | ao(L, B, q(-1, -1)) | ao(Rr, B, q(1, -1)) << 2 | ao(Rr, T, q(1, 1)) << 4 | ao(L, T, q(-1, 1)) << 6;
         }
         for (let j = 0; j < nv; j++) for (let i = 0; i < nu;) {
           const c = mask[j * nu + i];
@@ -263,10 +234,14 @@ window.GAME = window.GAME || {};
             grow: while (j + ht < nv) { for (let q = 0; q < wd; q++) if (mask[(j + ht) * nu + i + q] !== c) break grow; ht++; }
           }
           for (let y = 0; y < ht; y++) for (let x = 0; x < wd; x++) mask[(j + y) * nu + i + x] = 0;
-          const base = pos.length / 3, C = rgb[c >> 8 & 63], nn = normals[c >> 14];
+          // 絵の位置：段の面と立ち上がりの面で絵が伸びないよう、元の斜面に投影した点で読む（側面用）
+          const q0 = [0, 0, 0]; q0[d] = w; q0[u] = i; q0[v] = j;
+          const cen = [0, 0, 0], rn = c >> 27 & 7 ? raw(q0[0], q0[1], q0[2]) : null; cen[d] = px[d] + w * VX; cen[u] = px[u] + (i + (wd - 1) / 2) * VX; cen[v] = px[v] + (j + (ht - 1) / 2) * VX;
+          const base = pos.length / 3, C = rgb[c >> 8 & 63], nn = normals[c >> 14 & 8191], ly = c >> 27 & 7;
           [[0, 0], [wd, 0], [wd, ht], [0, ht]].forEach(([du, dv], q) => {
             const r = [0, 0, 0], e = 0.012; r[d] = w + (s > 0 ? 1 : 0); r[u] = i + du + (du ? e : -e); r[v] = j + dv + (dv ? e : -e);  // わずかに重ねて継ぎ目の点を防ぐ
-            pos.push(O[0] + r[0] * VX, O[1] + r[1] * VX, O[2] + r[2] * VX);
+            const P = [O[0] + r[0] * VX, O[1] + r[1] * VX, O[2] + r[2] * VX];
+            pos.push(...P); uv.push(...(G.carDecal ? G.carDecal.uv(ly, P, rn, cen) : [0, 0])); ao4.push(AO[a[q]]);
             nor.push(nn[0], nn[1], nn[2]);
             const f = AO[a[q]]; col.push(C[0] * f, C[1] * f, C[2] * f);
           });
@@ -277,7 +252,7 @@ window.GAME = window.GAME || {};
         }
       }
     }
-    return { pos, nor, col, idx };
+    return { pos, nor, col, uv, ao: ao4, idx };
   }
 
   const BASE = {
@@ -309,21 +284,27 @@ window.GAME = window.GAME || {};
     create(id, main, vx) {
       const T = window.THREE, M = G.CAR_MODELS[id], key = id + (main || "") + "@" + (vx || VX0);
       if (!cache[key]) {
-        const pal = this.palette(id, main), geo = (k) => {
-          const d = meshData(k, pal), g = new T.BufferGeometry();
+        const pal = this.palette(id, main), geo = (k, layerOf) => {
+          const d = meshData(k, pal, layerOf), g = new T.BufferGeometry();
           g.setAttribute("position", new T.Float32BufferAttribute(d.pos, 3));
           g.setAttribute("normal", new T.Float32BufferAttribute(d.nor, 3));
           g.setAttribute("color", new T.Float32BufferAttribute(d.col, 3));
+          g.setAttribute("uv", new T.Float32BufferAttribute(d.uv, 2));
+          g.setAttribute("ao", new T.Float32BufferAttribute(d.ao, 1));
           g.setIndex(d.idx);
           return g;
         };
-        cache[key] = { body: geo(this.kit(id, vx)), front: geo(buildWheel(HUB.front, M.hub || "white", M.slick, vx)), rear: geo(buildWheel(HUB.rear, M.hub || "white", M.slick, vx)) };
+        cache[key] = { body: geo(this.kit(id, vx), G.carDecal.layerOf), front: geo(buildWheel(HUB.front, M.hub || "white", M.slick, (vx || VX0) * 0.75), G.carDecal.hubLayer), rear: geo(buildWheel(HUB.rear, M.hub || "white", M.slick, (vx || VX0) * 0.75), G.carDecal.hubLayer) };
       }
-      const g = cache[key], mat = cache.mat || (cache.mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.36, metalness: 0.05, envMapIntensity: 0.55 }));
-      const rub = cache.rub || (cache.rub = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0, envMapIntensity: 0.4 }));
+      const g = cache[key], pal = this.palette(id, main);
+      const mat = cache["m" + key] || (cache["m" + key] = G.carDecal.material({ roughness: 0.36, metalness: 0.05, envMapIntensity: 0.55 }, G.carDecal.body(id, pal)));
+      const hk = "w" + (M.hub || "white"), rub = cache[hk] || (cache[hk] = G.carDecal.material({ roughness: 0.62, metalness: 0, envMapIntensity: 0.4 }, G.carDecal.hub(pal[M.hub || "white"])));
       const car = new T.Group(), body = new T.Mesh(g.body, mat), wheels = [];
       body.castShadow = body.receiveShadow = true;
       car.add(body);
+      // ボンネット・屋根・ウイングの絵は、段の上に張った平らなステッカー
+      const sk = "s" + id + "@" + (vx || VX0), sheet = new T.Mesh(cache[sk] || (cache[sk] = G.carDecal.sheets(this.kit(id, vx), M)), cache["d" + key] || (cache["d" + key] = G.carDecal.sheetMaterial(mat.map)));
+      sheet.receiveShadow = true; body.add(sheet);
       for (const [h, geo] of [[HUB.front, g.front], [HUB.rear, g.rear]]) for (const s of [1, -1]) {
         const steer = new T.Group(), spin = new T.Mesh(geo, rub);
         steer.position.set(s * (h.x - h.w), h.r + 1, h.z);
