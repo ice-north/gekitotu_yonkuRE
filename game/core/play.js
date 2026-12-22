@@ -191,7 +191,9 @@
   const play = (m) => { begin(m); show(""); }, run = (o) => { start(o); show(""); }, redo = () => { if (job.l != null) run(G.career.event(job.l, job.e, seedN++)); else play(mode); }, quit = () => show(job.l != null ? "hub" : "menu");
   $("start").onclick = () => play("race"); $("solo").onclick = () => play("solo"); $("gear").onclick = () => show("pause"); $("again2").onclick = redo; $("nextc").onclick = () => { const i = G.COURSES3D.indexOf(courseDef()); cfg.course = G.COURSES3D[(i + 1) % G.COURSES3D.length].id; save(); play("race"); };
   $("tomenu").onclick = quit; $("p_go").onclick = () => show(""); $("p_re").onclick = redo; $("p_quit").onclick = quit; $("p_set").onclick = $("h_set").onclick = () => show("settings"); $("s_back").onclick = () => goBack(); $("quick").onclick = () => show("menu"); $("tocar").onclick = () => show("hub"); $("m_back").onclick = () => show("home");
-  function goBack() { if (screen === "settings") { const b = back; show(b === "settings" ? "home" : b); } else if (screen === "pause") show(""); else if (screen === "menu") show("home"); else if (screen === "hub") { if (!G.hub.back()) show("home"); } else if (screen === "res") quit(); else if (!screen) show("pause"); }
+  // 入口（モード選択）へもどる。1ファイル版では画面ごと読み直す
+  const toModes = () => { if (window.GK_BUNDLE) { history.replaceState(null, "", "#mode"); location.reload(); } else location.href = "index.html#mode"; }; $("h_modes").onclick = toModes;
+  function goBack() { if (screen === "home") toModes(); else if (screen === "settings") { const b = back; show(b === "settings" ? "home" : b); } else if (screen === "pause") show(""); else if (screen === "menu") show("home"); else if (screen === "hub") { if (!G.hub.back()) show("home"); } else if (screen === "res") quit(); else if (!screen) show("pause"); }
   // 矢印キー・十字ボタン・スティックで、近くのボタンへ移る
   let lastPad = null, padT = 0;
   function move(dx, dy) {

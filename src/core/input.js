@@ -117,11 +117,11 @@
       let x = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0), y = (keys.ArrowDown ? 1 : 0) - (keys.ArrowUp ? 1 : 0); if (!x && !y) for (const p of ps) { const d = padDir(p); if (d[0] || d[1]) { [x, y] = d; break; } }
       return { x, y, gas: !!keys.KeyZ || any("accel"), brake: !!keys.KeyX || any("brake"), dash: dash && !was };
     },
-    get device() { return device; },
+    get device() { return device; }, setTouch() { device = "touch"; },
     // 走っている途中でパッドが抜けたら、1回だけ true
     takeLost() { const v = lost; lost = false; return v; },
     // 画面の案内に出すボタン名。パッドを使っていれば、割り当てたボタンの名前
-    label(k) { if (device !== "pad") return { gas: "Z", stop: "X", dash: "C", ok: "Enter", back: "ESC", color: "C", pause: "Enter" }[k]; const b = padConfig[{ gas: "accel", stop: "brake", dash: "dash", ok: "accel", back: "brake", color: "item", pause: "start" }[k]]; return !b ? "-" : b.type === "axis" ? "軸" + b.index : PADN[b.index] || "ボタン" + b.index; },
+    label(k) { if (device === "touch") return { gas: "A", stop: "B", dash: "C", ok: "A", back: "B", color: "C", pause: "A" }[k]; if (device !== "pad") return { gas: "Z", stop: "X", dash: "C", ok: "Enter", back: "ESC", color: "C", pause: "Enter" }[k]; const b = padConfig[{ gas: "accel", stop: "brake", dash: "dash", ok: "accel", back: "brake", color: "item", pause: "start" }[k]]; return !b ? "-" : b.type === "axis" ? "軸" + b.index : PADN[b.index] || "ボタン" + b.index; },
     padName: (i) => PADN[i] || "ボタン" + i,
     get rumbleOn() { return rumbleOn; }, setRumble(v) { rumbleOn = !!v; try { localStorage.setItem("gekitotu.rumble", v ? "1" : "0"); } catch (e) { /* 無視 */ } if (v) this.rumble(1, 200); },
     rumble(k, ms) { if (!rumbleOn || device !== "pad") return; const t = Date.now(); if (t < rumbleAt && k < 0.9) return; rumbleAt = t + ms * 0.6; for (const p of pads()) { const v = p.vibrationActuator; if (v && v.playEffect) try { const r = v.playEffect("dual-rumble", { duration: ms, strongMagnitude: Math.min(1, k), weakMagnitude: Math.min(1, k * 0.7) }); if (r && r.catch) r.catch(() => {}); } catch (e) { /* 振動のないパッド */ } } },

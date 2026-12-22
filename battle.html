@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>激突四駆RE バトルモード リメイク</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&family=Dela+Gothic+One&family=Russo+One&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #000; display: flex; justify-content: center; align-items: center; height: 100vh; overflow: hidden; }
+    canvas { image-rendering: pixelated; image-rendering: crisp-edges; max-width: 100vw; max-height: 100vh; }
+  </style>
+</head>
+<body>
+  <canvas id="game" width="1200" height="900"></canvas>
+
+  <!-- 設定・データ -->
+  <script src="src/config.js"></script>
+  <script src="src/data/cars.js"></script>
+  <script src="src/data/carImages.js"></script>
+  <script src="src/data/careerData.js"></script>
+  <script src="src/data/courses.js"></script>
+  <script src="src/data/battleStages.js"></script>
+  <!-- 基盤 -->
+  <script src="src/core/input.js"></script>
+  <script src="src/core/assets.js"></script>
+  <script src="src/core/scene.js"></script>
+  <script src="src/core/touch.js"></script>
+  <!-- レース（ルール・物理） -->
+  <script src="src/race/track.js"></script>
+  <script src="src/race/car.js"></script>
+  <script src="src/race/battle.js"></script>
+  <script src="src/race/items.js"></script>
+  <script src="src/race/ai.js"></script>
+  <script src="src/race/race.js"></script>
+  <script src="src/battle/arena.js"></script>
+  <script src="src/battle/bot.js"></script>
+  <!-- 描画 -->
+  <script src="src/render/ui.js"></script>
+  <script src="src/render/course.js"></script>
+  <script src="src/data/voxelShapes.js"></script>
+  <script src="src/render/voxel.js"></script>
+  <script src="src/render/sprites.js"></script>
+  <script src="src/render/trails.js"></script>
+  <script src="src/render/camera.js"></script>
+  <script src="src/render/hd2d.js"></script>
+  <script src="src/render/hud.js"></script>
+  <script src="src/render/arena.js"></script>
+  <script src="src/net/net.js"></script>
+  <script src="src/net/online.js"></script>
+  <!-- 画面 -->
+  <script src="src/scenes/title.js"></script>
+  <script src="src/scenes/config.js"></script>
+  <script src="src/scenes/mode.js"></script>
+  <script src="src/scenes/carSelect.js"></script>
+  <script src="src/scenes/courseSelect.js"></script>
+  <script src="src/scenes/race.js"></script>
+  <script src="src/scenes/battle.js"></script>
+  <script src="src/scenes/freeRun.js"></script>
+  <script src="src/scenes/career.js"></script>
+  <script src="src/scenes/garage.js"></script>
+  <script src="src/scenes/shop.js"></script>
+  <script src="src/scenes/online.js"></script>
+  <script src="src/scenes/netRace.js"></script>
+  <script src="src/scenes/result.js"></script>
+  <script src="src/scenes/gpResult.js"></script>
+  <!-- 起動 -->
+  <script src="src/main.js"></script>
+</body>
+</html>

@@ -4,7 +4,9 @@
   const ui = G.ui, T = G.UI;
   // ?old=1 を付けて開くと、前のレース系のモードも選べる
   G.OLD = /[?&]old=1/.test(location.search); let MENU = [];
-  const menu = () => { MENU = G.OLD ? [{ label: "START", go: () => G.scene.go("mode") }] : [{ label: "はじめから", go: () => { G.session.mode = "battle"; G.input.players = 1; G.session.stage = 0; G.session.carry = null; Object.assign(G.session.players[0], { car: G.battleSave.load().car, color: G.battleSave.load().color }); G.scene.go("carSelect", { player: 0 }); } }]; if (!G.OLD && G.battleSave.load().reach > 0) MENU.unshift({ label: "つづきから", go: () => G.scene.go("stageSelect") }); if (!G.OLD && G.battleSave.load().reach > 0) MENU.push({ label: "トロフィー", go: () => G.scene.go("trophies") }); MENU.push({ label: "CONFIG", go: () => G.scene.go("config") }); };
+  const menu = () => { MENU = G.OLD ? [{ label: "START", go: () => G.scene.go("mode") }] : [{ label: "はじめから", go: () => { G.session.mode = "battle"; G.input.players = 1; G.session.stage = 0; G.session.carry = null; Object.assign(G.session.players[0], { car: G.battleSave.load().car, color: G.battleSave.load().color }); G.scene.go("carSelect", { player: 0 }); } }]; if (!G.OLD && G.battleSave.load().reach > 0) MENU.unshift({ label: "つづきから", go: () => G.scene.go("stageSelect") }); if (!G.OLD && G.battleSave.load().reach > 0) MENU.push({ label: "トロフィー", go: () => G.scene.go("trophies") }); MENU.push({ label: "CONFIG", go: () => G.scene.go("config") }, { label: "モードせんたくへ", go: G.toModes }); };
+  // 入口（モード選択）へもどる。1ファイル版では画面ごと読み直す
+  G.toModes = () => { if (window.GK_BUNDLE) { history.replaceState(null, "", "#mode"); location.reload(); } else location.href = "index.html#mode"; }; const Y0 = 530, DY = 60;
   let idx = 0, t = 0, demo = null, demoCourse = 0, logo = null, logoFontsOk = false, shine = null, cursorY = 0;
 
   function newDemo() {
@@ -37,7 +39,7 @@
     c.font = "15px 'Press Start 2P', monospace"; c.textAlign = "center";
     if ("letterSpacing" in c) c.letterSpacing = "6px";
     c.fillStyle = T.cyan; c.shadowColor = "rgba(127,231,255,0.6)"; c.shadowBlur = 10;
-    c.fillText(G.OLD ? "RADICON RACE  ×  BATTLE" : "7 STAGES  ×  50 RIVALS", 470, 300);
+    c.fillText(G.OLD ? "RADICON RACE  ×  BATTLE" : "BATTLE MODE REMAKE", 470, 300);
     c.restore();
     return cv;
   }
@@ -52,6 +54,7 @@
       if (I.menu("up")) idx = (idx + MENU.length - 1) % MENU.length;
       if (I.menu("down")) idx = (idx + 1) % MENU.length;
       if (I.menu("confirm")) { MENU[idx].go(); return; }
+      if (I.menu("cancel")) { G.toModes(); return; }
       demo.update();
       if (demo.over || demo.time > 60 * 50 || (!G.OLD && (demo.state !== "play" || demo.time > 60 * 25))) { G.fx.clear(); G.trails.init(); newDemo(); }
     },
@@ -89,14 +92,14 @@
         ctx.drawImage(shine, W / 2 - 500, ly);
         ctx.restore();
       }
-      ui.text(ctx, G.OLD ? "はしって、ぶつけて、ぬきさる！" : "正面で ぶつかれ！ のこり 1台に なるまで", W / 2, 470, T.text, 22, "center");
+      ui.text(ctx, G.OLD ? "はしって、ぶつけて、ぬきさる！" : "バトルモード リメイク", W / 2, 470, T.text, 22, "center");
 
       // メニュー（ガラスのプレート。カーソルはすべって移動）
-      const target = 545 + idx * 78;
+      const target = Y0 + idx * DY;
       cursorY = cursorY ? cursorY + (target - cursorY) * 0.25 : target;
       MENU.forEach((m, i) => {
-        const y = 545 + i * 78, sel = i === idx;
-        ui.panel(ctx, W / 2 - 170, y - 34, 340, 58, sel ? { selected: true, accent: T.gold } : { flat: true });
+        const y = Y0 + i * DY, sel = i === idx;
+        ui.panel(ctx, W / 2 - 170, y - 32, 340, 52, sel ? { selected: true, accent: T.gold } : { flat: true });
         ui.title(ctx, m.label, W / 2, y + 7, sel ? T.gold : "#c8cede", 28, "center", { glow: sel });
       });
       const bob = Math.sin(t * 0.15) * 4;

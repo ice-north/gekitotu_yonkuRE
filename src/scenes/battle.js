@@ -15,6 +15,7 @@
   // stage 番目を始める。from＝こわした数の区切り、time＝そのステージで使った時間（続きから）
   function begin(stage, from, score, time) { const p = G.session.players[0]; R = new G.Arena({ car: p.car, color: p.color, stage, from: from || 0, score: score || 0, time: time || 0 }); G.currentBattle = R; G.cam.reset(); G.fx.clear(); G.trails.init(); G.arenaView.reset(); G.input.takeLost(); paused = lostPad = false; sel = 0; rec = fast = false; }
   function finish() { G.battleSave.load(); const t = R.time + R.startTime, k = R.stage; rec = R.score > S.score; if (rec) S.score = R.score; run.gain = null; if (R.state === "win") { const c = G.session.players[0].car, had = S.won[c]; S.won[c] |= 1 << k; const cars = k + 1 > S.reach ? G.CAR_UNLOCK[k + 1] : [], cup = had !== 127 && S.won[c] === 127 ? c : -1; if (cars.length || cup >= 0) run.gain = { cars, cup, all: cup >= 0 && G.battleSave.trophies() === 26 }; S.reach = Math.max(S.reach, k + 1); fast = !S.times[k] || t < S.times[k]; if (fast) S.times[k] = t; run.time += t; } G.battleSave.save(); }
+  G.battlePaused = () => paused;
   const rows = () => R.state === "win" ? (R.stage < N - 1 ? ["つぎの ステージへ", "マシンを かえて つぎへ", "おわる"] : ["エンディングへ"]) : [`つづきから（のこり ${G.ARENA.TOTAL - Math.floor(R.dead / 10) * 10}台・スコア0から）`, "この ステージの さいしょから", "タイトルへ"];
   G.scene.register("battle", {
     enter(p) { const c = G.session.carry; G.session.carry = null; run = c ? { time: c.time, cont: c.cont } : { time: 0, cont: p.stage > 0 }; begin(p.stage || 0, 0, c ? c.score : 0); },
