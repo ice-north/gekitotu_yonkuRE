@@ -1,0 +1,126 @@
+// game/sim/car.js - 車の動き（描画に依存しない。同じ入力なら必ず同じ結果になる）
+// yaw＝車の向き（前＝[sin,cos]）。右に曲がると yaw は減る
+// 走りの考え方
+//   グリップ走行 … 速いほど大きくしか曲がれない。ハンドルを切り続けると少し失速する
+//   ドリフト     … ブレーキ＋ハンドルで始まる。小さく曲がれてバッテリーがたまるが、速度は落ちていく
+//   ブースト     … バッテリーを使って加速・最高速アップ
+(function (G) {
+  const T = G.TUNING = {
+    gravity: 21, brake: 24, coast: 2.6, minRadius: 3.0, steerRate: 9, yawResponse: 13, latDamp: 13,
+    driftStartSpeed: 7, driftScrub: 7.5, driftCharge: 5.2, boostUse: 27, boostTop: 1.3, boostAcc: 1.9, cornerScrub: 3.2, airYaw: 1.5,
+  };
+  // 性能（1〜9）→ 走りの数値
+  G.carSpec = function (d) {
+    return { vmax: 15.2 + d.speed * 0.26, acc: 9.2 + d.accel * 0.62, brake: 0.8 + d.brake * 0.04, rough: 0.35 + d.offroad * 0.065, grip: 17.5 + d.handling * 0.85, drift: 21.5 + d.handling * 0.7, weight: 0.8 + d.durability * 0.05 };
+  };
+  G.newCar = function (spec) {
+    return { spec, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, om: 0, steer: 0, drift: 0, B: 0, driftT: 0, driftLen: 0, ground: true, air: 0, battery: 40, boosting: false, surf: "dirt",
+      loc: { i: 0, s: 0, lat: 0 }, prog: 0, lap: 0, pitch: 0, roll: 0, slope: 0, side: 0, bank: 0, speed: 0, u: 0, slip: 0, phi: 0, bump: 0, ev: [] };
+  };
+  G.placeCar = function (c, tr, s, lat) {
+    const p = tr.at(s, lat || 0);
+    Object.assign(c, { x: p.x, y: p.y, z: p.z, vx: 0, vy: 0, vz: 0, yaw: p.dir, om: 0, steer: 0, drift: 0, B: 0, ground: true, air: 0 });
+    tr.locate(c.x, c.z, null, c.loc);
+  };
+
+  // inp: { thr 0〜1, brk 0〜1, steer -1〜1（右が正）, boost }
+  G.stepCar3 = function (c, inp, tr, dt) {
+    const S = c.spec, sf = G.SURFACES[c.surf] || G.SURFACES.dirt, rough = (k) => k >= 1 ? k : k + (1 - k) * (S.rough - 0.35) * 0.9;   // 悪路に強い車は落ち込みが小さい
+    c.steer += Math.max(-T.steerRate * dt, Math.min(T.steerRate * dt, inp.steer - c.steer));
+    let sy = Math.sin(c.yaw), cy = Math.cos(c.yaw), u = c.vx * sy + c.vz * cy, w = -c.vx * cy + c.vz * sy;   // u=前後 w=右への横すべり
+    const v = Math.hypot(c.vx, c.vz);
+    c.boosting = !!inp.boost && c.battery > 0 && (c.boosting || c.battery > 6) && inp.thr > 0.1;
+    if (c.boosting) c.battery = Math.max(0, c.battery - T.boostUse * dt);
+    const vmax = S.vmax * rough(sf.v) * (c.boosting ? T.boostTop : 1), acc = S.acc * rough(sf.a) * (c.boosting ? T.boostAcc : 1), grip = rough(sf.g) * (1 + c.bank * 0.35);
+    const push = (sp) => sp < vmax ? inp.thr * acc * (1 - (Math.max(0, sp) / vmax) ** 2) : -Math.min(9, (sp - vmax) * 2.4);
+
+    if (c.ground) {
+      // ドリフトの開始
+      if (!c.drift && inp.brk > 0.3 && Math.abs(c.steer) > 0.35 && u > T.driftStartSpeed) { c.drift = Math.sign(c.steer); c.driftT = 0; c.driftLen = 0; c.B = 0; c.rel = 0; c.phi = Math.atan2(c.vx, c.vz); c.ev.push("drift"); }
+      if (c.drift) {
+        const d = c.drift, st = c.steer * d;
+        c.driftT += dt;
+        const want = Math.max(0.16, 0.4 + 0.3 * st + inp.brk * 0.1);
+        c.B += (want - c.B) * Math.min(1, 7.5 * dt);
+        let phi = Math.atan2(c.vx, c.vz), A = S.drift * grip * Math.max(0.12, 0.6 + 0.52 * st + inp.brk * 0.12);
+        phi -= d * A / Math.max(6, v) * dt;
+        const nv = Math.max(0, v + (push(v) * 0.92 - T.driftScrub * c.B * c.B * 2.1 - inp.brk * 9) * dt);
+        c.vx = Math.sin(phi) * nv; c.vz = Math.cos(phi) * nv;
+        const ny = phi - d * c.B; c.om = -G.wrapPi(ny - c.yaw) / dt; c.yaw = ny;
+        const gain = Math.max(0, c.B - 0.2) * nv * T.driftCharge * dt; c.driftLen += gain;
+        c.battery = Math.min(100, c.battery + gain);
+        // 終わり：遅くなった・逆にハンドルを切った・しばらくハンドルを戻した（一瞬ゆるめただけでは切れない）
+        c.rel = st < 0.12 && inp.brk < 0.3 ? (c.rel || 0) + dt : 0;
+        if (nv < 5.5 || c.rel > 0.2 || (st < -0.35 && c.driftT > 0.12)) { c.drift = 0; c.ev.push("driftEnd"); }
+      } else {
+        let a = push(u);
+        if (inp.thr < 0.05 && Math.abs(u) > 0.05) a = -Math.sign(u) * Math.min(Math.abs(u) / dt, T.coast * sf.drag);
+        if (inp.brk > 0.05) a = u > 0.4 ? -inp.brk * T.brake * S.brake * grip : (u > -4.5 ? -inp.brk * 7 : 0);
+        a -= Math.sign(u) * T.cornerScrub * c.steer * c.steer * Math.min(1, Math.abs(u) / 10);
+        a -= T.gravity * c.slope * 0.55;
+        u += a * dt;
+        const A = S.grip * grip, lim = Math.min(Math.abs(u) / T.minRadius, A / Math.max(1, Math.abs(u))), want = c.steer * lim * Math.sign(u || 1);
+        c.om += (want - c.om) * Math.min(1, T.yawResponse * dt);
+        w -= Math.sign(w) * Math.min(Math.abs(w), Math.min(Math.abs(w) * T.latDamp, A * 2.2) * dt);
+        // 車が回った分、速度の向きも一緒に回る（グリップしている間）
+        c.yaw -= c.om * dt; sy = Math.sin(c.yaw); cy = Math.cos(c.yaw);
+        c.vx = sy * u - cy * w; c.vz = cy * u + sy * w;
+      }
+    } else {
+      c.air += dt; c.vy -= T.gravity * dt;
+      c.om += (c.steer * T.airYaw - c.om) * Math.min(1, 3 * dt); c.yaw -= c.om * dt;
+      if (c.drift) c.drift = 0;
+    }
+    c.x += c.vx * dt; c.z += c.vz * dt;
+
+    // コース上の位置と周回
+    const old = c.loc.s; tr.locate(c.x, c.z, c.loc.i, c.loc);
+    let ds = c.loc.s - old; if (ds > tr.len / 2) ds -= tr.len; if (ds < -tr.len / 2) ds += tr.len; c.prog += ds;
+
+    // 柵（パイプ）：外へ向かう速さを消して、すべるように沿わせる
+    const L = c.loc, lim = L.half + tr.runoff - 0.55;
+    if (Math.abs(L.lat) > lim) {
+      const sd = Math.sign(L.lat), nx = -L.tz * sd, nz = L.tx * sd, over = Math.abs(L.lat) - lim;   // n＝外向き
+      c.x -= nx * over; c.z -= nz * over; L.lat = lim * sd;
+      const vn = c.vx * nx + c.vz * nz;
+      if (vn > 0) {
+        c.vx -= nx * vn * 1.22; c.vz -= nz * vn * 1.22;
+        const keep = 1 - Math.min(0.4, vn * 0.035) - 0.35 * dt; c.vx *= keep; c.vz *= keep;
+        // 車の向きを柵に沿わせる
+        const along = Math.atan2(L.tx, L.tz), back = Math.cos(c.yaw - along) < 0, diff = G.wrapPi((back ? along + Math.PI : along) - c.yaw);
+        c.yaw += diff * Math.min(1, vn * 0.06);
+        if (vn > 1.2) c.ev.push(["wall", vn, sd]);
+        if (vn > 4) c.drift = 0;
+      }
+    }
+
+    // 地面とジャンプ
+    const e = 0.5, gy = tr.height(L.s, L.lat), fs = L.tx * Math.sin(c.yaw) + L.tz * Math.cos(c.yaw), fl = -L.tz * Math.sin(c.yaw) + L.tx * Math.cos(c.yaw);
+    if (c.ground) {
+      const vyG = (gy - c.y) / dt;                                 // 地面に沿ったときの上下の速さ
+      const fall = c.vy - T.gravity * dt;
+      if (vyG < fall - 1.2 && c.vy > 0.8) { c.ground = false; c.air = 0; c.vy = fall; c.y += c.vy * dt; c.ev.push("takeoff"); }
+      else { c.vy = Math.max(-12, Math.min(12, vyG)); c.y = gy; }
+    } else {
+      c.y += c.vy * dt;
+      if (c.y <= gy) {
+        const g2 = tr.height(L.s + 0.4 * fs, L.lat + 0.4 * fl), slope = (g2 - gy) / 0.4, sp = c.vx * Math.sin(c.yaw) + c.vz * Math.cos(c.yaw), hit = slope * sp - c.vy;
+        const ang = Math.abs(G.wrapPi(Math.atan2(c.vx, c.vz) - c.yaw)), clean = ang < 0.3;
+        c.ev.push(["land", hit, c.air, clean]);
+        if (c.air > 0.3 && clean) c.battery = Math.min(100, c.battery + Math.min(16, c.air * 18));   // きれいな着地でバッテリー回復
+        if (!clean) { c.vx *= 0.85; c.vz *= 0.85; } else if (hit > 9) { c.vx *= 0.95; c.vz *= 0.95; }
+        c.y = gy; c.vy = Math.max(0, slope * sp); c.ground = true; c.bump = hit;
+      }
+    }
+    c.surf = tr.surface(L.s, L.lat);
+    // 地面の傾き（前後・左右）
+    if (c.ground) {
+      const f1 = tr.height(L.s + e * fs, L.lat + e * fl), f0 = tr.height(L.s - e * fs, L.lat - e * fl), r1 = tr.height(L.s - 0.4 * fl, L.lat + 0.4 * fs), r0 = tr.height(L.s + 0.4 * fl, L.lat - 0.4 * fs);
+      c.slope = (f1 - f0) / (2 * e); c.side = (r1 - r0) / 0.8;
+      const k = tr.lerpAt(tr.curv, L.s); c.bank = Math.max(0, c.side * -Math.sign(k)) * Math.min(1, Math.abs(k) * 20);
+      c.pitch = Math.atan(c.slope); c.roll = Math.atan(c.side);
+    } else { c.pitch += (Math.atan2(c.vy, Math.max(6, v)) * 0.7 - c.pitch) * Math.min(1, 4 * dt); c.roll *= 1 - 2 * dt; c.slope = 0; c.bank = 0; }
+    c.speed = Math.hypot(c.vx, c.vz); c.u = c.vx * Math.sin(c.yaw) + c.vz * Math.cos(c.yaw);
+    c.slip = c.speed > 1 ? Math.abs(G.wrapPi(Math.atan2(c.vx, c.vz) - c.yaw)) : 0;
+  };
+})(typeof window !== "undefined" ? (window.GAME = window.GAME || {}) : globalThis.GAME);

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>激突四駆RE 走りの試作</title>
+<style>
+*{box-sizing:border-box;margin:0}html,body{height:100%;background:#12151a;overflow:hidden;overscroll-behavior:none}
+body{font-family:"Hiragino Kaku Gothic ProN","Yu Gothic UI","Meiryo",sans-serif;color:#fbf8ef;user-select:none;-webkit-user-select:none;touch-action:none}
+canvas#gl{position:fixed;inset:0;width:100%;height:100%;outline:none}
+.hud{position:fixed;pointer-events:none;text-shadow:0 2px 0 #0008,0 0 10px #0006}
+#tl{left:max(20px,env(safe-area-inset-left));top:16px;font-variant-numeric:tabular-nums;line-height:1.35}#tl b{font-size:34px;letter-spacing:.01em;display:block;line-height:1.1}#tl small{font-size:14px;opacity:.92;margin-right:12px}
+#tr{right:max(16px,env(safe-area-inset-right));top:12px;text-align:right}#map{width:176px;height:136px;display:block}
+#br{right:max(22px,env(safe-area-inset-right));bottom:18px;text-align:right;font-variant-numeric:tabular-nums}#br b{font-size:56px;font-style:italic;line-height:.95}#br span{font-size:15px;margin-left:5px}
+#bat0{left:50%;transform:translateX(-50%);bottom:24px;width:min(360px,44vw)}#bat0 p{font-size:13px;margin-bottom:4px;display:flex;justify-content:space-between}
+#batbox{height:16px;background:#0f1216cc;border:2px solid #fbf8ef;border-radius:4px;padding:2px;overflow:hidden}#bat{height:100%;width:40%;background:#ffc93a;border-radius:1px}#batbox.charge #bat{background:#4fd3ff}#batbox.use #bat{background:#ff6a2a}
+#msg{left:0;right:0;top:17%;text-align:center;font-size:clamp(22px,3.4vw,38px);font-weight:800;opacity:0;transform:translateY(8px);transition:opacity .15s,transform .15s}#msg.on{opacity:1;transform:none}#msg.gold{color:#ffd64a}
+#fps{left:max(20px,env(safe-area-inset-left));bottom:16px;font-size:12px;opacity:.75}
+#gear{position:fixed;right:max(16px,env(safe-area-inset-right));top:154px;font:600 13px/1 inherit;font-family:inherit;color:#fbf8ef;background:#14171ccc;border:1px solid #fbf8ef66;border-radius:6px;padding:10px 12px;cursor:pointer}
+#menu{position:fixed;inset:0;background:#0d1014c7;display:flex;align-items:safe center;justify-content:center;overflow:auto;padding:20px;touch-action:auto}#menu[hidden],#pad[hidden]{display:none}
+.card{width:min(1040px,100%);background:#f6f1e3;color:#22252b;border-radius:10px;padding:22px 28px;box-shadow:0 18px 60px #000a}
+.card h1{font-size:25px;line-height:1.25}.card>p{margin:4px 0 10px;font-size:15px;line-height:1.7}
+.rows{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(440px,100%),1fr));gap:0 26px}.row{display:grid;grid-template-columns:106px 1fr;gap:6px 12px;align-items:center;padding:6px 0;font-size:15px}.row>label,.row>span{font-weight:700}
+.seg{display:flex;flex-wrap:wrap;gap:6px}.seg button,select{font:600 14px/1.2 inherit;font-family:inherit;min-height:38px;padding:8px 13px;border:2px solid #22252b33;border-radius:6px;background:#fff;color:#22252b;cursor:pointer}.seg button.on{background:#22252b;color:#fff;border-color:#22252b}
+#cols{gap:5px}#cols button{width:26px;min-height:34px;padding:0}#cols button.on{outline:3px solid #22252b;outline-offset:2px}
+.keys{margin:10px 0 16px;padding:12px 16px;background:#e9e2cd;border-radius:8px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(225px,100%),1fr));gap:7px 18px;font-size:14px}.keys b{display:inline-block;min-width:116px}
+.act{display:flex;gap:10px;flex-wrap:wrap}.act button{font:800 17px/1 inherit;font-family:inherit;min-height:50px;padding:0 28px;border-radius:7px;border:0;cursor:pointer;background:#cf2b2b;color:#fff}.act button+button{background:#22252b}
+button:focus-visible,select:focus-visible{outline:3px solid #2f7de0;outline-offset:2px}
+#pad div{position:fixed;bottom:max(20px,env(safe-area-inset-bottom));touch-action:none;border:2px solid #fbf8ef99;background:#14171c77;border-radius:14px;display:grid;place-items:center;font-weight:800;font-size:15px}
+#tsteer{left:20px;width:min(210px,40vw);height:120px}#tbrk{right:118px;width:88px;height:88px}#tbst{right:20px;width:88px;height:120px;background:#c8501c99!important}
+.touch #bat0{bottom:auto;top:14px;width:30vw}.touch #br{bottom:auto;right:auto;left:max(20px,env(safe-area-inset-left));top:78px;text-align:left}.touch #br b{font-size:34px}.touch #fps{display:none}
+@media(max-width:640px){#map{width:118px;height:91px}#gear{top:108px}#tl b{font-size:25px}#br b{font-size:40px}.touch #bat0{top:auto;bottom:158px;width:70vw}#fps{display:none}.card{padding:20px 16px}.row{grid-template-columns:1fr;gap:5px}}
+@media(prefers-reduced-motion:reduce){#msg{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="gl" tabindex="-1"></canvas>
+<div class="hud" id="tl"><b id="lapt">0:00.00</b><small>周 <span id="lapn">1</span></small><small>前回 <span id="last"></span></small><small>ベスト <span id="best"></span></small></div>
+<div class="hud" id="tr"><canvas id="map" width="352" height="272"></canvas></div>
+<button id="gear">設定</button>
+<div class="hud" id="msg"></div>
+<div class="hud" id="bat0"><p><span>バッテリー</span><span id="surf"></span></p><div id="batbox"><div id="bat"></div></div></div>
+<div class="hud" id="br"><b id="spd">0</b><span>km/h</span></div>
+<div class="hud" id="fps"></div>
+<div id="pad" hidden><div id="tsteer">← ハンドル →</div><div id="tbrk">ドリフト</div><div id="tbst">ブースト</div></div>
+<div id="menu" hidden><div class="card">
+  <h1>走りの試作</h1>
+  <p>操作の手ざわりを確かめるための版です。1コースを何周でも走れます。相手の車とはまだぶつかりません。</p>
+  <div class="rows">
+  <div class="row"><label for="car">マシン</label><div><select id="car"></select></div></div>
+  <div class="row"><span>色</span><div class="seg" id="cols"></div></div>
+  <div class="row"><span>カメラ</span><div class="seg" id="o_cam"></div></div>
+  <div class="row"><span>カメラの距離</span><div class="seg" id="o_dist"></div></div>
+  <div class="row"><span>操舵の手助け</span><div class="seg" id="o_assist"></div></div>
+  <div class="row"><span>アクセル</span><div class="seg" id="o_auto"></div></div>
+  <div class="row"><span>お手本の車</span><div class="seg" id="o_demo"></div></div>
+  <div class="row"><span>画質</span><div class="seg" id="o_quality"></div></div>
+  </div>
+  <div class="keys"><div><b>↑ / W</b>アクセル</div><div><b>← → / A D</b>ハンドル</div><div><b>↓ / スペース</b>ブレーキ</div><div><b>曲がりながら ↓</b>ドリフト</div><div><b>Shift / X</b>ブースト</div><div><b>R</b>コースに戻る</div><div><b>C</b>カメラ切り替え</div><div><b>Esc</b>この画面</div><div><b>パッド</b>スティック・RT・LT・X</div></div>
+  <div class="act"><button id="go">走る</button><button id="again">スタート地点から</button></div>
+</div></div>
+<script src="vendor/three.min.js"></script>
+<script>window.GAME = {};</script>
+<script src="src/data/cars.js"></script>
+<script src="game/data/courses.js"></script>
+<script src="game/view/carMesh.js"></script><script src="game/view/carDecal.js"></script>
+<script src="game/data/carModels.js"></script><script src="game/data/carModels2.js"></script><script src="game/data/carModels3.js"></script>
+<script src="game/sim/track.js"></script><script src="game/sim/car.js"></script><script src="game/sim/driver.js"></script>
+<script src="game/core/input.js"></script>
+<script src="game/view/post.js"></script><script src="game/view/world.js"></script><script src="game/view/effects.js"></script><script src="game/view/carView.js"></script>
+<script src="game/core/drive.js"></script>
+</body>
+</html>
