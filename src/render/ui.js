@@ -316,6 +316,7 @@
       const g = ctx.createLinearGradient(0, H - 52, 0, H);
       g.addColorStop(0, "rgba(4,6,14,0)"); g.addColorStop(0.4, "rgba(4,6,14,0.75)"); g.addColorStop(1, "rgba(4,6,14,0.92)");
       ctx.fillStyle = g; ctx.fillRect(0, H - 52, W, 52);
+      if (G.input && G.input.device === "pad") { const L = G.input.label; text = String(text).replace(/Enter \/ Aボタン|Enter/g, L("ok")).replace(/ESC/g, L("back")).replace(/(^|\s)C:/g, "$1" + L("color") + ":"); }      // パッドを使っていれば、ボタン名で案内
       const chunks = String(text).split(/\s{2,}/).filter(Boolean).map(s => {
         const m = s.match(/^([^:：]{1,14})[:：](.+)$/);
         return m ? { key: m[1], label: m[2] } : { label: s };

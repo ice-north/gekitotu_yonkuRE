@@ -5,36 +5,28 @@
   const T = 40, W = 64, H = 48, R = G.RULES;
   const A = G.ARENA = { T, W, H, TOTAL: 50, ACTIVE: 4, ZOOM: 1.8, CAR_R: 12, FRONT: Math.cos(50 * Math.PI / 180), DASH_CD: 72, DASH_LEN: 17 };
 
-  // ===== マップ：マス単位の置き物 [x, y, 幅, 高さ] と、路面 [中心x, 中心y, 半径x, 半径y] =====
-  const MAP = {
-    walls: [
-      [0, 0, 64, 1], [0, 47, 64, 1], [0, 1, 1, 46], [63, 1, 1, 46],                                                   // 外がわ
-      [27, 20, 4, 1], [33, 20, 4, 1], [27, 27, 4, 1], [33, 27, 4, 1], [26, 20, 1, 3], [26, 25, 1, 3], [37, 20, 1, 3], [37, 25, 1, 3],   // まんなかのとりで
-      [8, 8, 6, 1], [8, 9, 1, 5], [50, 8, 6, 1], [55, 9, 1, 5], [8, 39, 6, 1], [8, 34, 1, 5], [50, 39, 6, 1], [55, 34, 1, 5],           // 四すみのかこい
-      [18, 14, 2, 2], [44, 14, 2, 2], [18, 32, 2, 2], [44, 32, 2, 2], [31, 8, 2, 2], [31, 38, 2, 2], [12, 23, 2, 2], [50, 23, 2, 2],    // 柱
-      [20, 20, 1, 8], [43, 20, 1, 8], [24, 13, 6, 1], [34, 13, 6, 1], [24, 34, 6, 1], [34, 34, 6, 1],                                  // 長い壁
-      [14, 18, 3, 1], [47, 18, 3, 1], [14, 29, 3, 1], [47, 29, 3, 1], [22, 5, 1, 4], [41, 5, 1, 4], [22, 39, 1, 4], [41, 39, 1, 4],
-    ],
-    surf: [["offroad", 11, 23, 5, 7], ["ice", 53, 24, 5.5, 7], ["offroad", 32, 42, 9, 3.2], ["ice", 32, 5, 8, 2.8]],
-    rocks: 46,
-  };
   const px = (v) => v * T;
 
   // stepCar・battle から見た「コース」。レースのコースと同じ呼び方をそろえてある
-  function makeTrack() {
-    const solid = new Uint8Array(W * H), blocks = MAP.walls.map(([x, y, w, h]) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) solid[j * W + i] = 1; return { x: px(x), y: px(y), w: px(w), h: px(h) }; });
+  //   solid … 1=壁 2=川・割れ目（見通せる） 3=扉（閉じている間だけ）
+  function makeTrack(MAP) {
+    const solid = new Uint8Array(W * H), blocks = [], put = (l, v) => { for (const [x, y, w, h, ph] of l) { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) solid[j * W + i] = v; blocks.push({ x: px(x), y: px(y), w: px(w), h: px(h), low: v === 2, door: v === 3, ph: ph || 0, open: 0, on: true }); } }; put(MAP.low, 2); put(MAP.walls, 1); put(MAP.doors, 3);
+    const inS = (q, x, y) => ((x / T - q[1]) / q[3]) ** 2 + ((y / T - q[2]) / q[4]) ** 2 < 1, lavaAt = (x, y) => MAP.surf.some(q => q[0] === "lava" && inS(q, x, y));
     let sd = 4711; const r = () => (sd = sd * 16807 % 2147483647) / 2147483647, rocks = [];
-    for (let k = 0; k < 900 && rocks.length < MAP.rocks; k++) { const x = px(2 + r() * (W - 4)), y = px(2 + r() * (H - 4)); if (Math.hypot(x - px(32), y - px(24)) < 170 || blocks.some(b => x > b.x - 44 && x < b.x + b.w + 44 && y > b.y - 44 && y < b.y + b.h + 44) || rocks.some(q => Math.hypot(q.x - x, q.y - y) < (k % 3 ? 30 : 90))) continue; rocks.push({ x, y, level: 0, r: 15, hp: 2, maxHp: 2, broken: false, appear: 1, hitAt: -99, respawnAt: 0 }); }
+    for (let k = 0; k < 2600 && rocks.length < MAP.rocks + MAP.hay; k++) { const x = px(2 + r() * (W - 4)), y = px(2 + r() * (H - 4)); if (Math.hypot(x - px(MAP.start[0]), y - px(MAP.start[1])) < 170 || lavaAt(x, y) || MAP.belts.some(b => x > px(b[0]) - 20 && x < px(b[0] + b[2]) + 20 && y > px(b[1]) - 20 && y < px(b[1] + b[3]) + 20) || MAP.gates.some(g => Math.hypot(x - px(g[0]), y - px(g[1])) < 90 || Math.hypot(x - px(g[2]), y - px(g[3])) < 90) || blocks.some(b => x > b.x - 44 && x < b.x + b.w + 44 && y > b.y - 44 && y < b.y + b.h + 44) || rocks.some(q => Math.hypot(q.x - x, q.y - y) < (k % 3 ? 30 : 90))) continue; const hay = rocks.length >= MAP.rocks; rocks.push({ x, y, hay, level: 0, r: 15, hp: hay ? 0.1 : 2, maxHp: hay ? 0.1 : 2, broken: false, appear: 1, hitAt: -99, respawnAt: 0 }); }
     const t = {
-      solid, blocks, rocks, boxes: [], pts: [{ x: 0, y: 0 }], L: 1, laps: 1, name: "BATTLE",
-      surface(c) { if (c.air > 0) return "air"; for (const [k, x, y, a, b] of MAP.surf) if (((c.x / T - x) / a) ** 2 + ((c.y / T - y) / b) ** 2 < 1) return k; return "road"; },
+      solid, blocks, rocks, map: MAP, lavaAt, boxes: [], pts: [{ x: 0, y: 0 }], L: 1, laps: 1, name: "BATTLE",
+      surface(c) { if (c.air > 0) return "air"; for (const q of MAP.surf) if (inS(q, c.x, c.y)) return q[0] === "lava" ? "offroad" : q[0]; return MAP.base; },
+      belt(c) { for (const b of MAP.belts) if (c.x > px(b[0]) && c.x < px(b[0] + b[2]) && c.y > px(b[1]) && c.y < px(b[1] + b[3])) return b; return null; },
+      // 扉：7秒ごとに開けたり閉めたり。車がいる間は閉まらない
+      doors(time, cars) { for (const b of blocks) if (b.door) { const want = (time + b.ph) % 520 < 300, busy = cars.some(c => c.crashed <= 0 && c.x > b.x - 16 && c.x < b.x + b.w + 16 && c.y > b.y - 16 && c.y < b.y + b.h + 16); b.open = Math.max(0, Math.min(1, b.open + (want ? 0.05 : busy ? 0 : -0.05))); const on = b.open < 0.5; if (on !== b.on) { b.on = on; for (let j = b.y / T; j < (b.y + b.h) / T; j++) for (let i = b.x / T; i < (b.x + b.w) / T; i++) solid[j * W + i] = on ? 3 : 0; } } },
       locate: () => ({ jump: false, bumps: false }), dir: () => 0, level: () => 0, sameLane: () => true,
-      isSolid: (x, y) => { const i = Math.floor(x / T), j = Math.floor(y / T); return i < 0 || j < 0 || i >= W || j >= H || solid[j * W + i] === 1; },
+      isSolid: (x, y) => { const i = Math.floor(x / T), j = Math.floor(y / T); return i < 0 || j < 0 || i >= W || j >= H || solid[j * W + i] > 0; }, hides: (x, y) => solid[Math.floor(y / T) * W + Math.floor(x / T)] % 2 === 1,
       // 壁：いちばん近い面から押し出す。壁へ向かっていた速さを返す
       resolveWall(c) {
         const q = A.CAR_R; let hit = 0; c.wallN = null;
-        for (const b of blocks) { const nx = Math.max(b.x, Math.min(b.x + b.w, c.x)), ny = Math.max(b.y, Math.min(b.y + b.h, c.y)); let dx = c.x - nx, dy = c.y - ny, d = Math.hypot(dx, dy); if (d >= q) continue;
-          if (d < 0.001) { const s = [[c.x - b.x, -1, 0], [b.x + b.w - c.x, 1, 0], [c.y - b.y, 0, -1], [b.y + b.h - c.y, 0, 1]].sort((m, n) => m[0] - n[0])[0]; c.x += s[1] * (s[0] + q); c.y += s[2] * (s[0] + q); dx = s[1]; dy = s[2]; d = 1; } else { c.x += dx / d * (q - d); c.y += dy / d * (q - d); }
+        for (const b of blocks) { if (!b.on) continue; const by = b.y - (b.low ? 0 : 13), nx = Math.max(b.x, Math.min(b.x + b.w, c.x)), ny = Math.max(by,      /* 壁は高さがあるので、上側は少し手前で止める（車が隠れないように） */ Math.min(b.y + b.h, c.y)); let dx = c.x - nx, dy = c.y - ny, d = Math.hypot(dx, dy); if (d >= q) continue;
+          if (d < 0.001) { const s = [[c.x - b.x, -1, 0], [b.x + b.w - c.x, 1, 0], [c.y - by, 0, -1], [b.y + b.h - c.y, 0, 1]].sort((m, n) => m[0] - n[0])[0]; c.x += s[1] * (s[0] + q); c.y += s[2] * (s[0] + q); dx = s[1]; dy = s[2]; d = 1; } else { c.x += dx / d * (q - d); c.y += dy / d * (q - d); }
           const vx = dx / d, vy = dy / d, v = -(c.vx * vx + c.vy * vy); if (v > 0) { c.vx += vx * v * 1.25; c.vy += vy * v * 1.25; const k = -(c.kbx * vx + c.kby * vy); if (k > 0) { c.kbx += vx * k * 1.5; c.kby += vy * k * 1.5; } if (v > hit) { hit = v; c.wallN = [vx, vy]; } } }
         if (hit > 0.3) { const head = Math.max(0, -(Math.cos(c.angle) * c.wallN[0] + Math.sin(c.angle) * c.wallN[1])); c.speed *= 1 - 0.5 * head * Math.min(1, hit / 2); if (hit > 1) G.fx.sparks(c.x - c.wallN[0] * q, c.y - c.wallN[1] * q, 0.5); }
         c.wallHit = hit; return 0;
@@ -44,8 +36,8 @@
   }
 
   // 自分までの道のりを、マスごとに数えた地図（敵が壁をよけて追ってくるのに使う）
-  function flow(t, x, y, out) { out.fill(9999); const q = [Math.floor(y / T) * W + Math.floor(x / T)]; out[q[0]] = 0; for (let i = 0; i < q.length; i++) { const c = q[i], d = out[c] + 1; for (const o of [1, -1, W, -W]) { const n = c + o; if (n >= 0 && n < W * H && !t.solid[n] && out[n] > d) { out[n] = d; q.push(n); } } } return out; }
-  function sees(t, a, b) { const d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.ceil(d / 16); for (let i = 1; i < n; i++) if (t.isSolid(a.x + (b.x - a.x) * i / n, a.y + (b.y - a.y) * i / n)) return false; return true; }
+  function flow(t, x, y, out) { const L = t.lava || (t.lava = Uint8Array.from({ length: W * H }, (_, i) => t.lavaAt((i % W + 0.5) * T, (Math.floor(i / W) + 0.5) * T) ? 1 : 0)); out.fill(9999); const q = [Math.floor(y / T) * W + Math.floor(x / T)]; out[q[0]] = 0; for (let i = 0; i < q.length; i++) { const c = q[i], d = out[c] + 1; for (const o of [1, -1, W, -W]) { const n = c + o; if (n >= 0 && n < W * H && !t.solid[n] && out[n] > d && (!L[n] || L[c])) { out[n] = d; q.push(n); } } } return out; }
+  function sees(t, a, b) { const d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.ceil(d / 16); for (let i = 1; i < n; i++) if (t.hides(a.x + (b.x - a.x) * i / n, a.y + (b.y - a.y) * i / n)) return false; return true; }
   const wrap = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
 
   // ===== 自分の車：十字キーで向き（8方向）、ボタンでアクセルとブレーキ =====
@@ -69,9 +61,9 @@
   }
 
   function Arena(o) {
-    this.track = makeTrack(); this.time = 0; this.countdown = 120; this.hitStop = 0; this.hitCd = {}; this.oils = []; this.bombs = []; this.drops = []; this.boom = [];
+    const M = this.map0 = G.BATTLE_STAGES[o.stage || 0]; this.stage = M.id; this.track = makeTrack(M); this.time = 0; this.countdown = 120; this.hitStop = 0; this.hitCd = {}; this.oils = []; this.bombs = []; this.drops = []; this.boom = [];
     this.made = this.dead = o.from || 0; this.score = o.score || 0; this.startTime = o.time || 0; this.view = { w: G.W / A.ZOOM, h: G.H / A.ZOOM }; this.state = "play"; this.overT = 0; this.combo = 0; this.comboT = 0;
-    const me = this.me = G.createCar(o.car, o.color, { human: true, player: 0 }); Object.assign(me, { x: px(32), y: px(24), angle: -Math.PI / 2, tough: 1, power: 1, special: 0, noTag: true, pad: { x: 0, y: 0 }, held: "" }); this.cars = [me]; this.map = flow(this.track, me.x, me.y, new Int16Array(W * H)); this.nextIn = 0; this.itemIn = 900;
+    const me = this.me = G.createCar(o.car, o.color, { human: true, player: 0 }); Object.assign(me, { x: px(M.start[0]), y: px(M.start[1]), angle: -Math.PI / 2, tough: 1, power: 1, special: 0, noTag: true, pad: { x: 0, y: 0 }, held: "" }); this.cars = [me]; this.map = flow(this.track, me.x, me.y, new Int16Array(W * H)); this.nextIn = 0; this.itemIn = 900;
   }
   const P = Arena.prototype;
   P.log = function () {};
@@ -82,11 +74,12 @@
   // 敵を1台、画面の外の道に出す。10台ごとに強くなり、10台目は隊長車
   P.spawn = function () {
     const n = this.made, lv = Math.floor(n / 10), boss = n % 10 === 9, me = this.me; let best = null;
-    for (let k = 0; k < 60; k++) { const i = 2 + Math.floor(Math.random() * (W - 4)), j = 2 + Math.floor(Math.random() * (H - 4)), x = px(i + 0.5), y = px(j + 0.5), d = this.map[j * W + i]; if (this.track.solid[j * W + i] || d > 900 || d < 9 || this.inView({ x, y }, 50) || this.track.rocks.some(r => !r.broken && Math.hypot(r.x - x, r.y - y) < 40) || this.cars.some(c => Math.hypot(c.x - x, c.y - y) < 90)) continue; const s = Math.abs(d - 15); if (!best || s < best.s) best = { x, y, s }; }
-    if (!best) return; let car; do { car = Math.floor(Math.random() * G.CARS.length); } while (car === me.carIdx);
-    const c = G.createCar(car, (me.colorIdx + 1 + Math.floor(Math.random() * (G.BODY_COLORS.length - 1))) % G.BODY_COLORS.length, {});
-    Object.assign(c, { x: best.x, y: best.y, angle: Math.atan2(me.y - best.y, me.x - best.x), invincible: 0, boss, lv, tough: (1.05 + lv * 0.2) * (boss ? 2.4 : 1), power: (0.8 + lv * 0.13) * (boss ? 1.35 : 1), rubber: 0.9 + lv * 0.05 + (boss ? 0.05 : 0), brain: { back: 0, stuck: 0, born: this.time, sly: Math.min(0.95, 0.1 + lv * 0.17 + Math.random() * 0.3 + (boss ? 0.2 : 0)), plan: 0, flank: n % 2 === 0, slot: [1.9, -1.9, 2.7, -2.7][n % 4], side: Math.random() < 0.5 ? 1 : -1, seen: false } });
-    this.cars.push(c); this.made++; if (boss) G.fx.banner("つよい隊長車が あらわれた！", G.FC.RED);
+    for (let k = 0; k < 60; k++) { const i = 2 + Math.floor(Math.random() * (W - 4)), j = 2 + Math.floor(Math.random() * (H - 4)), x = px(i + 0.5), y = px(j + 0.5), d = this.map[j * W + i]; if (this.track.solid[j * W + i] || this.track.lavaAt(x, y) || d > 900 || d < 9 || this.inView({ x, y }, 50) || this.track.rocks.some(r => !r.broken && Math.hypot(r.x - x, r.y - y) < 40) || this.cars.some(c => Math.hypot(c.x - x, c.y - y) < 90)) continue; const s = Math.abs(d - 15); if (!best || s < best.s) best = { x, y, s }; }
+    if (!best) return; const M = this.map0, mix = M.mix, q = Math.random() * mix.reduce((a, b) => a + b, 0), last = M.last && n === A.TOTAL - 1, type = boss ? "boss" : q < mix[0] ? "plain" : q < mix[0] + mix[1] ? "heavy" : q < mix[0] + mix[1] + mix[2] ? "fast" : "runner", pw = [0, 0.45, 0.9, 1.3, 1.45, 2.2, 2.8][this.stage] + lv * 0.5;      // pw … 強さ（0〜5）
+    const fit = (d) => type === "heavy" ? d.durability >= 7 : type === "fast" ? d.speed >= 8 : true; let car, g = 0; do { car = Math.floor(Math.random() * G.CARS.length); } while (car === me.carIdx || (!fit(G.CARS[car]) && g++ < 200));
+    const c = G.createCar(car, (me.colorIdx + 1 + Math.floor(Math.random() * (G.BODY_COLORS.length - 1))) % G.BODY_COLORS.length, {}), k = { plain: [1, 1, 1], heavy: [1.7, 1.25, 0.86], fast: [0.75, 0.85, 1.13], runner: [0.8, 0.8, 1.02], boss: [2.4, 1.35, 1.05] }[type];
+    Object.assign(c, { x: best.x, y: best.y, angle: Math.atan2(me.y - best.y, me.x - best.x), invincible: 0, boss, last, type, lv: Math.min(5, pw), tough: (1 + pw * 0.17) * k[0] * (last ? 1.9 : 1), power: (0.72 + pw * 0.115) * k[1], rubber: (0.88 + pw * 0.045) * k[2], brain: { back: 0, stuck: 0, born: this.time, sly: Math.min(0.95, 0.06 + pw * 0.16 + Math.random() * 0.3 + (boss ? 0.2 : 0)), plan: 0, flank: n % 2 === 0, slot: [1.9, -1.9, 2.7, -2.7][n % 4], side: Math.random() < 0.5 ? 1 : -1, seen: false } });
+    this.cars.push(c); this.made++; if (last) G.fx.banner("さいごの 1台！ 大将車だ！", G.FC.RED); else if (boss) G.fx.banner("つよい隊長車が あらわれた！", G.FC.RED);
   };
 
   // ===== 敵の考え：見つけるまでは近づいてきて、見えたら体当たり。当てたらいったん離れて、また来る =====
@@ -97,16 +90,17 @@
     const d = Math.hypot(me.x - c.x, me.y - c.y), see = d < 460 && me.crashed <= 0 && sees(t, c, me); if (see && !b.seen) { b.seen = true; if (this.inView(c)) G.fx.text(c.x, c.y - 34, "!", G.FC.RED); }
     let tx, ty;
     if (b.away > 0) { b.away--; tx = c.x + (c.x - me.x) + b.side * (me.y - c.y); ty = c.y + (c.y - me.y) - b.side * (me.x - c.x); }        // 離れて勢いをつける
+    else if (c.type === "runner" && see && d < 270 && this.time - b.born < 1500) { const s = b.side * (0.35 + 0.3 * Math.sin(this.time * 0.02)); tx = c.x + Math.cos(Math.atan2(c.y - me.y, c.x - me.x) + s) * 90; ty = c.y + Math.sin(Math.atan2(c.y - me.y, c.x - me.x) + s) * 90; }      // にげる車：25秒たつと あきらめて向かってくる
     else if (see) {
       // 自分の正面にいる間は勝てないので、よこ・うしろへ回りこむ。正面からはずれていたら突っこむ
-      const rel = wrap(Math.atan2(c.y - me.y, c.x - me.x) - me.angle), front = Math.abs(rel) < 1.0, lead = Math.min(26, d / 5) * (0.3 + c.lv * 0.14); if (b.plan-- <= 0) { b.plan = 45 + Math.random() * 45; b.flank = Math.random() < b.sly; }
+      const rel = wrap(Math.atan2(c.y - me.y, c.x - me.x) - me.angle), front = Math.abs(rel) < 1.0, lead = Math.min(26, d / 5) * (0.3 + c.lv * 0.14); if (b.plan-- <= 0) { b.plan = 45 + Math.random() * 45; b.flank = Math.random() < b.sly && this.time - b.born < 1500; }
       if (front && b.flank) { const s = Math.sign(rel) || b.side, a = me.angle + (Math.abs(rel) > 0.5 || d < 120 ? s * Math.min(2.4, Math.abs(rel) + 0.9) : b.slot), r = d < 150 ? 135 : 115; tx = me.x + Math.cos(a) * r; ty = me.y + Math.sin(a) * r; }
       else { tx = me.x + me.vx * lead; ty = me.y + me.vy * lead; }
     }
     else { let i = Math.floor(c.x / T), j = Math.floor(c.y / T); for (let k = 0; k < 2; k++) { let bi = i, bj = j, m = this.map[j * W + i]; for (const [a, e] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const v = this.map[(j + e) * W + i + a]; if (v < m) { m = v; bi = i + a; bj = j + e; } } i = bi; j = bj; } tx = px(i + 0.5); ty = px(j + 0.5); }
     let want = Math.atan2(ty - c.y, tx - c.x);
     // 岩と壁をよける：行きたい向きから少しずつずらして、空いている向きを選ぶ
-    const free = (a) => { for (const l of [22, 42, 62]) { const x = c.x + Math.cos(a) * l, y = c.y + Math.sin(a) * l; if (t.isSolid(x, y)) return false; for (const r of t.rocks) if (!r.broken && (r.x - x) ** 2 + (r.y - y) ** 2 < 650) return false; } return true; };
+    const free = (a) => { for (const l of [22, 42, 62]) { const x = c.x + Math.cos(a) * l, y = c.y + Math.sin(a) * l; if (t.isSolid(x, y) || t.lavaAt(x, y)) return false; for (const r of t.rocks) if (!r.broken && (r.x - x) ** 2 + (r.y - y) ** 2 < 650) return false; } return true; };
     if (!(see && d < 75)) for (const s of [0, 0.4, -0.4, 0.8, -0.8, 1.25, -1.25, 1.8, -1.8]) if (free(want + s)) { want += s; break; }
     const e = wrap(want - c.angle); o.steer = Math.abs(e) < 0.07 ? 0 : Math.sign(e); if (Math.abs(e) > 1.5 && c.speed > c.maxSpeed * 0.55) { o.accel = false; o.brake = true; }
     if (see && d < 105 && Math.abs(e) < 0.24 && Math.abs(wrap(Math.atan2(c.y - me.y, c.x - me.x) - me.angle)) > 0.95 && Math.random() < 0.02 + c.lv * 0.012) o.dash = true;      // すきを見たら体当たり
@@ -131,41 +125,56 @@
       const mul = (c) => (c.star > 0 ? 3 : c.turbo > 0 ? 1.25 : 1) * (c.dashTime > 0 ? 1.45 : 1), str = (at, v) => mul(at) * at.power * (1 + at.attack * 0.07) / (1 + v.durability * 0.07) / v.tough, twist = (v, m) => { if (m > 7 && Math.abs(v.spin) < 0.1) v.spin += (Math.sign(Math.cos(v.angle) * ny - Math.sin(v.angle) * nx) || 1) * (v === b ? 1 : -1) * Math.min(0.24, m * 0.007); };
       if (!me) { for (const [v, at, k] of [[b, a, va], [a, b, vb]]) this.hurt(v, Math.min(26, k * 4 * str(at, v)), at, hx, hy); continue; }
       const en = me === a ? b : a, fe = me === a ? fb : fa, ve = me === a ? vb : va;                            // fe：敵が正面で来ているか  ve：敵が向かってくる速さ
-      if (guard) { const m = Math.max(11, cl * 10.5 * (fe > 0.6 ? 0.85 : 1.35)) * str(me, en); me.guardT = 14; twist(en, m); if (fe > 0.6 && this.time > (this.clangAt || 0)) { this.clangAt = this.time + 40; G.fx.text(hx, hy - 26, "ガキン！", "#e8f8ff"); G.fx.flash(hx, hy, 30); } this.hurt(en, Math.min(m, me.star > 0 ? 200 : 78), me, hx, hy); }
+      if (guard) { const m = Math.max(11, cl * 10.5 * (fe > 0.6 ? 0.85 : 1.35)) * str(me, en); me.guardT = 14; twist(en, m); if (G.input) G.input.rumble(0.35 + cl * 0.08, 90); if (fe > 0.6 && this.time > (this.clangAt || 0)) { this.clangAt = this.time + 40; G.fx.text(hx, hy - 26, "ガキン！", "#e8f8ff"); G.fx.flash(hx, hy, 30); } this.hurt(en, Math.min(m, me.star > 0 ? 200 : 78), me, hx, hy); }
       else if (ve > 0.35) this.hurt(me, Math.min(18, (5 + ve * 3.2) * en.power * (en.dashTime > 0 ? 1.3 : 1) * (1 + en.attack * 0.03) / (1 + me.durability * 0.05)), en, hx, hy);
     }
   };
   P.hurt = function (v, d, by, x, y, why) {
-    if (d < 1 || v.crashed > 0 || v.invincible > 0 || v.star > 0) return; if (v.human) { if (this.time < (v.safeAt || 0)) return; v.safeAt = this.time + 34; d = Math.min(d, 16); }      // 自分は続けざまには減らない if (this.inView(v, 60)) { G.fx.damage(x, y - 12, d); if (d > 6) G.fx.debris(x, y, G.BODY_COLORS[v.colorIdx].color, d); if (d > 14) G.fx.flash(x, y, 26 + d * 0.5); if (d > 26 && (v.human || by && by.human)) this.hitStop = Math.max(this.hitStop, 4); }
+    if (d < 1 || v.crashed > 0 || v.invincible > 0 || v.star > 0) return; if (v.human) { if (this.time < (v.safeAt || 0)) return; v.safeAt = this.time + 34; d = Math.min(d, 16); if (G.input) G.input.rumble(0.9, 180); }      // 自分は続けざまには減らない if (this.inView(v, 60)) { G.fx.damage(x, y - 12, d); if (d > 6) G.fx.debris(x, y, G.BODY_COLORS[v.colorIdx].color, d); if (d > 14) G.fx.flash(x, y, 26 + d * 0.5); if (d > 26 && (v.human || by && by.human)) this.hitStop = Math.max(this.hitStop, 4); }
     G.battle.damage(this, v, d, by); if (v.crashed > 0) this.down(v, by, why);
   };
   P.down = function (v, by, why) {
     v.crashed = 46; if (v.human) { this.state = "lose"; this.overT = 0; return; }
-    this.dead++; const near = by && by.human; if (near || why === "bomb") { this.combo = this.comboT > 0 ? this.combo + 1 : 1; this.comboT = 260; const p = (100 + v.lv * 50) * (v.boss ? 5 : 1) * this.combo; this.score += p; G.fx.text(v.x, v.y - 48, (this.combo > 1 ? this.combo + "れんぞく！ " : "") + "+" + p, G.FC.YELLOW); } else this.score += 50;
-    if (v.boss) { this.drop(v.x, v.y, "sus"); this.drop(v.x + 26, v.y, "star"); this.me.hp = Math.min(R.maxHp, this.me.hp + 25); } else if (Math.random() < 0.34) this.drop(v.x, v.y, ["sus", "sus", "turbo", "turbo", "star", "bomb"][Math.random() * 6 | 0]);
+    this.dead++; const near = by && by.human; if (near || why === "bomb") { if (G.input) G.input.rumble(1, 260); this.combo = this.comboT > 0 ? this.combo + 1 : 1; this.comboT = 260; const p = (100 + Math.round(v.lv * 2) * 50) * (v.last ? 20 : v.boss ? 5 : v.type === "plain" ? 1 : 1.5) * this.combo; this.score += p; G.fx.text(v.x, v.y - 48, (this.combo > 1 ? this.combo + "れんぞく！ " : "") + "+" + p, G.FC.YELLOW); } else this.score += 50;
+    if (v.boss) { this.drop(v.x, v.y, "sus"); this.drop(v.x + 26, v.y, "star"); this.me.hp = Math.min(R.maxHp, this.me.hp + 25); } else if (v.type === "runner") this.drop(v.x, v.y, Math.random() < 0.6 ? "star" : "bomb"); else if (Math.random() < 0.34) this.drop(v.x, v.y, ["sus", "sus", "turbo", "turbo", "star", "bomb"][Math.random() * 6 | 0]);
     if (this.dead >= A.TOTAL) { this.state = "win"; this.overT = 0; G.fx.screenFlash(0.8); } else if (this.left % 10 === 0) G.fx.banner(`のこり ${this.left}台！`, G.FC.CYAN); this.nextIn = Math.max(this.nextIn, 50);
   };
-  P.drop = function (x, y, kind) { if (this.track.isSolid(x, y)) { x -= 40; } this.drops.push({ x, y, kind, t: 900 }); };
+  P.drop = function (x, y, kind) { for (const [a, b] of [[0, 0], [-40, 0], [40, 0], [0, 40], [0, -40], [80, 0], [-80, 0], [0, 80], [0, -80]]) if (!this.track.isSolid(x + a, y + b) && !this.track.lavaAt(x + a, y + b)) { x += a; y += b; break; } this.drops.push({ x, y, kind, t: 900 }); };
   P.take = function (k) {
     const m = this.me, I = G.ITEMS[k]; G.fx.boxBreak(m.x, m.y, I.color); G.fx.text(m.x, m.y - 40, k === "bomb" ? "ぜんめつボム！" : I.jp + "！", I.color);
     if (k === "sus") m.hp = Math.min(R.maxHp, m.hp + 35); else if (k === "turbo") m.turbo = 330; else if (k === "star") m.star = 330;
     else if (k === "bomb") { G.fx.screenFlash(0.7); G.cam.shake(9); for (const e of this.enemies()) if (this.inView(e, 20)) { e.invincible = 0; this.hurt(e, e.boss ? 55 : 999, m, e.x, e.y, "bomb"); } }
   };
 
+  // ステージの仕掛け：ベルト・溶岩・ワープゲート・扉
+  P.gimmicks = function () {
+    const t = this.track, M = this.map0; if (M.doors.length) t.doors(this.time, this.cars);
+    for (const c of this.cars) {
+      if (c.crashed > 0) continue; const b = M.belts.length && t.belt(c); if (b) { c.x += b[4] * 1.15; c.y += b[5] * 1.15; t.resolveWall(c); }
+      if (t.lavaAt(c.x, c.y) && !(c.star > 0) && c.invincible <= 0) {
+        if (this.time % 6 === 0) { G.fx.wallSparks(c.x, c.y); G.bump(c, (Math.random() - 0.5) * 3, 0, 1.5); }
+        if (c.human) { c.hp -= 0.2; c.uiBurn = this.time; if (c.hp <= 0) { c.safeAt = 0; c.hp = 0.1; this.hurt(c, 5, null, c.x, c.y); } }
+        else { if (!(c.burnAt > this.time)) { c.burnAt = this.time + 30; const by = this.time - c.lastHitTime < 200 ? c.lastHitBy : null; if (by && by.human && !c.fell) { c.fell = true; G.fx.text(c.x, c.y - 34, "ようがんへ！", "#ffb040"); } this.hurt(c, 26 / Math.sqrt(c.tough), by, c.x, c.y); } }
+      } else c.fell = false;
+      if (c.warpCd > 0) c.warpCd--; else for (const g of M.gates) for (const [a, e] of [[0, 2], [2, 0]]) if (Math.hypot(c.x - px(g[a]), c.y - px(g[a + 1])) < 20 && !this.cars.some(o => o !== c && o.crashed <= 0 && Math.hypot(o.x - px(g[e]), o.y - px(g[e + 1])) < 30)) { c.x = px(g[e]); c.y = px(g[e + 1]); c.warpCd = 90; c.warped = this.time; G.fx.landRing(c.x, c.y, 1.5); G.fx.sparkle(c.x, c.y, "#80f0ff"); if (c.human) G.fx.screenFlash(0.35); break; }
+    }
+    for (const r of t.rocks) if (r.hay && r.broken && !r.puff) { r.puff = 1; G.fx.debris(r.x, r.y, "#e8c860", 30); } else if (!r.broken) r.puff = 0;
+  };
+
   P.update = function () {
     if (this.hitStop > 0) { this.hitStop--; G.fx.update(); return; } this.time++; if (this.countdown > 0) this.countdown--; const me = this.me, t = this.track;
-    if (this.state === "play") { if (this.time % 12 === 0 && me.crashed <= 0) flow(t, me.x, me.y, this.map); if (this.nextIn > 0) this.nextIn--; else if (this.made < A.TOTAL && this.cars.length - 1 < A.ACTIVE) { this.spawn(); this.nextIn = 34; } if (--this.itemIn <= 0) { this.itemIn = 1100; for (let k = 0; k < 30; k++) { const i = 2 + Math.random() * (W - 4), j = 2 + Math.random() * (H - 4); if (!t.isSolid(px(i), px(j)) && !t.rocks.some(r => Math.hypot(r.x - px(i), r.y - px(j)) < 40)) { this.drops.push({ x: px(i), y: px(j), kind: ["sus", "turbo", "star", "bomb"][Math.random() * 4 | 0], t: 1500 }); break; } } } }
+    if (this.state === "play") { if (this.time % 12 === 0 && me.crashed <= 0) flow(t, me.x, me.y, this.map); if (this.nextIn > 0) this.nextIn--; else if (this.made < A.TOTAL && this.cars.length - 1 < A.ACTIVE) { this.spawn(); this.nextIn = 34; } if (--this.itemIn <= 0) { this.itemIn = 1100; for (let k = 0; k < 30; k++) { const i = 2 + Math.random() * (W - 4), j = 2 + Math.random() * (H - 4); if (!t.isSolid(px(i), px(j)) && !t.lavaAt(px(i), px(j)) && !t.rocks.some(r => Math.hypot(r.x - px(i), r.y - px(j)) < 40)) { this.drops.push({ x: px(i), y: px(j), kind: ["sus", "turbo", "star", "bomb"][Math.random() * 4 | 0], t: 1500 }); break; } } } }
     else this.overT++;
     if (this.comboT > 0) this.comboT--; if (this.auto) this.auto(me, this); else me.pad = G.input.battle();
     for (const c of this.cars) { if (c.crashed > 0) { c.crashed--; continue; } if (c.brain && this.countdown <= 0) this.think(c); if (c === me) { stepMe(c, this); continue; } if (this.countdown <= 0) G.tryDash(c); G.stepCar(c, this);
       // はじかれて壁に当たると、追加のダメージ
       if (c.wallHit > 1.5 && this.time - c.lastHitTime < 45 && !(c.slamAt > this.time)) { c.slamAt = this.time + 40; this.hurt(c, Math.min(34, c.wallHit * 8) / c.tough, c.lastHitBy, c.x, c.y); if (c.crashed <= 0 && this.inView(c)) G.fx.text(c.x, c.y - 30, "ガン！", "#ffffff"); } }
-    this.collide(); const iv = me.invincible; me.invincible = Math.max(1, iv); G.battle.hazards(this); me.invincible = iv; me.spin = 0;      // 岩に当たっても自分は減らない
+    this.gimmicks(); this.collide(); const iv = me.invincible; me.invincible = Math.max(1, iv); G.battle.hazards(this); me.invincible = iv; me.spin = 0;      // 岩に当たっても自分は減らない
     for (const c of this.cars) if (c.crashed > R.respawnDelay - 2) this.down(c, c.lastHitBy);   // 岩に当たってこわれた車
     if (me.crashed <= 0) for (const o of this.drops) if (Math.hypot(o.x - me.x, o.y - me.y) < 27) { o.t = 0; this.take(o.kind); } for (const o of this.drops) o.t--; this.drops = this.drops.filter(o => o.t > 0);
     this.cars = this.cars.filter(c => c === me || c.crashed > 0 || c.hp > 0); this.cars = this.cars.filter(c => c === me || !(c.hp <= 0 && c.crashed <= 1)); if (me.hp <= 0) me.crashed = Math.max(me.crashed, 2);
     for (const c of this.cars) { if (c.turbo > 0 || c.star > 0 || c.dashTime > 0) { if (this.time % 3 === 0) c.ghosts.push({ x: c.x, y: c.y, z: 0, angle: c.angle, life: 12, star: c.star > 0, hue: this.time * 12 }); } for (const g of c.ghosts) g.life--; c.ghosts = c.ghosts.filter(g => g.life > 0); }
     G.trails.update(this); G.fx.update();
   };
-  G.Arena = Arena; G.arenaSees = sees;
+  G.Arena = Arena; G.arenaSees = sees; G.arenaFlow = flow;
 })(window.GAME);

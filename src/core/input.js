@@ -67,9 +67,18 @@
         if ((cfg.dir < 0 && v < -0.5) || (cfg.dir > 0 && v > 0.5)) return true;
       }
     }
+    if (DPAD[action] != null) { const h = hat(pad); if (h && ((action === "left" && h[0] < 0) || (action === "right" && h[0] > 0) || (action === "up" && h[1] < 0) || (action === "down" && h[1] > 0))) return true; }
     if (DPAD[action] != null) { const b = pad.buttons[DPAD[action]]; if (b && b.pressed) return true; }
     return false;
   }
+  // 十字キーを軸9番の値で送るパッド：-1（上）から時計回りに8方向。はなすと1より大きい値になる
+  const hatSeen = {}; function hat(pad) { if (!pad || pad.mapping === "standard" || pad.axes.length < 10) return null; const v = pad.axes[9]; if (v > 1.05) { hatSeen[pad.index] = true; return null; } if (!hatSeen[pad.index]) return null; const i = Math.round((v + 1) * 3.5) % 8; return [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]][i]; }
+  // 向き：スティックは角度で8等分する
+  function padDir(pad) { const h = hat(pad); if (h) return h; const d = [(pad.buttons[15] && pad.buttons[15].pressed ? 1 : 0) - (pad.buttons[14] && pad.buttons[14].pressed ? 1 : 0), (pad.buttons[13] && pad.buttons[13].pressed ? 1 : 0) - (pad.buttons[12] && pad.buttons[12].pressed ? 1 : 0)]; if (d[0] || d[1]) return d; const L = padConfig.left, U = padConfig.up; if (L && U && L.type === "axis" && U.type === "axis") { const x = (pad.axes[L.index] || 0) * -L.dir, y = (pad.axes[U.index] || 0) * -U.dir; if (Math.hypot(x, y) > 0.42) { const a = Math.round(Math.atan2(y, x) / (Math.PI / 4)) * Math.PI / 4; return [Math.round(Math.cos(a)), Math.round(Math.sin(a))]; } return [0, 0]; } return [(padHeld(pad, "right") ? 1 : 0) - (padHeld(pad, "left") ? 1 : 0), (padHeld(pad, "down") ? 1 : 0) - (padHeld(pad, "up") ? 1 : 0)]; }
+  // 最後に使った機器（"key" か "pad"）、抜けた知らせ、振動
+  let device = "key", padsNow = 0, lost = false, rumbleOn = true, rumbleAt = 0; try { rumbleOn = localStorage.getItem("gekitotu.rumble") !== "0"; } catch (e) { /* 既定はON */ }
+  window.addEventListener("keydown", () => { device = "key"; });
+  const PADN = ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", "SELECT", "START", "L3", "R3", "↑", "↓", "←", "→"];
   function keyHeld(list) { return list.some(k => keys[k]); }
 
   // 1P は2P用キーを使わない（2P対戦以外では2台目のパッドも1P扱い）
@@ -89,7 +98,8 @@
       prev = cur;
       cur = {};
       for (let p = 0; p < 2; p++) for (const a of ACTIONS) cur[p + a] = computeHeld(p, a);
-      const ps = pads();
+      const ps = pads(); if (ps.length < padsNow && device === "pad") lost = true; padsNow = ps.length;
+      for (const q of ps) if (q.buttons.some(b => b && b.pressed) || q.axes.slice(0, 4).some(v => Math.abs(v) > 0.6)) device = "pad";
       for (const a in MENU_KEYS) {
         let v = keyHeld(MENU_KEYS[a]);
         for (const pad of ps) {
@@ -103,9 +113,18 @@
     },
     // バトル用：十字キーは向きだけ。Z／A＝アクセル、X／B＝ブレーキ、C／RB・X＝ダッシュ（押した瞬間）
     battle() {
-      const ps = pads(), any = (a) => ps.some(p => padHeld(p, a)), h = (k, a) => !!keys[k] || any(a), dash = !!keys.KeyC || any("dash") || any("item"), was = this.dashWas; this.dashWas = dash;
-      return { x: (h("ArrowRight", "right") ? 1 : 0) - (h("ArrowLeft", "left") ? 1 : 0), y: (h("ArrowDown", "down") ? 1 : 0) - (h("ArrowUp", "up") ? 1 : 0), gas: h("KeyZ", "accel"), brake: h("KeyX", "brake"), dash: dash && !was };
+      const ps = pads(), any = (a) => ps.some(p => padHeld(p, a)), dash = !!keys.KeyC || any("dash") || any("item"), was = this.dashWas; this.dashWas = dash;
+      let x = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0), y = (keys.ArrowDown ? 1 : 0) - (keys.ArrowUp ? 1 : 0); if (!x && !y) for (const p of ps) { const d = padDir(p); if (d[0] || d[1]) { [x, y] = d; break; } }
+      return { x, y, gas: !!keys.KeyZ || any("accel"), brake: !!keys.KeyX || any("brake"), dash: dash && !was };
     },
+    get device() { return device; },
+    // 走っている途中でパッドが抜けたら、1回だけ true
+    takeLost() { const v = lost; lost = false; return v; },
+    // 画面の案内に出すボタン名。パッドを使っていれば、割り当てたボタンの名前
+    label(k) { if (device !== "pad") return { gas: "Z", stop: "X", dash: "C", ok: "Enter", back: "ESC", color: "C", pause: "Enter" }[k]; const b = padConfig[{ gas: "accel", stop: "brake", dash: "dash", ok: "accel", back: "brake", color: "item", pause: "start" }[k]]; return !b ? "-" : b.type === "axis" ? "軸" + b.index : PADN[b.index] || "ボタン" + b.index; },
+    padName: (i) => PADN[i] || "ボタン" + i,
+    get rumbleOn() { return rumbleOn; }, setRumble(v) { rumbleOn = !!v; try { localStorage.setItem("gekitotu.rumble", v ? "1" : "0"); } catch (e) { /* 無視 */ } if (v) this.rumble(1, 200); },
+    rumble(k, ms) { if (!rumbleOn || device !== "pad") return; const t = Date.now(); if (t < rumbleAt && k < 0.9) return; rumbleAt = t + ms * 0.6; for (const p of pads()) { const v = p.vibrationActuator; if (v && v.playEffect) try { const r = v.playEffect("dual-rumble", { duration: ms, strongMagnitude: Math.min(1, k), weakMagnitude: Math.min(1, k * 0.7) }); if (r && r.catch) r.catch(() => {}); } catch (e) { /* 振動のないパッド */ } } },
     held(player, action) { return !!cur[player + action]; },
     pressed(player, action) { return !!cur[player + action] && !prev[player + action]; },
     menu(action) { return !!cur["m" + action] && !prev["m" + action]; },

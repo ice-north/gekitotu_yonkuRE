@@ -71,7 +71,7 @@ button:focus-visible,select:focus-visible{outline:3px solid #2f7de0;outline-offs
 <div id="pad" hidden><div id="tsteer">← ハンドル →</div><div id="tbrk">ドリフト</div><div id="tbst">ブースト</div><div id="ttck">タックル</div><div id="titm">アイテム</div></div>
 <div id="home" class="home" hidden><h1>激突四駆<b>RE</b></h1><p>走って、並んで、押し切れ。</p><nav><button id="tocar" data-first>キャリアを始める</button><button id="quick">クイックレース</button><button id="h_set">設定</button></nav></div>
 <div id="hub" hidden><div id="turn" aria-hidden="true"></div><div id="cbox"><h2 id="cname"></h2><div id="stats"></div></div><section id="panel"><header><div id="htop"></div><span><button data-a="set" data-v="">設定</button><button data-a="home" data-v="">タイトル</button></span></header><nav id="tabs"></nav><p id="hnote" role="status"></p><div id="body"></div><div id="foot"></div></section></div>
-<div id="pause" class="veil" hidden><div class="card small"><h1>中断中</h1><div class="act col"><button id="p_go" data-first>続ける</button><button id="p_re">最初からやり直す</button><button id="p_set">設定</button><button id="p_quit">レースをやめる</button></div></div></div>
+<div id="pause" class="veil" hidden><div class="card small"><h1>中断中</h1><p id="p_msg" hidden>パッドがはずれました。つなぎ直すか、キーボードで続けられます。</p><div class="act col"><button id="p_go" data-first>続ける</button><button id="p_re">最初からやり直す</button><button id="p_set">設定</button><button id="p_quit">レースをやめる</button></div></div></div>
 <div id="res" class="veil" hidden><div class="card"><h1 id="rh"></h1><p id="rs"></p><div id="rew"></div><div class="act"><button id="again2">もう一度</button><button id="nextc">次のコースへ</button><button id="tomenu">設定を変える</button></div><table id="rt"></table></div></div>
 <div id="menu" class="veil" hidden><div class="card">
   <h1>クイックレース</h1>
@@ -93,6 +93,7 @@ button:focus-visible,select:focus-visible{outline:3px solid #2f7de0;outline-offs
   <div class="row"><span>カメラの距離</span><div class="seg" id="o_dist"></div></div>
   <div class="row"><span>操舵の手助け</span><div class="seg" id="o_assist"></div></div>
   <div class="row"><span>アクセル</span><div class="seg" id="o_auto"></div></div>
+  <div class="row"><span>パッドの振動</span><div class="seg" id="o_rumble"></div></div>
   <div class="row"><span>画質</span><div class="seg" id="o_quality"></div></div>
   </div>
   <div class="keys"><div><b>↑ / W</b>アクセル</div><div><b>← → / A D</b>ハンドル</div><div><b>↓ / スペース</b>ブレーキ</div><div><b>曲がりながら ↓</b>ドリフト</div><div><b>Shift / X</b>ブースト</div><div><b>Z</b>タックル</div><div><b>C / Enter</b>アイテム</div><div><b>R</b>コースに戻る</div><div><b>Esc</b>中断</div><div><b>パッド</b>RT LT スティック</div><div><b>パッド B / X / Y</b>タックル / ブースト / アイテム</div></div>

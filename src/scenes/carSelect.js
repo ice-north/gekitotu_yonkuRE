@@ -14,7 +14,7 @@
   function next() {
     const s = G.session;
     if (s.mode === "vs" && player === 0) return G.scene.go("carSelect", { player: 1 });
-    if (s.mode === "battle") return G.scene.go("battle");
+    if (s.mode === "battle") { G.battleSave.setCar(s.players[0]); return G.scene.go("battle", { stage: s.stage || 0 }); }
     if (s.mode === "gp") return G.startGrandPrix();
     if (s.mode === "online") { const j = s.autoJoin; s.autoJoin = null; return G.scene.go("online", j ? { join: j } : {}); }
     G.scene.go("courseSelect");
@@ -47,7 +47,7 @@
         next();
       } else if (I.menu("cancel")) {
         if (player === 1) G.scene.go("carSelect", { player: 0 });
-        else G.scene.go("mode");
+        else G.scene.go(G.session.mode === "battle" && !G.OLD ? "title" : "mode");
       }
     },
     draw(ctx) {

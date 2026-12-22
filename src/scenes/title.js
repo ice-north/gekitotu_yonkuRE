@@ -1,11 +1,14 @@
 // src/scenes/title.js - タイトル画面
-// 背景で実際のレース（CPU 6台）をHD-2Dの光つきで走らせ、その上に金属の質感のロゴとメニュー
+// 背景でバトルの見本（自動プレイ）を流し、その上に金属の質感のロゴとメニュー
 (function (G) {
   const ui = G.ui, T = G.UI;
-  const MENU = [{ label: "START", go: "mode" }, { label: "CONFIG", go: "config" }];
+  // ?old=1 を付けて開くと、前のレース系のモードも選べる
+  G.OLD = /[?&]old=1/.test(location.search); let MENU = [];
+  const menu = () => { MENU = G.OLD ? [{ label: "START", go: () => G.scene.go("mode") }] : [{ label: "はじめから", go: () => { G.session.mode = "battle"; G.input.players = 1; G.session.stage = 0; G.scene.go("carSelect", { player: 0 }); } }]; if (!G.OLD && G.battleSave.load().reach > 0) MENU.unshift({ label: "つづきから", go: () => G.scene.go("stageSelect") }); MENU.push({ label: "CONFIG", go: () => G.scene.go("config") }); };
   let idx = 0, t = 0, demo = null, demoCourse = 0, logo = null, logoFontsOk = false, shine = null, cursorY = 0;
 
   function newDemo() {
+    if (!G.OLD) { demoCourse = (demoCourse + 1) % 7; demo = new G.Arena({ car: Math.floor(Math.random() * 26), color: Math.floor(Math.random() * 10), stage: demoCourse }); demo.countdown = 0; G.battleBot(demo, 0.75); return; }
     demoCourse = (demoCourse + 1) % G.COURSES.length;
     demo = new G.Race({ course: demoCourse, humans: [] });
     demo.countdown = 0;
@@ -34,28 +37,28 @@
     c.font = "15px 'Press Start 2P', monospace"; c.textAlign = "center";
     if ("letterSpacing" in c) c.letterSpacing = "6px";
     c.fillStyle = T.cyan; c.shadowColor = "rgba(127,231,255,0.6)"; c.shadowBlur = 10;
-    c.fillText("RADICON RACE  ×  BATTLE", 470, 300);
+    c.fillText(G.OLD ? "RADICON RACE  ×  BATTLE" : "7 STAGES  ×  50 RIVALS", 470, 300);
     c.restore();
     return cv;
   }
 
   G.scene.register("title", {
     enter() {
-      idx = 0; t = 0;
-      if (!demo) newDemo();
+      idx = 0; t = 0; menu(); G.fx.clear(); G.trails.init(); G.cam.reset(); newDemo();
     },
     update() {
       t++;
       const I = G.input;
-      if (I.menu("up") || I.menu("down")) idx = (idx + 1) % MENU.length;
-      if (I.menu("confirm")) { G.scene.go(MENU[idx].go); return; }
+      if (I.menu("up")) idx = (idx + MENU.length - 1) % MENU.length;
+      if (I.menu("down")) idx = (idx + 1) % MENU.length;
+      if (I.menu("confirm")) { MENU[idx].go(); return; }
       demo.update();
-      if (demo.over || demo.time > 60 * 50) newDemo();
+      if (demo.over || demo.time > 60 * 50 || (!G.OLD && (demo.state !== "play" || demo.time > 60 * 25))) { G.fx.clear(); G.trails.init(); newDemo(); }
     },
     draw(ctx) {
       const W = G.W, H = G.H;
       // 背景のレース
-      G.drawRaceWorld(ctx, demo);
+      if (G.OLD) G.drawRaceWorld(ctx, demo); else G.arenaView.draw(ctx, demo, true);
       // 暗く沈めて、中央の帯をさらに落とす（ロゴを読みやすく）
       const g = ctx.createLinearGradient(0, 0, 0, H);
       g.addColorStop(0, "rgba(4,6,14,0.55)"); g.addColorStop(0.35, "rgba(4,6,14,0.78)");
@@ -86,7 +89,7 @@
         ctx.drawImage(shine, W / 2 - 500, ly);
         ctx.restore();
       }
-      ui.text(ctx, "はしって、ぶつけて、ぬきさる！", W / 2, 470, T.text, 22, "center");
+      ui.text(ctx, G.OLD ? "はしって、ぶつけて、ぬきさる！" : "正面で ぶつかれ！ のこり 1台に なるまで", W / 2, 470, T.text, 22, "center");
 
       // メニュー（ガラスのプレート。カーソルはすべって移動）
       const target = 545 + idx * 78;
@@ -101,7 +104,7 @@
       ui.text(ctx, "◀", W / 2 + 150 - bob, cursorY + 6, T.gold, 20, "center");
 
       const pad = G.input.padCount();
-      ui.text(ctx, pad ? `GAMEPAD x${pad}` : "KEYBOARD", W / 2, 760, pad ? "#5cf09a" : T.dim, 12, "center");
+      ui.text(ctx, pad ? `GAMEPAD x${pad}` : "KEYBOARD", W / 2, 800, pad ? "#5cf09a" : T.dim, 12, "center");
       ui.footer(ctx, "▲▼:えらぶ  Enter / Aボタン:けってい");
     },
   });
