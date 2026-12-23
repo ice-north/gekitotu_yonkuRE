@@ -16,7 +16,7 @@
   function progress() {
     const b = read("gekitotu.battle2"), r = read("gekitotu_re2_v1"); let t = "はじめて遊ぶ", u = t;
     if (b && int(b.reach, 7)) { const n = Array.isArray(b.won) ? b.won.filter(v => v === 127).length : 0; t = `ステージ ${int(b.reach, 7)} / 7 クリア　トロフィー ${n} / 26`; }
-    if (r && Array.isArray(r.cars) && r.cars.length) { const E = [4, 5, 5, 5], M = r.medals && typeof r.medals === "object" ? r.medals : {}, L = ["ビギナーカップ", "ナイトカップ", "サンセットカップ", "スノーグランプリ"]; let l = 0, n = 0; E.forEach((c, i) => { for (let e = 0; e < c; e++) if ([1, 2, 3].includes(M[i + "-" + e])) n++; }); while (l < 3 && [1, 2, 3].includes(M[l + "-" + (E[l] - 1)])) l++; u = `${r.champ ? "チャンピオン" : L[l] + "に挑戦中"}　メダル ${n} / 19`; }
+    if (r && Array.isArray(r.cars) && r.cars.length) { const E = [4, 5, 5, 5], M = r.medals && typeof r.medals === "object" ? r.medals : {}, L = ["ビギナーカップ", "ナイトカップ", "サンセットカップ", "スノーグランプリ"]; let l = 0, n = 0; E.forEach((c, i) => { for (let e = 0; e < c; e++) if ([1, 2, 3].includes(M[i + "-" + e])) n++; }); while (l < 3 && [1, 2, 3].includes(M[l + "-" + (E[l] - 1)])) l++; u = `${r.champ ? "チャンピオン" : L[l] + "に挑戦中"}　メダル ${n} / 19`; let x = 0; for (let e = 0; e < 9; e++) if ([1, 2, 3].includes(M["4-" + e])) x++; if (l === 3 && [1, 2, 3].includes(M["3-4"])) u += `　エクストラ ${x} / 9`; }
     $("pB").textContent = t; $("pR").textContent = u;
   }
 

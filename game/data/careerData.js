@@ -65,10 +65,13 @@
     { jp: "ナイトカップ", c: "#2c4964", mul: 1.5, skill: 0.85, car: 1.005, mood: 0.9, ev: [["race", "gym1"], ["ko", "beach2"], ["time", "gym2"], ["race", "garden2"], ["duel", "gym1", "tetsu"]] },
     { jp: "サンセットカップ", c: "#a4583c", mul: 2.1, skill: 0.92, car: 1.045, mood: 1.1, ev: [["race", "beach2"], ["race", "gym2"], ["ko", "gym1"], ["time", "snow1"], ["duel", "beach1", "nagisa"]] },
     { jp: "スノーグランプリ", c: "#50779c", mul: 2.8, skill: 0.965, car: 1.085, mood: 1.3, ev: [["race", "snow2"], ["ko", "snow1"], ["time", "snow2"], ["race", "gym1"], ["final", "snow1", "himuro"]] },
+    // 4つのリーグを制覇したあとに開く。最後まで勝つと、金の車体色がもらえる
+    { jp: "エクストラカップ", c: "#6a3f8c", extra: true, mul: 3.4, skill: 0.972, car: 1.1, mood: 1.35, ev: [["race", "room1"], ["ko", "site2"], ["time", "fest1"], ["race", "roof1_r"], ["race", "fest2"], ["time", "room2_r"], ["ko", "roof2"], ["race", "site1_r"], ["final", "fest2", "himuro"]] },
   ];
+  G.GOLD = "#d8a21c";                               // エクストラカップのごほうび：金の車体色
   G.EVENT_JP = { race: "レース", time: "タイムアタック", ko: "撃破数勝負", duel: "一騎打ち", final: "決勝" };
   G.PRIZE = [1200, 800, 500, 200];                 // 金・銀・銅・メダルなし
   // 標準のマシンが1周にかかる秒数（タイムアタックの目標のもと）
-  G.PAR = { garden1: 35.8, garden2: 35.5, gym1: 36.2, gym2: 36.0, beach1: 38.1, beach2: 35.0, snow1: 37.7, snow2: 36.4 };
-  G.TT = [[1.02, 1.08, 1.17], [0.98, 1.04, 1.11], [0.945, 0.99, 1.06], [0.915, 0.96, 1.03]];     // リーグごとの 金・銀・銅
+  G.PAR = { garden1: 35.8, garden2: 35.5, gym1: 36.2, gym2: 36.0, beach1: 38.1, beach2: 35.0, snow1: 37.7, snow2: 36.4, fest1: 36.5, room2_r: 39.2 };
+  G.TT = [[1.02, 1.08, 1.17], [0.98, 1.04, 1.11], [0.945, 0.99, 1.06], [0.915, 0.96, 1.03], [0.905, 0.95, 1.02]];     // リーグごとの 金・銀・銅
 })(typeof window !== "undefined" ? (window.GAME = window.GAME || {}) : globalThis.GAME);

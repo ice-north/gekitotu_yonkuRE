@@ -1,6 +1,22 @@
 // game/view/venues/beach.js - 海辺の駐車場（夕方）。奥に海、長い影
 (function (G) {
   const shore = (tr, x, z0) => (tr.def.sea == null ? z0 - 9 : tr.def.sea * (tr.def.scale || 1)) + Math.sin(x * 0.05) * 3.2 + Math.sin(x * 0.13 + 1) * 1.1;
+  G.beachShore = shore;
+  // 海。q … 浅瀬の色・沖の色・きらめきの色（縁日の会場でも使う）
+  G.makeSea = function (k, shore, sky, q) {
+    const { T, tr, root, tick, x0, x1, z0, z1 } = k;
+      const w = x1 - x0 + 260, U = { t: { value: 0 }, s: { value: shore(tr, 0, z0) }, fogC: { value: new T.Color(sky) } };
+      const g = new T.PlaneGeometry(w, 150); g.rotateX(-Math.PI / 2); const m = new T.Mesh(g, new T.ShaderMaterial({ uniforms: U, vertexShader: "varying vec3 p; varying float d; void main(){ vec4 w = modelMatrix * vec4(position, 1.); p = w.xyz; vec4 v = viewMatrix * w; d = -v.z; gl_Position = projectionMatrix * v; }",
+        fragmentShader: `varying vec3 p; varying float d; uniform float t, s; uniform vec3 fogC;
+          void main(){ float sh = s + sin(p.x * .05) * 3.2 + sin(p.x * .13 + 1.) * 1.1, e = sh - p.z - 1.; vec2 q = p.xz;
+            float a = sin(q.x * .55 + q.y * 1.3 + t * 1.3) + sin(q.x * -.8 + q.y * .9 - t * 1.1) + sin(q.x * .23 + q.y * 2.1 + t * 1.9) * .7, b = sin(q.x * 2.3 + t * 2.) * sin(q.y * 3.1 - t * 1.6) + a * .35;
+            vec3 c = mix(vec3(${q[0]}), vec3(${q[1]}), smoothstep(0., 26., e)) + vec3(.05, .05, .045) * a * ${q[4] || '1.'}; c = max(c, vec3(0.)) + vec3(${q[2]}) * pow(max(0., b * .62), 5.);
+            float f = e - 1.2 - sin(t * .8 + p.x * .12) * 1.3 + sin(p.x * 1.7 + t) * .22; c = mix(c, vec3(${q[3] || '.95, .9, .84'}), smoothstep(.9, 0., abs(f)) * .85 + smoothstep(1.6, 0., abs(f - 5.5 - a * .4)) * .22);
+            gl_FragColor = vec4(mix(c, fogC, smoothstep(50., 165., d)), 1.);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+          }` })); m.position.set((x0 + x1) / 2, -0.42, U.s.value + 6 - 75); root.add(m); tick.push(t => { U.t.value = t; });
+  };
   G.VENUES.beach = {
     jp: "海辺", sky: "#f0b48c", sun: "#ffc88a", sunI: 3.3, hemi: ["#f3c9b0", "#8f7a6e", 1.05], dir: [-0.95, 0.74, -0.28], fog: [50, 165], env3: ["#e0a890", "#ffd9a0", "#a08a68"], dust: 1.02,
     ground: ["#dcc08c", "#e6cd9c", "#cfb27e"], blade: ["#a8a860", "#b8b270", "#c8bf84", "#98985a"], grass: 2600, isle: ["#d9bf8c", "#f3f1ea"], pier: "wood", post: "#7d5c3c", side: "#8a6844",
@@ -15,17 +31,7 @@
       const { T, tr, root, r, box, group, beside, clear, nearest, landY, hills, tick, x0, x1, z0, z1, SH } = k;
       k.stand(); k.crowd(30); k.tents(3);
       // 海：波のしま、浅瀬、夕日のきらめき、波打ちぎわの泡
-      const w = x1 - x0 + 260, U = { t: { value: 0 }, s: { value: shore(tr, 0, z0) }, fogC: { value: new T.Color(this.sky) } };
-      const g = new T.PlaneGeometry(w, 150); g.rotateX(-Math.PI / 2); const m = new T.Mesh(g, new T.ShaderMaterial({ uniforms: U, vertexShader: "varying vec3 p; varying float d; void main(){ vec4 w = modelMatrix * vec4(position, 1.); p = w.xyz; vec4 v = viewMatrix * w; d = -v.z; gl_Position = projectionMatrix * v; }",
-        fragmentShader: `varying vec3 p; varying float d; uniform float t, s; uniform vec3 fogC;
-          void main(){ float sh = s + sin(p.x * .05) * 3.2 + sin(p.x * .13 + 1.) * 1.1, e = sh - p.z - 1.; vec2 q = p.xz;
-            float a = sin(q.x * .55 + q.y * 1.3 + t * 1.3) + sin(q.x * -.8 + q.y * .9 - t * 1.1) + sin(q.x * .23 + q.y * 2.1 + t * 1.9) * .7, b = sin(q.x * 2.3 + t * 2.) * sin(q.y * 3.1 - t * 1.6) + a * .35;
-            vec3 c = mix(vec3(.13, .42, .42), vec3(.04, .17, .26), smoothstep(0., 26., e)) + vec3(.05, .05, .045) * a; c += vec3(1.6, .82, .4) * pow(max(0., b * .62), 5.);
-            float f = e - 1.2 - sin(t * .8 + p.x * .12) * 1.3 + sin(p.x * 1.7 + t) * .22; c = mix(c, vec3(.95, .9, .84), smoothstep(.9, 0., abs(f)) * .85 + smoothstep(1.6, 0., abs(f - 5.5 - a * .4)) * .22);
-            gl_FragColor = vec4(mix(c, fogC, smoothstep(50., 165., d)), 1.);
-            #include <tonemapping_fragment>
-            #include <colorspace_fragment>
-          }` })); m.position.set((x0 + x1) / 2, -0.42, U.s.value + 6 - 75); root.add(m); tick.push(t => { U.t.value = t; });
+      G.makeSea(k, shore, this.sky, ['.13, .42, .42', '.04, .17, .26', '1.6, .82, .4']);
       const spot = (n, H, W, f, pad) => { for (let i = 0, q = 0; i < 500 && q < n; i++) { const x = x0 - 30 + r() * (x1 - x0 + 60), z = z0 - 16 + r() * (z1 - z0 + 46), u = nearest(x, z), y = landY(x, z); if (u[1] - tr.half[u[0]] - tr.runoff < W + (pad || 0.8) || y < 0 || !clear(x, z, H, W)) continue; f(group(x, y, z, r() * 6.28), q++, x, y, z); } };
       // 駐車している本物の車（ラジコンから見ると巨大）
       spot(tr.def.lot ? 12 : 5, 5, 7.6, (g, i) => { const c = ["#c9cdd2", "#8c2f2f", "#2f4a6e", "#e8e4da", "#3b3f45", "#5f7f68"][i % 6]; g(c, 0, 2.1, 0, 5.6, 1.8, 14); g(c, 0, 3.05, 0.4, 5.3, 0.5, 13); g("#26303a", 0, 4.0, -0.7, 4.9, 1.7, 7.4); g(c, 0, 4.95, -0.8, 4.7, 0.3, 6.4); for (const u of [-1, 1]) { for (const v of [-4.2, 4.4]) { g("#1c1d21", u * 2.6, 1.15, v, 0.9, 2.2, 2.3); g("#a9afb8", u * 3.02, 1.15, v, 0.1, 1.2, 1.2); } g("#fff0c0", u * 1.9, 2.4, 7.02, 1.2, 0.6, 0.1); g("#d0302c", u * 2, 2.5, -7.02, 1, 0.6, 0.1); } g("#e8e4da", 0, 1.6, 7.05, 1.8, 0.6, 0.1); });

@@ -22,6 +22,7 @@
     // ===== 進みぐあい =====
     medal: (l, e) => D.medals[evId(l, e)] || 0,                    // 3=金 2=銀 1=銅
     cleared: (l) => C.medal(l, G.LEAGUES[l].ev.length - 1) > 0,
+    gold: () => !!D && C.cleared(4),                                 // 金の車体色を使えるか
     league() { let l = 0; while (l < G.LEAGUES.length - 1 && C.cleared(l)) l++; return l; },
     open(l, e) { const L = G.LEAGUES[l]; if (l > C.league()) return false; return e < L.ev.length - 1 || L.ev.every((_, i) => i === e || C.medal(l, i) > 0); },      // 最後の相手は、ほかの全部でメダルを取ると出てくる
     // ===== 買い物 =====
@@ -48,9 +49,9 @@
     // 終わったレースの記録と賞金
     finish(o, r) {
       const k = evId(o.l, o.e), L = G.LEAGUES[o.l], m = C.judge(o, r), old = D.medals[k] || 0, lg0 = C.league(), again = old > 0 && m <= old, base = Math.round(G.PRIZE[3 - m] * L.mul * (o.type === "duel" || o.type === "final" ? m ? 1.5 : 1 : 1) * (again ? 0.6 : 1) / 10) * 10, kb = Math.round(r.kos * 80 * L.mul / 10) * 10;
-      const was = D.champ; if (m > old) D.medals[k] = m; if (r.best && (!D.best[k] || r.best < D.best[k])) D.best[k] = r.best; if (o.type === "final" && m) D.champ = true;
+      const was = D.champ, wasG = C.gold(); if (m > old) D.medals[k] = m; if (r.best && (!D.best[k] || r.best < D.best[k])) D.best[k] = r.best; if (o.type === "final" && m) D.champ = true;
       D.money += base + kb; D.stat.races++; D.stat.kos += r.kos; D.stat.earned += base + kb; C.save();
-      return { medal: m, base, kb, again, up: C.league() > lg0 ? C.league() : -1, champ: D.champ && !was, bossOpen: o.e < L.ev.length - 1 && !old && m > 0 && C.open(o.l, L.ev.length - 1) && !C.medal(o.l, L.ev.length - 1) };
+      return { medal: m, base, kb, again, up: C.league() > lg0 ? C.league() : -1, champ: D.champ && !was, gold: C.gold() && !wasG, bossOpen: o.e < L.ev.length - 1 && !old && m > 0 && C.open(o.l, L.ev.length - 1) && !C.medal(o.l, L.ev.length - 1) };
     },
   };
 })(typeof window !== "undefined" ? (window.GAME = window.GAME || {}) : globalThis.GAME);

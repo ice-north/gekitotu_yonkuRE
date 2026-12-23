@@ -18,9 +18,9 @@
   // ----- レース -----
   function races() {
     const L = G.LEAGUES[lg], [type, cid, who] = L.ev[ev], d = course(cid), o = C.event(lg, ev, 1), open = C.open(lg, ev), m = C.medal(lg, ev), W = who && G.RIVALS[who], last = L.ev.length - 1, best = C.data.best[C.evId(lg, ev)];
-    const rule = { race: "CPU5台と3周。3位までにメダル", time: `3周走り、いちばん速い1周で決まる<br>${o.times ? o.times.map((t, i) => `${"金銀銅"[i]} ${fmt(t)}`).join("　") : ""}`, ko: "100秒間で撃破の多い順。いつもよりダメージが大きい", duel: `${W ? W.jp : ""}と1対1で3周。勝てば次のリーグへ`, final: "歴代のライバルが勢ぞろい。優勝すればチャンピオン" }[type], mul = L.mul * (type === "duel" || type === "final" ? 1.5 : 1);
-    $("body").innerHTML = `<div class="lgs">${G.LEAGUES.map((q, i) => { const lock = i > C.league(); return btn("lg", i, `<b>${q.jp}</b><small>${lock ? "まだ出られません" : q.ev.map((_, e) => med(C.medal(i, e))).join("")}</small>`, (i === lg ? "on " : "") + (lock ? "lock" : ""), `style="--c:${q.c}"`); }).join("")}</div>
-      <div class="evs">${L.ev.map(([t, c, w], e) => { const op = C.open(lg, e); return btn("ev", e, `<img src="${pic(c)}" alt=""><span><b>${G.EVENT_JP[t]}${w ? "・" + G.RIVALS[w].jp : ""}</b><small>${op ? course(c).name : e === last ? "ほかの全部でメダルを取ると開く" : "まだ出られません"}</small></span>${med(C.medal(lg, e))}`, (e === ev ? "on " : "") + (op ? "" : "lock"), `style="--c:${{ garden: "#5d7a41", gym: "#2c4964", beach: "#a4583c", snow: "#50779c" }[course(c).venue]}"`); }).join("")}</div>
+    const rule = { race: "CPU5台と3周。3位までにメダル", time: `3周走り、いちばん速い1周で決まる<br>${o.times ? o.times.map((t, i) => `${"金銀銅"[i]} ${fmt(t)}`).join("　") : ""}`, ko: "100秒間で撃破の多い順。いつもよりダメージが大きい", duel: `${W ? W.jp : ""}と1対1で3周。勝てば次のリーグへ`, final: L.extra ? "歴代のライバルと、花火の下の最終戦。優勝すると「金の車体色」がもらえる" : "歴代のライバルが勢ぞろい。優勝すればチャンピオン" }[type], mul = L.mul * (type === "duel" || type === "final" ? 1.5 : 1);
+    $("body").innerHTML = `<div class="lgs">${G.LEAGUES.map((q, i) => { const lock = i > C.league(); return btn("lg", i, `<b>${q.jp}</b><small>${lock ? q.extra ? "4つのリーグを制覇すると開く" : "まだ出られません" : q.ev.map((_, e) => med(C.medal(i, e))).join("")}</small>`, (i === lg ? "on " : "") + (lock ? "lock" : ""), `style="--c:${q.c}"`); }).join("")}</div>
+      <div class="evs">${L.ev.map(([t, c, w], e) => { const op = C.open(lg, e); return btn("ev", e, `<img src="${pic(c)}" alt=""><span><b>${G.EVENT_JP[t]}${w ? "・" + G.RIVALS[w].jp : ""}</b><small>${op ? course(c).name : e === last ? "ほかの全部でメダルを取ると開く" : "まだ出られません"}</small></span>${med(C.medal(lg, e))}`, (e === ev ? "on " : "") + (op ? "" : "lock"), `style="--c:${{ garden: "#5d7a41", gym: "#2c4964", beach: "#a4583c", snow: "#50779c", room: "#8a6a34", site: "#8c4a24", roof: "#3b3568", festival: "#7c2c3c" }[course(c).venue]}"`); }).join("")}</div>
       <div class="det"><h2>${d.name}</h2><p>${rule}</p>${W ? `<blockquote><b>${W.jp}</b>「${m ? W.lose : W.hi}」</blockquote>` : ""}<p>路面：${surf(d)}　${best ? "自己ベスト " + fmt(best) : ""}</p><p>賞金：${type === "duel" || type === "final" ? "勝てば " + yen(G.PRIZE[0] * mul) : `金 ${yen(G.PRIZE[0] * mul)}・銀 ${yen(G.PRIZE[1] * mul)}・銅 ${yen(G.PRIZE[2] * mul)}`}　撃破1回 +${yen(80 * L.mul)}</p></div>`;
     $("foot").innerHTML = btn("run", 0, open ? "出走する" : "まだ出られません", "go", open ? "" : "disabled");
   }
@@ -46,7 +46,7 @@
     $("foot").innerHTML = btn("tab", "race", "レースを選ぶ", "go");
   }
   const tip = () => "直線の長いコースはギア比を最高速へ。土や雪が多いコースはサスを悪路へ。カーブで滑らせて充電したいなら、バランスをドリフトへ。";
-  function colors() { const c = C.car(); $("body").innerHTML = `<div class="pal">${P.COL.map(k => btn("col", k, "", k === c.color ? "on" : "", `aria-label="${k ? "色 " + k : "実車の色"}" style="background:${k || "linear-gradient(135deg,#d33,#eee 50%,#36c)"}"`)).join("")}</div><p class="say">左上は実車の色です。色はいつでもタダで替えられます。</p>`; $("foot").innerHTML = btn("tab", "race", "レースを選ぶ", "go"); }
+  function colors() { const c = C.car(); $("body").innerHTML = `<div class="pal">${P.COL.concat(C.gold() ? [G.GOLD] : []).map(k => btn("col", k, "", k === c.color ? "on" : "", `aria-label="${k === G.GOLD ? "金の車体色" : k ? "色 " + k : "実車の色"}" style="background:${k === G.GOLD ? "linear-gradient(135deg,#8a5a10,#ffe9a0 45%,#d8a21c 60%,#7a4c0c)" : k || "linear-gradient(135deg,#d33,#eee 50%,#36c)"}"`)).join("")}</div><p class="say">左上は実車の色です。色はいつでもタダで替えられます。</p>`; $("foot").innerHTML = btn("tab", "race", "レースを選ぶ", "go"); }
 
   function head(id) { const I = G.CAR_INFO[id]; $("cname").innerHTML = `${G.CAR_JP[id]}<small>${I.drive === 2 ? "後輪駆動" : "四輪駆動"}・${I.cls}量級</small>`; }
   function draw() {
@@ -60,7 +60,7 @@
   }
   const ACT = {
     st: v => { carPick = +v; }, begin: v => { C.fresh(+v); carPick = null; tab = "race"; lg = ev = 0; },
-    tab: v => { tab = v; pick = carPick = null; }, lg: v => { if (+v > C.league()) { note = `${G.LEAGUES[v - 1].jp}の一騎打ちに勝つと出られます`; return; } lg = +v; ev = next(lg); }, ev: v => { ev = +v; },
+    tab: v => { tab = v; pick = carPick = null; }, lg: v => { if (+v > C.league()) { note = G.LEAGUES[v].extra ? "4つのリーグを制覇すると出られます" : `${G.LEAGUES[v - 1].jp}の一騎打ちに勝つと出られます`; return; } lg = +v; ev = next(lg); }, ev: v => { ev = +v; },
     run: () => { if (C.open(lg, ev)) { P.run(C.event(lg, ev, P.seed())); return true; } },
     car: v => { carPick = +v; }, use: v => { C.use(+v); carPick = null; }, buyc: v => { if (C.buyCar(+v)) { note = G.CAR_JP[v] + " を手に入れた！"; carPick = null; P.garage.turn(9); } },
     slot: v => { slot = +v; pick = null; }, part: v => { pick = v; }, fit: v => { if (v) C.fit(v); else C.strip(G.SLOTS[slot].id); pick = null; P.garage.turn(6); }, buy: v => { if (C.buyPart(v)) { note = G.part(v).jp + " を付けた！"; pick = null; P.garage.turn(6); } },
@@ -76,7 +76,7 @@
     reward(o, r) {
       const q = C.finish(o, r), W = o.who; $("rh").innerHTML = q.champ ? "チャンピオン！" : o.type === "time" ? (q.medal ? MED[q.medal] + "メダル！" : "目標にとどかず") : (o.type === "duel" ? (q.medal ? o.who.jp + "に勝った！" : o.who.jp + "に負けた") : r.rank === 0 ? "優勝！" : `${r.rank + 1}位`);
       if (o.type === "time") $("rs").textContent = `いちばん速い1周 ${fmt(r.best)}　目標 ` + o.times.map((t, i) => "金銀銅"[i] + " " + fmt(t)).join("・");
-      $("rew").innerHTML = `<div class="rwd">${med(q.medal)}<dl><div><dt>${q.again ? "賞金（2回目から6割）" : "賞金"}</dt><dd>${yen(q.base)}</dd></div>${q.kb ? `<div><dt>撃破 ${r.kos}回</dt><dd>+${yen(q.kb)}</dd></div>` : ""}<div><dt>所持金</dt><dd>${yen(C.data.money)}</dd></div></dl></div>${W ? `<blockquote><b>${W.jp}</b>「${q.medal ? W.lose : W.win}」</blockquote>` : ""}${q.up >= 0 ? `<p class="big">${G.LEAGUES[q.up].jp}に出られるようになりました。新しいマシンとパーツも並びます。</p>` : ""}${q.bossOpen ? `<p class="big">${G.LEAGUES[o.l].ev.slice(-1)[0][0] === "final" ? "決勝" : "ライバルとの一騎打ち"}が開きました。</p>` : ""}${q.champ ? `<p class="big">4つのリーグを制覇しました。おめでとうございます！</p>` : ""}`;
+      $("rew").innerHTML = `<div class="rwd">${med(q.medal)}<dl><div><dt>${q.again ? "賞金（2回目から6割）" : "賞金"}</dt><dd>${yen(q.base)}</dd></div>${q.kb ? `<div><dt>撃破 ${r.kos}回</dt><dd>+${yen(q.kb)}</dd></div>` : ""}<div><dt>所持金</dt><dd>${yen(C.data.money)}</dd></div></dl></div>${W ? `<blockquote><b>${W.jp}</b>「${q.medal ? W.lose : W.win}」</blockquote>` : ""}${q.up >= 0 ? `<p class="big">${G.LEAGUES[q.up].jp}に出られるようになりました。${G.LEAGUES[q.up].extra ? "新しい8コースと、逆走で競います。" : "新しいマシンとパーツも並びます。"}</p>` : ""}${q.bossOpen ? `<p class="big">${G.LEAGUES[o.l].ev.slice(-1)[0][0] === "final" ? "決勝" : "ライバルとの一騎打ち"}が開きました。</p>` : ""}${q.champ ? `<p class="big">4つのリーグを制覇しました。おめでとうございます！</p>` : ""}${q.gold ? `<p class="big">エクストラカップを制覇しました！「金の車体色」を、すべてのマシンで使えます。</p>` : ""}`;
       if (q.up >= 0) this.jump = q.up; else if (q.medal) { ev = next(lg); }
     },
   };
