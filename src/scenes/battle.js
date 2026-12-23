@@ -79,9 +79,9 @@
   G.scene.register("ending", {
     enter(p) { E = p; et = 0; G.sound.bgm("ending"); }, update() { et++; if (et > 120 && (G.input.menu("confirm") || G.input.menu("cancel"))) G.scene.go("title"); },
     draw(ctx) {
-      const b = G.battleSave.load(), p = G.session.players[0]; ui.backdrop(ctx); ui.title(ctx, "ぜんぶの ステージを せいは！", G.W / 2, 130, G.UI.gold, 50, "center"); ui.text(ctx, E.cont ? "350台の ライバルを たおした。きみが いちばんだ！" : "350台の ライバルを いちども つまずかずに たおした。きみは でんせつだ！", G.W / 2, 178, "#ffffff", 21, "center");
+      const b = G.battleSave.load(), p = G.session.players[0]; ui.backdrop(ctx); if (G.fireworks) G.fireworks(ctx, et); ui.title(ctx, "ぜんぶの ステージを せいは！", G.W / 2, 130, G.UI.gold, 50, "center"); ui.text(ctx, E.cont ? "350台の ライバルを たおした。きみが いちばんだ！" : "350台の ライバルを いちども つまずかずに たおした。きみは でんせつだ！", G.W / 2, 178, "#ffffff", 21, "center");
       ui.showcase(ctx, p.car, p.color, G.W / 2, 330, 4.2); ui.panel(ctx, 330, 490, 540, 196, {}); [["スコア", String(E.score)], ["いちばんのスコア", String(b.score)], ["さいそくの 合計", b.times.every(Boolean) ? fmt(b.times.reduce((a, c) => a + c, 0)) : "-"]].forEach(([a, c], i) => { ui.text(ctx, a, 370, 536 + i * 52, "#b0b8d0", 20); ui.text(ctx, c, 830, 536 + i * 52, "#ffffff", 24, "right"); });
-      for (let i = 0; i < 26; i++) { const x = ((i * 96 - et * 1.6) % 2496 + 2496) % 2496 - 60; if (x < G.W + 60) ui.showcase(ctx, i, (i * 3 + 1) % 10, x, 770 + Math.sin(et * 0.08 + i) * 3, 1.6, { pedestal: false, angle: Math.PI }); } if (et > 120) ui.footer(ctx, "Enter:タイトルへ");
+      if (!(G.show3d && G.show3d.parade(ctx, et * 1.6, 762, et))) for (let i = 0; i < 26; i++) { const x = ((i * 96 - et * 1.6) % 2496 + 2496) % 2496 - 60; if (x < G.W + 60) ui.showcase(ctx, i, (i * 3 + 1) % 10, x, 770 + Math.sin(et * 0.08 + i) * 3, 1.6, { pedestal: false, angle: Math.PI }); } if (et > 120) ui.footer(ctx, "Enter:タイトルへ");
     },
   });
 })(window.GAME);

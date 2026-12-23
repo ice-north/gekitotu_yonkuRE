@@ -382,6 +382,7 @@
         speed: 0, crashed: 0, invincible: 0, hp: G.RULES.maxHp, finished: false, ghosts: [], turbo: 0, specialTime: 0, star: 0,
         body: { roll: 0, pitch: 0, heave: Math.sin(t * 0.05) * 0.6, z: 0 }, showcase: true,
       };
+      if (scale >= 2.5 && G.show3d && G.show3d.car(ctx, carIdx, colorIdx, x, y - scale * 5, scale, opt.angle != null ? opt.angle : t * 0.016, t)) return;      // 立体で描けたら終わり
       ctx.save();
       ctx.translate(x, y); ctx.scale(scale, scale);
       G.drawCarShadow(ctx, car);
