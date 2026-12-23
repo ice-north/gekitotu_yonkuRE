@@ -229,7 +229,26 @@
     if (revs[d.id]) return revs[d.id]; const f = (o) => { const q = Object.assign({}, o); if (o.l0 != null) { q.l0 = -o.l1; q.l1 = -o.l0; } if (o.lat != null) q.lat = -o.lat; if (o.short) q.short = -o.short; if (o.type === "table") { q.up = o.down; q.down = o.up; } if (o.gap) q.gap = -o.gap; return q; };
     return revs[d.id] = Object.assign({}, d, { id: d.id + "_r", base: d.id, rev: true, name: d.name + "（逆走）", pts: d.pts.slice().reverse(), crates: (d.crates || []).map(f), props: (d.props || []).map(f), features: (d.features || []).map(f) });
   };
-  G.courseOf = (id, rev) => { const b = String(id).replace(/_r$/, ""), d = G.COURSES3D.find(c => c.id === b) || G.COURSES3D[0]; return rev || b !== id ? G.reverseCourse(d) : d; };
+  // ===== 天気と時間 =====
+  //   コースの名前のうしろに ~rain ~fog ~day ~dusk ~night を付けて指定する（例 beach2_r~rain~night）。指定がなければ、その会場のいつもの天気と時間
+  //   雨は路面がすべり、水たまりができる（雪の広場では吹雪）。霧と時間は見え方だけ。室内では天気は変わらない
+  G.WX_JP = { rain: "雨", fog: "霧", snow: "ふぶき" }; G.TM_JP = { day: "昼", dusk: "夕方", night: "夜" };
+  G.VENUE_TIME = { garden: "day", gym: "night", beach: "dusk", snow: "day", room: "day", site: "dusk", roof: "night", festival: "night" }; G.INDOOR = { gym: 1, room: 1 };
+  const skies = {}; G.withSky = function (d, wx, tm) {
+    if (G.INDOOR[d.venue] || !G.WX_JP[wx]) wx = ""; if (tm === G.VENUE_TIME[d.venue] || !G.TM_JP[tm]) tm = ""; if (!wx && !tm) return d; if (d.venue === "snow" && wx === "rain") wx = "snow";
+    const full = d.id + (wx ? "~" + wx : "") + (tm ? "~" + tm : ""); if (skies[full]) return skies[full]; const o = Object.assign({}, d, { full, base: d.base || d.id, wx, tm, name: d.name + "（" + [G.WX_JP[wx], G.TM_JP[tm]].filter(Boolean).join("・") + "）" });
+    if (wx === "rain" || wx === "snow") o.id = d.id + "~" + wx;      // 路面が変わるので、記録は別に残す
+    if (wx === "rain") {      // 水たまり：ジャンプ・分岐・加速パネル・スタートの近くをさけて、道の片側に
+      let sd = 17; for (const c of d.base || d.id) sd = (sd * 31 + c.charCodeAt(0)) % 9973; const r = () => (sd = (sd * 16807 + 11) % 2147483647) / 2147483647, n = d.pts.length, no = (d.features || []).filter(f => /table|kicker|isle|pad|bumps/.test(f.type) || f.type === "surf" && f.to !== "dirt" && f.to !== "steel" && f.to !== "stone"), add = [];
+      for (let k = 0; k < 80 && add.length < 7; k++) { const at = 1.6 + r() * (n - 3); if (no.some(f => at > f.at - 0.45 && at < f.at + 0.9) || add.some(f => Math.abs(f.at - at) < 1.1)) continue; const w = 0.55 + r() * 0.35, l = r() < 0.5 ? -0.95 : 0.95 - w; add.push({ type: "surf", at, len: 6 + r() * 6, to: "puddle", l0: l, l1: l + w }); }
+      o.features = (d.features || []).concat(add);
+    }
+    return skies[full] = o;
+  };
+  G.courseOf = (id, rev) => { const [a, ...m] = String(id).split("~"), b = a.replace(/_r$/, ""), d = G.COURSES3D.find(c => c.id === b) || G.COURSES3D[0], e = rev || b !== a ? G.reverseCourse(d) : d; return m.length ? G.withSky(e, m.includes("snow") ? "rain" : m.find(x => G.WX_JP[x]), m.find(x => G.TM_JP[x])) : e; };
+  // ぬれた路面・吹雪の路面：いつもの路面に掛ける [最高速, 加速, 曲がる力]。砂はしまって走りやすくなる
+  const WET = { dirt: [0.96, 0.93, 0.87], mud: [0.95, 0.94, 0.92], grass: [0.96, 0.92, 0.86], sand: [1.05, 1.06, 1.08], asphalt: [0.99, 0.94, 0.86], concrete: [0.99, 0.94, 0.86], stone: [0.985, 0.92, 0.82], steel: [0.985, 0.88, 0.76], wood: [0.985, 0.9, 0.78] }, BLIZ = { snow: [0.965, 0.94, 0.94], deep: [0.95, 0.93, 0.95], ice: [1, 1.05, 1.1] };
+  G.weatherSurf = function (name, wx) { const s = G.SURFACES[name] || G.SURFACES.dirt, k = wx === "rain" ? WET[name] : wx === "snow" ? BLIZ[name] : null; if (!k) return s; return Object.assign({}, s, { v: s.v * k[0], a: s.a * k[1], g: s.g * k[2] }, wx === "rain" ? { dust: name === "dirt" ? "#a08c74" : "#c4d2dc", smoke: 0.5, dirty: 0.4 } : { smoke: s.smoke * 1.3 }); };
   // 路面：v=最高速 a=加速 g=曲がる力 drag=こぐのをやめたときの減速 dust=けむりの色 smoke=けむりの量 dirty=すべったときのけむりの量
   G.SURFACES = {
     dirt: { jp: "土", v: 1, a: 1, g: 1, drag: 1, dust: "#e9d9bd", smoke: 1 },
@@ -241,6 +260,7 @@
     carpet: { jp: "カーペット", v: 1.03, a: 1.08, g: 1.18, drag: 1.1, dust: "#cfd3dd", smoke: 0.16, dirty: 0.3 },
     snow: { jp: "雪", v: 0.95, a: 0.88, g: 0.84, drag: 1.4, dust: "#f4f8fd", smoke: 1.15 },
     deep: { jp: "深い雪", v: 0.7, a: 0.66, g: 0.72, drag: 2.6, dust: "#f4f8fd", smoke: 1.3 },
+    puddle: { jp: "水たまり", v: 0.86, a: 0.78, g: 0.68, drag: 3, dust: "#d4e4ee", smoke: 0.9, dirty: 0.8 },
     tatami: { jp: "畳", v: 1.02, a: 1.04, g: 1.1, drag: 1, dust: "#d9d8a6", smoke: 0.16, dirty: 0.35 },
     concrete: { jp: "コンクリート", v: 1.05, a: 1.06, g: 1.14, drag: 0.9, dust: "#d6d6dc", smoke: 0.3, dirty: 1 },
     stone: { jp: "石畳", v: 1, a: 1, g: 1.02, drag: 1.05, dust: "#cfc7ba", smoke: 0.35, dirty: 0.5 },

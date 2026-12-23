@@ -40,13 +40,13 @@
     c.clock += dt; for (const k of ["inv", "shove", "spinT", "jam", "flat", "tackT", "tackCd", "free", "shield", "soft"]) if (c[k] > 0) c[k] = Math.max(0, c[k] - dt);
     if (c.jam > 0) inp = Object.assign({}, inp, { steer: Math.max(-1, Math.min(1, inp.steer * 0.5 + Math.sin(c.clock * 11) * 0.3)) });
     if (c.spinT > 0) inp = { thr: 0, brk: 0, steer: 0, boost: false };
-    const S = c.spec, sf = G.SURFACES[c.surf] || G.SURFACES.dirt, rough = (k) => k >= 1 ? k : k + (1 - k) * (S.rough - 0.35) * 0.9;   // 悪路に強い車は落ち込みが小さい
+    const S = c.spec, sf = tr.surf(c.surf), rough = (k) => k >= 1 ? k : k + (1 - k) * (S.rough - 0.35) * 0.9;   // 悪路に強い車は落ち込みが小さい
     c.steer += Math.max(-T.steerRate * dt, Math.min(T.steerRate * dt, inp.steer - c.steer));
     let sy = Math.sin(c.yaw), cy = Math.cos(c.yaw), u = c.vx * sy + c.vz * cy, w = -c.vx * cy + c.vz * sy;   // u=前後 w=右への横すべり
     const v = Math.hypot(c.vx, c.vz);
     c.boosting = c.free > 0 || (!!inp.boost && c.battery > 0 && (c.boosting || c.battery > 6) && inp.thr > 0.1);
     if (c.boosting && c.free <= 0) c.battery = Math.max(0, c.battery - T.boostUse * S.use * dt);
-    const vmax = S.vmax * c.rubber * (1 + 0.055 * c.draft) * (c.flat > 0 ? 0.72 : 1) * rough(sf.v) * (c.boosting ? 1 + (T.boostTop - 1) * S.bst : 1), ty = S.tyre && S.tyre[c.surf] || 1, acc = S.acc * (1 + 0.2 * c.draft) * rough(sf.a) * (c.boosting ? 1 + (T.boostAcc - 1) * S.bst : 1) * ty, grip = ty * rough(sf.g) * (1 + c.bank * 0.35) * (c.flat > 0 ? 0.6 : 1);
+    const vmax = S.vmax * c.rubber * (1 + 0.055 * c.draft) * (c.flat > 0 ? 0.72 : 1) * rough(sf.v) * (c.boosting ? 1 + (T.boostTop - 1) * S.bst : 1), ty = (S.tyre && S.tyre[c.surf] || 1) * (tr.wet ? S.wet || 1 : 1), acc = S.acc * (1 + 0.2 * c.draft) * rough(sf.a) * (c.boosting ? 1 + (T.boostAcc - 1) * S.bst : 1) * ty, grip = ty * rough(sf.g) * (1 + c.bank * 0.35) * (c.flat > 0 ? 0.6 : 1);
     const push = (sp) => sp < vmax ? inp.thr * acc * (1 - (Math.max(0, sp) / vmax) ** 2) : -Math.min(9, (sp - vmax) * 2.4);
 
     if (c.ground && c.spinT > 0) {                               // スピン：くるっと1回転しながらすべる

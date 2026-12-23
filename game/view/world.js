@@ -6,7 +6,7 @@
   G.noise2 = noise;
   // 会場ごとの色・光・飾りは game/view/venues/ に置く
   G.VENUES = {};
-  const SURF = { tatami: ["#8f9a58", "#828d4e", "#9ca866"], concrete: ["#8b909c", "#7e8390", "#9a9fab"], stone: ["#9a948c", "#8a847c", "#aca69e"], steel: ["#7c858f", "#6e7781", "#8d96a0"], dirt: ["#b39a7c", "#a08769", "#c4ad8f"], mud: ["#6b5642", "#5a4735", "#7a6550"], asphalt: ["#6a7f9c", "#5f7390", "#788cab"], grass: ["#94a06e", "#88966a", "#a0aa7a"], ice: ["#a9d3e6", "#8fc3dc", "#c9e6f2"], sand: ["#d9bf8c", "#c9ad78", "#e6d0a2"], wood: ["#94897c", "#85796c", "#a4998b"], carpet: ["#4a86a6", "#457f9f", "#5190b0"], snow: ["#b9cadb", "#a9bdd1", "#cddbe8"], deep: ["#e6edf4", "#dbe5ef", "#eff4f9"] };
+  const SURF = { puddle: ["#56646e", "#4a5862", "#64727c"], tatami: ["#8f9a58", "#828d4e", "#9ca866"], concrete: ["#8b909c", "#7e8390", "#9a9fab"], stone: ["#9a948c", "#8a847c", "#aca69e"], steel: ["#7c858f", "#6e7781", "#8d96a0"], dirt: ["#b39a7c", "#a08769", "#c4ad8f"], mud: ["#6b5642", "#5a4735", "#7a6550"], asphalt: ["#6a7f9c", "#5f7390", "#788cab"], grass: ["#94a06e", "#88966a", "#a0aa7a"], ice: ["#a9d3e6", "#8fc3dc", "#c9e6f2"], sand: ["#d9bf8c", "#c9ad78", "#e6d0a2"], wood: ["#94897c", "#85796c", "#a4998b"], carpet: ["#4a86a6", "#457f9f", "#5190b0"], snow: ["#b9cadb", "#a9bdd1", "#cddbe8"], deep: ["#e6edf4", "#dbe5ef", "#eff4f9"] };
 
   function grain(T, seed, lo, hi) {                            // 路面のざらつき（ドット調の濃淡）
     const c = document.createElement("canvas"); c.width = c.height = 256; const x = c.getContext("2d"), r = rng(seed); x.fillStyle = "#fff"; x.fillRect(0, 0, 256, 256);
@@ -22,7 +22,7 @@
   }
 
   G.buildWorld = function (tr, quality) {
-    const T = THREE, V = G.VENUES[tr.def.venue] || G.VENUES.garden, root = new T.Group(), r = rng(20261), C = (h) => new T.Color(h), col = V.ground.map(C), tick = [];
+    const T = THREE, V = G.skyOf(G.VENUES[tr.def.venue] || G.VENUES.garden, tr), root = new T.Group(), r = rng(20261), C = (h) => new T.Color(h), col = V.ground.map(C), tick = [];
     const geo = (pos, colr, uv, idx) => { const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new T.Float32BufferAttribute(colr, 3)); if (uv) g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g; };
     // 中心線までの距離
     const nearest = (x, z) => { let b = 0, md = 1e18; for (let i = 0; i < tr.N; i++) { const d = (tr.x[i] - x) ** 2 + (tr.z[i] - z) ** 2; if (d < md) { md = d; b = i; } } return [b, Math.sqrt(md)]; };
@@ -164,7 +164,7 @@
     if (V.markers !== false) {
     for (let i = 0; i < tr.N; i += 3) { const k = tr.curv[i]; if (Math.abs(k) < 0.075) continue; const sd = Math.sign(k), s = i * tr.ds, p = tr.at(s, sd * (tr.half[i] + tr.runoff + 0.75)); if (i % 6 === 0) { box("#f07a22", p.x, p.y + 0.05, p.z, 0.8, 0.1, 0.8, p.dir); box("#f07a22", p.x, p.y + 0.35, p.z, 0.46, 0.5, 0.46, p.dir); box("#f4f4f0", p.x, p.y + 0.68, p.z, 0.34, 0.2, 0.34, p.dir); box("#f07a22", p.x, p.y + 0.92, p.z, 0.22, 0.3, 0.22, p.dir); } }   // 内側のコーン
     { let q = 0; for (let i = 0; i < tr.N; i += 2) { const k = tr.curv[i]; if (Math.abs(k) < 0.07) continue; const sd = -Math.sign(k), p = tr.at(i * tr.ds, sd * (tr.half[i] + tr.runoff + 0.95)); q++; for (let j = 0; j < 2; j++) { box("#26282d", p.x, p.y + 0.25 + j * 0.44, p.z, 1.15, 0.4, 1.15, p.dir + j * 0.4); box("#26282d", p.x, p.y + 0.25 + j * 0.44, p.z, 1.15, 0.4, 1.15, p.dir + j * 0.4 + 0.785); } if (q % 2) box(q % 4 === 1 ? "#d2302c" : "#f0eee6", p.x, p.y + 0.94, p.z, 0.8, 0.1, 0.8, p.dir); } } }   // 外側のタイヤ
-    V.dress(kit); boards();
+    V.dress(kit); G.skyDress(kit); boards();
     // 動く物（クレーン・扇風機など）は、いっしょに動く部品を1つの形にまとめて、描く回数を減らす
     root.traverse(g => {
       if (!g.isGroup || g === root) return; const ms = g.children.filter(m => m.isMesh && !m.isInstancedMesh && !m.userData.live && m.material.isMeshStandardMaterial && !m.material.map && !m.material.transparent); if (ms.length < 2) return;

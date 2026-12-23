@@ -10,7 +10,7 @@
     if (I.drive === 2) { mul({ acc: 0.975, vmax: 1.008, drift: 1.04, charge: 1.2 }); S.rough -= 0.04; }                    // 後輪駆動：滑らせて充電するのが得意
     if (TRIM[id]) mul({ vmax: TRIM[id], acc: TRIM[id] });
     if (st) {
-      for (const s of G.SLOTS) { const p = G.part(st.parts[s.id]); if (!p) continue; mul(p.m || {}); S.rough += p.rough || 0; if (p.ty) S.tyre = p.ty; }
+      for (const s of G.SLOTS) { const p = G.part(st.parts[s.id]); if (!p) continue; mul(p.m || {}); S.rough += p.rough || 0; if (p.ty) S.tyre = p.ty; if (p.wet) S.wet = p.wet; }
       const t = st.tune || {}, g = t.gear || 0, s = t.susp || 0, b = t.bal || 0, w = t.mass || 0, a = t.amp || 0;
       mul({ vmax: 1 + 0.011 * g, acc: (1 - 0.034 * g) * (1 - 0.022 * w), grip: (1 + 0.012 * s) * (1 - 0.012 * b), drift: 1 + 0.02 * b, charge: 1 + 0.05 * b, weight: 1 + 0.035 * w, bst: 1 + 0.09 * a, use: 1 + 0.09 * a }); S.rough -= 0.045 * s;
     }
@@ -35,5 +35,5 @@
   G.STATS3 = ["最高速", "加速", "カーブ", "ドリフト", "悪路", "体当たり", "頑丈さ", "バッテリー"];
   G.statsOf = (S, ty) => { ty = ty || 1; return [R(S.vmax, 17.2, 1.6), R(S.acc * ty, 13.2, 6), R(S.grip * ty, 23.8, 5.2), ln(S.drift * ty * (0.7 + 0.3 * S.charge), 28.2, 0.45), R(S.rough, 0.72, 0.42), ln(S.power * (0.5 + 0.5 * S.push) * S.weight, 1.25, 0.65), ln(S.tough * S.weight, 1.04, 0.6), ln(S.charge * (0.6 + 0.4 * S.bst) / S.use, 1.05, 1.1)]; };
   // そのコースを1周するあいだの、タイヤの食いつきの平均
-  G.tyreOn = function (tr, S) { if (!S.tyre) return 1; let a = 0; for (let i = 0; i < tr.N; i++) a += S.tyre[tr.surface(i * tr.ds, 0)] || 1; return a / tr.N; };
+  G.tyreOn = function (tr, S) { const w = tr.wet ? S.wet || 1 : 1; if (!S.tyre) return w; let a = 0; for (let i = 0; i < tr.N; i++) a += S.tyre[tr.surface(i * tr.ds, 0)] || 1; return a / tr.N * w; };
 })(typeof window !== "undefined" ? (window.GAME = window.GAME || {}) : globalThis.GAME);

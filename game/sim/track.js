@@ -7,6 +7,7 @@
   G.wrapPi = wrapPi; G.smooth01 = smooth;
 
   function Track3(def) {
+    const sc = {}; this.wx = def.wx || ""; this.wet = def.wx === "rain"; this.surf = (n) => sc[n] || (sc[n] = G.weatherSurf(n, this.wx));      // 天気を入れた路面の性質
     this.def = def; this.laps = def.laps; this.runoff = def.runoff;
     const k0 = def.scale || 1, P = def.pts.map(p => [p[0] * k0, p[1] * k0, p[2], p[3]]), n = P.length, fine = [];
     const cr = (a, b, c, d, t) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);

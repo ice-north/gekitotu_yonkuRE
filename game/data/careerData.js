@@ -3,7 +3,7 @@
   // ===== パーツ：7か所×6種 =====
   //   どれも「得意」と「苦手」を持つ。値段が高い部品ほど強いのではなく、長所も短所も極端になる。標準＝弱点なし
   //   m … 掛け算で効く性能  rough … 悪路の強さへの足し算  ty … 路面ごとの食いつき  lg … 何番目のリーグから買えるか
-  //   good / bad … 画面に出す長所と短所
+  //   wet … 雨の日の食いつき  good / bad … 画面に出す長所と短所
   G.SLOTS = [
     { id: "motor", jp: "モーター" }, { id: "battery", jp: "バッテリー" }, { id: "tyre", jp: "タイヤ" }, { id: "susp", jp: "サスペンション" },
     { id: "body", jp: "ボディ" }, { id: "bumper", jp: "バンパー" }, { id: "gear", jp: "駆動" },
@@ -25,12 +25,12 @@
     { id: "b3", slot: "battery", lg: 2, price: 2600, jp: "高出力バッテリー", good: "ブーストが強烈", bad: "一瞬で終わる", m: { bst: 1.5, use: 1.5 } },
     { id: "b4", slot: "battery", lg: 3, price: 4000, jp: "レース用バッテリー", good: "強いブーストと早い充電", bad: "当たるとこわれやすい", m: { bst: 1.14, charge: 1.1, tough: 0.88 } },
     // ----- タイヤ -----
-    { id: "t1", slot: "tyre", lg: 0, price: 800, jp: "スパイクタイヤ", good: "土・泥・芝・砂に強い", bad: "舗装や室内ですべる", ty: tyre([1.11, 0.94, 1.02, { mud: 1.2, sand: 1.16 }]) },
-    { id: "t2", slot: "tyre", lg: 0, price: 800, jp: "スリックタイヤ", good: "舗装・室内・板に強い", bad: "土と雪ではすべる", ty: tyre([0.91, 1.1, 0.86, { mud: 0.84 }]) },
-    { id: "t3", slot: "tyre", lg: 1, price: 1500, jp: "スタッドタイヤ", good: "雪と氷に食いつく", bad: "ほかの路面では重い", m: { vmax: 0.997 }, ty: tyre([1, 0.95, 1.14, { ice: 1.45, deep: 1.18 }]) },
-    { id: "t5", slot: "tyre", lg: 1, price: 1500, jp: "ハードタイヤ", good: "転がりが軽く、最高速がのびる", bad: "カーブでふんばれない", m: { vmax: 1.017 }, ty: tyre([0.94, 0.95, 0.92, {}]) },
-    { id: "t6", slot: "tyre", lg: 2, price: 2600, jp: "ワイドタイヤ", good: "カーブが速く、押されてもずれない", bad: "加速が鈍い", m: { grip: 1.07, push: 1.07, acc: 0.93 } },
-    { id: "t4", slot: "tyre", lg: 3, price: 4200, jp: "ソフトタイヤ", good: "どの路面でも強く食いつく", bad: "転がりが重く、最高速が落ちる", m: { vmax: 0.984, use: 1.1 }, ty: tyre([1.11, 1.11, 1.11, {}]) },
+    { id: "t1", slot: "tyre", wet: 1.05, lg: 0, price: 800, jp: "スパイクタイヤ", good: "土・泥・芝・砂に強い", bad: "舗装や室内ですべる", ty: tyre([1.11, 0.94, 1.02, { mud: 1.2, sand: 1.16 }]) },
+    { id: "t2", slot: "tyre", wet: 0.86, lg: 0, price: 800, jp: "スリックタイヤ", good: "舗装・室内・板に強い", bad: "土と雪ではすべる", ty: tyre([0.91, 1.1, 0.86, { mud: 0.84 }]) },
+    { id: "t3", slot: "tyre", wet: 1.03, lg: 1, price: 1500, jp: "スタッドタイヤ", good: "雪と氷に食いつく", bad: "ほかの路面では重い", m: { vmax: 0.997 }, ty: tyre([1, 0.95, 1.14, { ice: 1.45, deep: 1.18 }]) },
+    { id: "t5", slot: "tyre", wet: 0.92, lg: 1, price: 1500, jp: "ハードタイヤ", good: "転がりが軽く、最高速がのびる", bad: "カーブでふんばれない", m: { vmax: 1.017 }, ty: tyre([0.94, 0.95, 0.92, {}]) },
+    { id: "t6", slot: "tyre", wet: 0.96, lg: 2, price: 2600, jp: "ワイドタイヤ", good: "カーブが速く、押されてもずれない", bad: "加速が鈍い", m: { grip: 1.07, push: 1.07, acc: 0.93 } },
+    { id: "t4", slot: "tyre", wet: 1.06, lg: 3, price: 4200, jp: "ソフトタイヤ", good: "どの路面でも強く食いつく", bad: "転がりが重く、最高速が落ちる", m: { vmax: 0.984, use: 1.1 }, ty: tyre([1.11, 1.11, 1.11, {}]) },
     // ----- サスペンション -----
     { id: "s1", slot: "susp", lg: 0, price: 700, jp: "ロングダンパー", good: "悪路でも失速しない", bad: "平らな道のカーブでゆれる", m: { grip: 0.965 }, rough: 0.2 },
     { id: "s6", slot: "susp", lg: 0, price: 700, jp: "ハードサス", good: "押し合いでふんばる", bad: "悪路ではねる", m: { push: 1.14, grip: 1.02 }, rough: -0.12 },
@@ -95,11 +95,11 @@
   //   race=通常レース time=タイムアタック ko=撃破数勝負 duel=一騎打ち final=決勝
   G.LEAGUES = [
     { jp: "ビギナーカップ", c: "#5d7a41", mul: 1, skill: 0.775, car: 0.96, mood: 0.65, ev: [["race", "garden1"], ["race", "beach1"], ["time", "garden2"], ["duel", "garden2", "sakura"]] },
-    { jp: "ナイトカップ", c: "#2c4964", mul: 1.5, skill: 0.85, car: 0.98, mood: 0.9, ev: [["race", "gym1"], ["ko", "beach2"], ["time", "gym2"], ["race", "garden2"], ["duel", "gym1", "tetsu"]] },
-    { jp: "サンセットカップ", c: "#a4583c", mul: 2.1, skill: 0.915, car: 0.992, mood: 1.1, ev: [["race", "beach2"], ["race", "gym2"], ["ko", "gym1"], ["time", "snow1"], ["duel", "beach1", "nagisa"]] },
-    { jp: "スノーグランプリ", c: "#50779c", mul: 2.8, skill: 0.95, car: 1, mood: 1.3, ev: [["race", "snow2"], ["ko", "snow1"], ["time", "snow2"], ["race", "gym1"], ["final", "snow1", "himuro"]] },
+    { jp: "ナイトカップ", c: "#2c4964", mul: 1.5, skill: 0.85, car: 0.98, mood: 0.9, ev: [["race", "gym1"], ["ko", "beach2"], ["time", "gym2"], ["race", "garden2~night"], ["duel", "gym1", "tetsu"]] },
+    { jp: "サンセットカップ", c: "#a4583c", mul: 2.1, skill: 0.915, car: 0.992, mood: 1.1, ev: [["race", "beach2~rain"], ["race", "gym2"], ["ko", "gym1"], ["time", "snow1"], ["duel", "beach1", "nagisa"]] },
+    { jp: "スノーグランプリ", c: "#50779c", mul: 2.8, skill: 0.95, car: 1, mood: 1.3, ev: [["race", "snow2~night"], ["ko", "snow1~snow"], ["time", "snow2"], ["race", "gym1"], ["final", "snow1", "himuro"]] },
     // 4つのリーグを制覇したあとに開く。最後まで勝つと、金の車体色がもらえる
-    { jp: "エクストラカップ", c: "#6a3f8c", extra: true, mul: 3.4, skill: 0.96, car: 1.006, mood: 1.35, ev: [["race", "room1"], ["ko", "site2"], ["time", "fest1"], ["race", "roof1_r"], ["race", "fest2"], ["time", "room2_r"], ["ko", "roof2"], ["race", "site1_r"], ["final", "fest2", "himuro"]] },
+    { jp: "エクストラカップ", c: "#6a3f8c", extra: true, mul: 3.4, skill: 0.96, car: 1.006, mood: 1.35, ev: [["race", "room1~night"], ["ko", "site2~rain"], ["time", "fest1"], ["race", "roof1_r~rain"], ["race", "fest2"], ["time", "room2_r"], ["ko", "roof2~fog"], ["race", "site1_r~rain~night"], ["final", "fest2", "himuro"]] },
   ];
   G.GOLD = "#d8a21c";                               // エクストラカップのごほうび：金の車体色
   G.EVENT_JP = { race: "レース", time: "タイムアタック", ko: "撃破数勝負", duel: "一騎打ち", final: "決勝" };

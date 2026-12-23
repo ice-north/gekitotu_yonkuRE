@@ -7,7 +7,7 @@ const dt = 1 / 120, mid = G.carSpec({ speed: 7, accel: 6, brake: 5, offroad: 6, 
 for (const id of ids) {
   const def = G.courseOf(id), q = G.checkCourse(def), tr = q.tr, L = G.testLap(tr, mid), out = [`■ ${def.name}（${id}） 長さ${tr.len.toFixed(0)} 橋${tr.cross.length ? "あり" : "なし"} 1周 ${L.ok ? L.lap.toFixed(1) + "秒" : "完走できず s=" + L.s.toFixed(0)}`], ng = (c, m) => { if (!c) { bad++; out.push("  NG " + m); } };
   for (const i of q.issues) out.push(`  ${i.lv === "bad" ? "NG" : "注意"} ${i.msg}（点${tr.cp[i.i].toFixed(1)}付近）`); if (q.bad) bad++;
-  ng(L.ok && L.lap >= (def.rev ? 33.5 : 34.5) && L.lap <= 50, "1周35〜50秒");
+  ng(L.ok && L.lap >= (def.rev ? 33.5 : 34.5) && L.lap <= (def.wx ? 56 : 50), "1周35〜50秒");
   const S = { fin: 0, ko: 0, cl: 0, stuck: 0, t: 0, lead: 0, wall: 0, r: [0, 0], cross: 0, at: {} };
   for (let sd = 1; sd <= n; sd++) {
     const r = new G.Race3({ track: tr, laps: 3, seed: sd, cars: G.makeRivals(6, 1, sd) }); let lead = -1; const seen = {};

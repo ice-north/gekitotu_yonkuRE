@@ -16,6 +16,6 @@ for (const p of G.PARTS) { const a = G.statsOf(G.specOf(18)), b = G.statsOf(G.sp
   const old = { v: 1, money: 5000, active: 0, cars: [{ id: 18, color: "", parts: {}, tune: {} }], parts: [], medals: {}, best: {}, champ: true }; [4, 5, 5, 5].forEach((n, l) => { for (let e = 0; e < n; e++) old.medals[l + "-" + e] = 1; }); C.set(JSON.parse(JSON.stringify(old)));
   ok(C.data.champ && C.league() === 4 && C.open(4, 0) && !C.open(4, 8) && !C.gold(), "優勝した古い記録で、エクストラカップが開く"); for (let e = 0; e < 8; e++) C.finish(C.event(4, e, 1), { rank: 0, best: 20, kos: 0 }); ok(C.open(4, 8), "8戦でメダルを取ると最終戦が開く");
   const q = C.finish(C.event(4, 8, 1), { rank: 0, best: 30, kos: 0 }); ok(q.gold && !q.champ && C.gold(), "最終戦に勝つと金の車体色"); C.car().color = G.GOLD; C.save(); C.load(); ok(C.car().color === G.GOLD && C.gold() && !C.finish(C.event(4, 8, 1), { rank: 0, best: 30, kos: 0 }).gold, "金の色と記録が残る");
-  delete old.medals["3-4"]; old.champ = false; C.set(old); ok(C.league() === 3 && !C.open(4, 0), "優勝する前は閉じている"); for (const L of G.LEAGUES) for (const e of L.ev) ok(G.courseOf(e[1]).id === e[1] && (e[0] !== "time" || G.PAR[e[1]] > 0) || false, "種目のコースと目標 " + e[1]);
+  delete old.medals["3-4"]; old.champ = false; C.set(old); ok(C.league() === 3 && !C.open(4, 0), "優勝する前は閉じている"); for (const L of G.LEAGUES) for (const e of L.ev) ok((G.courseOf(e[1]).full || G.courseOf(e[1]).id) === e[1] && (e[0] !== "time" || G.PAR[e[1]] > 0) || false, "種目のコースと目標 " + e[1]);
 }
 process.exit(bad ? 1 : 0);

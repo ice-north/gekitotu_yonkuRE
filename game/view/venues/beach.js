@@ -31,7 +31,7 @@
       const { T, tr, root, r, box, group, beside, clear, nearest, landY, hills, tick, x0, x1, z0, z1, SH } = k;
       k.stand(); k.crowd(30); k.tents(3);
       // 海：波のしま、浅瀬、夕日のきらめき、波打ちぎわの泡
-      G.makeSea(k, shore, this.sky, ['.13, .42, .42', '.04, .17, .26', '1.6, .82, .4']);
+      G.makeSea(k, shore, this.sky, this.seaCol || ['.13, .42, .42', '.04, .17, .26', '1.6, .82, .4']);
       const spot = (n, H, W, f, pad) => { for (let i = 0, q = 0; i < 500 && q < n; i++) { const x = x0 - 30 + r() * (x1 - x0 + 60), z = z0 - 16 + r() * (z1 - z0 + 46), u = nearest(x, z), y = landY(x, z); if (u[1] - tr.half[u[0]] - tr.runoff < W + (pad || 0.8) || y < 0 || !clear(x, z, H, W)) continue; f(group(x, y, z, r() * 6.28), q++, x, y, z); } };
       // 駐車している本物の車（ラジコンから見ると巨大）
       spot(tr.def.lot ? 12 : 5, 5, 7.6, (g, i) => { const c = ["#c9cdd2", "#8c2f2f", "#2f4a6e", "#e8e4da", "#3b3f45", "#5f7f68"][i % 6]; g(c, 0, 2.1, 0, 5.6, 1.8, 14); g(c, 0, 3.05, 0.4, 5.3, 0.5, 13); g("#26303a", 0, 4.0, -0.7, 4.9, 1.7, 7.4); g(c, 0, 4.95, -0.8, 4.7, 0.3, 6.4); for (const u of [-1, 1]) { for (const v of [-4.2, 4.4]) { g("#1c1d21", u * 2.6, 1.15, v, 0.9, 2.2, 2.3); g("#a9afb8", u * 3.02, 1.15, v, 0.1, 1.2, 1.2); } g("#fff0c0", u * 1.9, 2.4, 7.02, 1.2, 0.6, 0.1); g("#d0302c", u * 2, 2.5, -7.02, 1, 0.6, 0.1); } g("#e8e4da", 0, 1.6, 7.05, 1.8, 0.6, 0.1); });

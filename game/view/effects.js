@@ -1,7 +1,7 @@
 // game/view/effects.js - 土けむり・小石・火花・ブーストの炎・タイヤ痕
 (function (G) {
   // 路面ごとのはね：[色1, 色2, 量, 大きさ]
-  const SPLASH = { mud: ["#4a3622", "#5d4326", 42, 0.12], grass: ["#7fa04a", "#97b75c", 24, 0.075], sand: ["#e2c48c", "#cfae74", 26, 0.08], snow: ["#ffffff", "#e3edf6", 26, 0.1], deep: ["#ffffff", "#e3edf6", 40, 0.13], ice: ["#dff4ff", "#a9dcf0", 22, 0.08] };
+  const SPLASH = { puddle: ["#dcecf6", "#a8c8dc", 80, 0.1], wet: ["#d4e2ec", "#a4bccc", 13, 0.05], mud: ["#4a3622", "#5d4326", 42, 0.12], grass: ["#7fa04a", "#97b75c", 24, 0.075], sand: ["#e2c48c", "#cfae74", 26, 0.08], snow: ["#ffffff", "#e3edf6", 26, 0.1], deep: ["#ffffff", "#e3edf6", 40, 0.13], ice: ["#dff4ff", "#a9dcf0", 22, 0.08] };
   G.makeEffects = function (scene) {
     const T = THREE, N = 700, pos = new Float32Array(N * 3), col = new Float32Array(N * 4), siz = new Float32Array(N), P = Array.from({ length: N }, () => ({ life: 0 })); let head = 0;
     const g = new T.BufferGeometry(); g.setAttribute("position", new T.BufferAttribute(pos, 3)); g.setAttribute("tint", new T.BufferAttribute(col, 4)); g.setAttribute("size", new T.BufferAttribute(siz, 1));
@@ -46,8 +46,8 @@
       sparks(x, y, z, n) { for (let i = 0; i < n; i++) fx.puff(x, y + 0.3, z, R() * 9, 1 + Math.random() * 4, R() * 9, 0.13, -0.15, 0.25 + Math.random() * 0.2, "#ffb040", 1, 5); },
       // 1台ぶん。o は車ごとの記録（前の輪の位置など）
       car(c, tr, o, dt) {
-        const f = [Math.sin(c.yaw), Math.cos(c.yaw)], rr = [-f[1], f[0]], dust = (G.SURFACES[c.surf] || {}).dust, slide = c.ground ? Math.max(c.drift ? 0.55 : 0, Math.min(1, c.slip * 2.2)) * Math.min(1, c.speed / 8) : 0;
-        const SF = G.SURFACES[c.surf] || G.SURFACES.dirt, sm = SF.smoke, dirty = SF.dirty == null ? 1 : SF.dirty, spl = SPLASH[c.surf], spd = c.speed, v0 = o.v == null ? spd : o.v, push = Math.max(0, (spd - v0) / dt); o.v = spd; o.acc = (o.acc || 0) + (push - (o.acc || 0)) * Math.min(1, 6 * dt);
+        const f = [Math.sin(c.yaw), Math.cos(c.yaw)], rr = [-f[1], f[0]], dust = tr.surf(c.surf).dust, slide = c.ground ? Math.max(c.drift ? 0.55 : 0, Math.min(1, c.slip * 2.2)) * Math.min(1, c.speed / 8) : 0;
+        const SF = tr.surf(c.surf), sm = SF.smoke, dirty = SF.dirty == null ? 1 : SF.dirty, spl = tr.wet && !SPLASH[c.surf] ? SPLASH.wet : SPLASH[c.surf], spd = c.speed, v0 = o.v == null ? spd : o.v, push = Math.max(0, (spd - v0) / dt); o.v = spd; o.acc = (o.acc || 0) + (push - (o.acc || 0)) * Math.min(1, 6 * dt);
         const kick = Math.min(1, o.acc / 9) * (spd < 11 ? 1 : 0.35), hard = c.ground ? Math.max(slide, kick, c.boosting ? 0.45 : 0) : 0, B = (sd, k) => [c.x - f[0] * (0.45 + (k || 0)) + rr[0] * 0.42 * sd, c.z - f[1] * (0.45 + (k || 0)) + rr[1] * 0.42 * sd];
         if (c.ground && spd > 1.5) {
           // 1) 後ろに残る大きな煙

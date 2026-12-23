@@ -1,7 +1,7 @@
 // game/core/play.js - レースの画面：進行・カメラ・演出・表示・設定
 (function (G) {
   const T = THREE, $ = (id) => document.getElementById(id), DT = 1 / 120, KEY = "gekitotu_re2_drive2", SHOT = /shot/.test(location.hash);
-  const cfg = Object.assign({ car: 18, color: "", cam: "fixed", ctrl: "rc", assist: 1, auto: 0, quality: "auto", dist: 1, level: 1, rumble: 1, course: "garden1", rev: 0, best: {}, car2: 10, cpu2: 2, tut: 0 }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
+  const cfg = Object.assign({ car: 18, color: "", cam: "fixed", ctrl: "rc", assist: 1, auto: 0, quality: "auto", dist: 1, level: 1, rumble: 1, course: "garden1", rev: 0, wx: "", tm: "", best: {}, car2: 10, cpu2: 2, tut: 0 }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) { /* 保存できない環境ではそのまま */ } };
 
   const R = new T.WebGLRenderer({ canvas: $("gl"), antialias: false, powerPreference: "high-performance", preserveDrawingBuffer: SHOT });
@@ -9,7 +9,7 @@
   let tr = null, world = null, V = null; const scene = new T.Scene(), post = G.makePost(R);
   const hemi = new T.HemisphereLight("#fff", "#888", 1), sun = new T.DirectionalLight("#fff", 1), pmrem = new T.PMREMGenerator(R); let envT = null; scene.add(hemi); scene.background = new T.Color(); scene.fog = new T.Fog("#fff", 48, 150);
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 5, far: 120 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; scene.add(sun, sun.target);
-  const fx = G.makeEffects(scene), rv = G.makeRaceView(scene, fx), camA = new T.PerspectiveCamera(35, 16 / 9, 1, 220), camB = camA.clone(); let cam = camA;
+  const fx = G.makeEffects(scene), wsky = G.makeSky(scene, fx, sun), rv = G.makeRaceView(scene, fx), camA = new T.PerspectiveCamera(35, 16 / 9, 1, 220), camB = camA.clone(); let cam = camA;
   // コースを読み込む：前の景色を片付けて、道・景色・光・小さな地図を作り直す
   function load(def) {
     if (tr && tr.def === def) return; if (world) world.dispose(); tr = new G.Track3(def); world = G.buildWorld(tr); V = world.V; scene.add(world.root); fx.reset(V);
@@ -21,7 +21,7 @@
 
   // ===== レースの用意 =====
   let race = null, views = [], me, view, mode = "race", freeze = 0, shown = false, seedN = SHOT ? 7 : (Date.now() % 99991) + 1;
-  const courseDef = (id) => id ? G.courseOf(id) : G.courseOf(cfg.course, +cfg.rev === 1), baseNo = () => Math.max(0, G.COURSES3D.findIndex(c => c.id === cfg.course)), RACING = { race: 1, ko: 1, duel: 1, final: 1 };
+  const courseDef = (id) => id ? G.courseOf(id) : G.withSky(G.courseOf(cfg.course, +cfg.rev === 1), cfg.wx, cfg.tm), cid = () => { const d = courseDef(); return d.full || d.id; }, baseNo = () => Math.max(0, G.COURSES3D.findIndex(c => c.id === cfg.course)), RACING = { race: 1, ko: 1, duel: 1, final: 1 };
   // いまのレースの中身。type … race=通常 solo=練習 time=タイムアタック ko=撃破数勝負 duel=一騎打ち final=決勝 demo=タイトルの後ろで流す見本
   let job = null;
   // ===== 2人対戦：カメラなど「その人の状態」を2組持ち、swap で入れ替えて同じ処理を2回使う =====
@@ -35,9 +35,9 @@
   let ghost = null, gview = null, rec = null, tut = null; const samples = {}, GC = { ground: true, om: 0, drift: 0, steer: 0, vy: 0, cl: null };
   function begin(m) {
     if (m === "demo") { const r = G.makeRivals(6, 2, seedN); return start({ type: "demo", course: G.COURSES3D[seedN % G.COURSES3D.length].id, laps: 99, rivals: r.slice(1), me: r[0], demo: true }); }
-    if (m === "duo") return start({ type: m, course: courseDef().id, laps: 3, rivals: cfg.cpu2 ? G.makeRivals(cfg.cpu2, cfg.level, seedN, cfg.car).map(r => Object.assign(r, { name: G.CAR_JP[r.id] })) : [], me: { id: cfg.car, spec: G.specOf(cfg.car), color: cfg.color || null, name: "1P" }, p2: { id: cfg.car2, spec: G.specOf(cfg.car2), color: cfg.car2 === cfg.car && !cfg.color ? "#1f3d9a" : null, name: "2P" } });
+    if (m === "duo") return start({ type: m, course: cid(), laps: 3, rivals: cfg.cpu2 ? G.makeRivals(cfg.cpu2, cfg.level, seedN, cfg.car).map(r => Object.assign(r, { name: G.CAR_JP[r.id] })) : [], me: { id: cfg.car, spec: G.specOf(cfg.car), color: cfg.color || null, name: "1P" }, p2: { id: cfg.car2, spec: G.specOf(cfg.car2), color: cfg.car2 === cfg.car && !cfg.color ? "#1f3d9a" : null, name: "2P" } });
     if (m === "tut") return start({ type: m, course: "garden1", laps: 999, noItems: true, rivals: G.makeRivals(1, 0, 3, cfg.car).map(r => Object.assign(r, { name: "練習相手" })), me: { id: cfg.car, spec: G.specOf(cfg.car), color: cfg.color || null, name: "あなた" } });
-    start({ type: m, course: courseDef().id, noItems: m === "ta", laps: m === "race" || m === "ta" ? 3 : 999, rivals: m === "race" ? G.makeRivals(5, cfg.level, seedN, cfg.car).map(r => Object.assign(r, { name: G.CAR_JP[r.id] })) : [], me: { id: cfg.car, spec: G.specOf(cfg.car), color: cfg.color || null, name: "あなた" } });
+    start({ type: m, course: cid(), noItems: m === "ta", laps: m === "race" || m === "ta" ? 3 : 999, rivals: m === "race" ? G.makeRivals(5, cfg.level, seedN, cfg.car).map(r => Object.assign(r, { name: G.CAR_JP[r.id] })) : [], me: { id: cfg.car, spec: G.specOf(cfg.car), color: cfg.color || null, name: "あなた" } });
   }
   function start(o) {
     if (duo) swap(0); duo = null; if (gview) gview.dispose(); ghost = gview = rec = tut = null; job = o; mode = o.type; load(courseDef(o.course)); for (const v of views) v.dispose();
@@ -47,7 +47,7 @@
     if (mode === "ta") { ghost = G.ghost.get(tr.def.id); if (ghost && ghost.start !== (tr.def.start || 0)) ghost = null; ghost = ghost || samples[tr.def.id] || (samples[tr.def.id] = G.ghost.sample(tr, o.laps)); gview = G.ghost.view(scene, ghost.car, ghost.color); rec = G.ghost.recorder(); }
     if (mode === "tut") { race.cars.find(c => c !== me).dead = 1e9; tut = G.tutorial.make($("tut"), tr, say); } $("tut").hidden = !tut; document.body.classList.toggle("split", !!duo); document.body.classList.toggle("lesson", !!tut); document.body.classList.toggle("alone", mode === "ta" || mode === "tut"); if (Q) size();
     focusOK = false; camYaw = Math.PI; freeze = 0; shown = false; pops.length = 0; endT = goT = msgT = 0; $("count").textContent = ""; $("msg").className = "hud"; $("feed").innerHTML = ""; $("list").innerHTML = ""; document.body.classList.toggle("demo", !!o.demo); listT = 0;
-    $("goal").innerHTML = o.type === "time" ? "目標 " + o.times.map((t, i) => `<span>${"金銀銅"[i]} ${fmt(t)}</span>`).join("") : o.type === "ko" ? "撃破の多い順に順位が決まる" : o.type === "duel" ? `${o.who.jp}より先にゴール` : o.type === "final" ? "1位でゴール" : ghost ? `${ghost.sample ? "見本" : "ゴースト"} ${fmt(ghost.t)}<span id="gap"></span>` : "";
+    wsky.set(V, tr, race.cars.length, Q && Q.pr < 1 || lvName === "low"); $("goal").innerHTML = (tr.def.full ? `<b>${[G.WX_JP[tr.def.wx], G.TM_JP[tr.def.tm]].filter(Boolean).join("・")}</b>　` : "") + (o.type === "time" ? "目標 " + o.times.map((t, i) => `<span>${"金銀銅"[i]} ${fmt(t)}</span>`).join("") : o.type === "ko" ? "撃破の多い順に順位が決まる" : o.type === "duel" ? `${o.who.jp}より先にゴール` : o.type === "final" ? "1位でゴール" : ghost ? `${ghost.sample ? "見本" : "ゴースト"} ${fmt(ghost.t)}<span id="gap"></span>` : "");
   }
 
   // ===== カメラ：向きは固定のまま、遠くから車を追う（コースに合わせて回る形も選べる） =====
@@ -79,7 +79,7 @@
   const nm = (i) => race.cars[i].name, near = (c) => Math.max(0, 1 - Math.hypot(c.x - me.x, c.z - me.z) / 22);
   const I3 = G.input3; I3.setRumble(cfg.rumble);
   function carEvent(c, v, e) {
-    const mine = c === me, k = (G.SURFACES[c.surf] || {}).dust;
+    const mine = c === me, k = tr.surf(c.surf).dust;
     if (e === "takeoff") { const k2 = Math.min(1.4, Math.max(0, c.vy) / 6); if (c.speed > 6 && k2 > 0.35) { rv.launch(c, k2, k); v.b.vh += 60 * k2; if (mine) { jump.x = c.prog; jump.on = 1; } } }
     else if (e[0] === "land") {
       const h = Math.min(1.7, e[1] / 8); if (h > 0.25) { fx.burst(c.x, c.y, c.z, 6 + h * 9 | 0, k, 0.5 + h * 0.6); v.hit(e[1]); if (h > 0.7) { rv.ring(c.x, c.y, c.z, 2 + h * 2.4, "#fff1d6", 0.32); fx.grind(c.x, c.y + 0.12, c.z, c.vx, c.vz, 5 + h * 9 | 0, v.main, "#b9bdc6"); } }
@@ -147,12 +147,13 @@
   // 砂煙の中でも車が見えるように、画面上の車の位置を煙の描画へ渡す
   const V3 = new T.Vector3(), V2 = new T.Vector2();
   function cuts(vp) { cam.updateMatrixWorld(); R.getDrawingBufferSize(V2); let ox = 0, oy = 0; if (vp) { const k = V2.y / innerHeight; if (!Q.post) { ox = vp[0] * k; oy = (innerHeight - vp[1] - vp[3]) * k; } V2.set(vp[2] * k, vp[3] * k); } const u = fx.U2.cut.value; for (let i = 0; i < 6; i++) { const v = views[i], c = race.cars[i]; if (!v || c.dead > 0) { u[i].set(-999, -999, 1, 1); continue; } const p = v.root.position, d = V3.set(p.x, p.y + 0.35, p.z).distanceTo(cam.position); V3.project(cam); u[i].set((V3.x + 1) / 2 * V2.x + ox, (V3.y + 1) / 2 * V2.y + oy, 0.95 * fx.U.px.value / d, c === me ? 0.1 : 0.34); } }
+  const cue = (n, v) => { if (!job.demo) world.cues.push([n, v]); };
   function breath(dt) { for (const h of world.heads) if (Math.random() < dt * 0.35 && Math.abs(h.x - focus.x) < 26) { const a = h.dir; fx.cloud(h.x + (Math.random() - 0.5), h.y + 4.4, h.z, (Math.random() - 0.5), 0.5, (Math.random() - 0.5), 0.5, 1.1, 1.3, "#ffffff", 0.4); } }
   function ahead() { const p = view.root.position, f = 2.8 + me.speed * 0.1, l = Math.hypot(me.vx, me.vz) || 1; fx.U2.me.value.set(p.x, p.y, p.z); fx.U2.ah.value.set(p.x + me.vx / l * f, p.y, p.z + me.vz / l * f); }
   function draw(a, dt) {
     race.cars.forEach((c, i) => views[i].update(c, a, dt)); rv.update(dt, views); if (gview) { G.ghost.at(ghost.data, race.t, GC); gview.root.visible = race.t < ghost.t + 1; gview.update(GC, 1, dt); }
-    if (duo) { fx.update(dt); world.tick(time, focus); world.fade(view.root.position, dt, slot[1].view.root.position); const p = panes(); for (const i of [0, 1]) { swap(i); ahead(); camera(dt); cuts(p[i]); bst += ((me.boosting ? 1 : 0) - bst) * Math.min(1, 6 * dt); post.fin.uniforms.boost.value = bst; paintTo(scene, cam, p[i]); } swap(0); R.setScissorTest(false); hud2(dt, p); if (!paused && dt > 0) G.raceSound.frame(dt, race, me, world); return; }
-    ahead(); fx.update(dt); camera(dt); cuts(); world.tick(time, focus); world.fade(view.root.position, dt); if (V.breath && dt > 0) breath(dt);
+    if (duo) { fx.update(dt); world.tick(time, focus); wsky.tick(dt, time, focus, race, me, cue); world.fade(view.root.position, dt, slot[1].view.root.position); const p = panes(); for (const i of [0, 1]) { swap(i); ahead(); camera(dt); cuts(p[i]); bst += ((me.boosting ? 1 : 0) - bst) * Math.min(1, 6 * dt); post.fin.uniforms.boost.value = bst; paintTo(scene, cam, p[i]); } swap(0); R.setScissorTest(false); hud2(dt, p); if (!paused && dt > 0) G.raceSound.frame(dt, race, me, world); return; }
+    ahead(); fx.update(dt); camera(dt); cuts(); world.tick(time, focus); wsky.tick(dt, time, focus, race, me, cue); world.fade(view.root.position, dt); if (V.breath && dt > 0) breath(dt);
     post.fin.uniforms.boost.value += ((me.boosting ? 1 : 0) - post.fin.uniforms.boost.value) * Math.min(1, 6 * dt);
     paintTo(scene, cam); if (!job.demo) { hud(dt); if (!paused && dt > 0) G.raceSound.frame(dt, race, me, world); }
   }
@@ -230,7 +231,7 @@
   }
 
   // ===== 設定 =====
-  const OPT = { rev: [[0, "順走"], [1, "逆走"]], level: [[0, "やさしい"], [1, "ふつう"], [2, "つよい"]], cam: [["fixed", "向き固定で追う"], ["course", "コースに合わせて回る"]], ctrl: [["rc", "ラジコン式（左右に切る）"], ["dir", "行きたい方向へ倒す"]], assist: [[0, "なし"], [1, "弱"], [2, "強"]], auto: [[0, "手動"], [1, "自動"]], quality: [["auto", "自動"], ["high", "高"], ["mid", "中"], ["low", "低"]], dist: [[0.7, "近い"], [1, "標準"], [1.35, "遠い"]], rumble: [[1, "あり"], [0, "なし"]] };
+  const OPT = { rev: [[0, "順走"], [1, "逆走"]], wx: [["", "晴れ"], ["rain", "雨"], ["fog", "霧"]], tm: [["", "いつもの"], ["day", "昼"], ["dusk", "夕方"], ["night", "夜"]], level: [[0, "やさしい"], [1, "ふつう"], [2, "つよい"]], cam: [["fixed", "向き固定で追う"], ["course", "コースに合わせて回る"]], ctrl: [["rc", "ラジコン式（左右に切る）"], ["dir", "行きたい方向へ倒す"]], assist: [[0, "なし"], [1, "弱"], [2, "強"]], auto: [[0, "手動"], [1, "自動"]], quality: [["auto", "自動"], ["high", "高"], ["mid", "中"], ["low", "低"]], dist: [[0.7, "近い"], [1, "標準"], [1.35, "遠い"]], rumble: [[1, "あり"], [0, "なし"]] };
   const again = () => { begin("race"); draw(1, 0); }, turnCar = (d) => { cfg.car = (cfg.car + d + 26) % 26; cfg.color = ""; save(); paint(); again(); }; $("carp").onclick = () => turnCar(-1); $("carn").onclick = () => turnCar(1);
   // 会場ごとに2コースずつまとめて並べる
   $("courses").innerHTML = [...new Set(G.COURSES3D.map(c => c.venue))].map(v => `<section class="v-${v}"><h2>${G.VENUES[v].jp}</h2>${G.COURSES3D.filter(c => c.venue === v).map(c => `<button data-id="${c.id}"><canvas width="216" height="128"></canvas><b>${c.name}</b></button>`).join("")}</section>`).join("");
@@ -238,9 +239,9 @@
   $("courses").onclick = (e) => { const b = e.target.closest("button"); if (b) { cfg.course = b.dataset.id; save(); paint(); again(); } };
   const COL = ["", "#c30f18", "#e87a1c", "#e8b81e", "#1c8a45", "#1f86bd", "#1f3d9a", "#7a3cae", "#e07aa8", "#f2f2ef", "#1a1b20"]; $("cols").innerHTML = COL.concat(G.GOLD).map(c => `<button data-c="${c}"${c === G.GOLD ? " hidden" : ""} aria-label="${c ? "色 " + c : "実車の色"}" style="background:${c || "linear-gradient(135deg,#d33,#eee 50%,#36c)"}"></button>`).join("");
   $("cols").onclick = (e) => { const b = e.target.closest("button"); if (b) { cfg.color = b.dataset.c; save(); paint(); again(); } };
-  for (const k in OPT) { const e = $("o_" + k); e.innerHTML = OPT[k].map(([v, t]) => `<button data-v="${v}">${t}</button>`).join(""); e.onclick = (ev) => { const b = ev.target.closest("button"); if (!b) return; cfg[k] = isNaN(b.dataset.v) ? b.dataset.v : +b.dataset.v; save(); paint(); if (k === "quality") setQuality(cfg.quality === "auto" ? "high" : cfg.quality); if (k === "level" || k === "rev") again(); if (k === "rumble") { G.input3.setRumble(cfg.rumble); G.input3.rumble(1, 200); } focusOK = false; if (screen !== "hub") draw(1, 0); }; }
+  for (const k in OPT) { const e = $("o_" + k); e.innerHTML = OPT[k].map(([v, t]) => `<button data-v="${v}">${t}</button>`).join(""); e.onclick = (ev) => { const b = ev.target.closest("button"); if (!b) return; cfg[k] = b.dataset.v === "" || isNaN(b.dataset.v) ? b.dataset.v : +b.dataset.v; save(); paint(); if (k === "quality") setQuality(cfg.quality === "auto" ? "high" : cfg.quality); if (/^(level|rev|wx|tm)$/.test(k)) again(); if (k === "rumble") { G.input3.setRumble(cfg.rumble); G.input3.rumble(1, 200); } focusOK = false; if (screen !== "hub") draw(1, 0); }; }
   function paint() { $("d1").textContent = G.CAR_JP[cfg.car]; $("d2").textContent = G.CAR_JP[cfg.car2]; $("dc").textContent = courseDef().name; for (const b of $("d_cpu").children) b.className = +b.dataset.v === cfg.cpu2 ? "on" : ""; { const n = [0, 1].map(i => I3.duoPad(i)); $("dpad").textContent = n[0] ? "パッド2つ：1Pと2Pで1つずつ使えます" : n[1] ? "パッド1つ：2Pが使えます（1Pはキーボード）" : "パッドをつなぐと、パッドでも遊べます"; } { const g = G.ghost.get(courseDef().id); $("taT").textContent = g ? `タイムアタックの記録 ${fmt(g.t)}（${G.CAR_JP[g.car]}）` : ""; }
-    $("car").textContent = G.CAR_JP[cfg.car]; for (const k in OPT) for (const b of $("o_" + k).children) b.className = String(cfg[k]) === b.dataset.v ? "on" : ""; const cd = courseDef(), bt = cfg.best[cd.id]; for (const b of cbtn) { const on = b.dataset.id === (cd.base || cd.id); b.className = on ? "on" : ""; b.setAttribute("aria-pressed", on); } for (const b of $("d_rev").children) b.className = +b.dataset.v === +cfg.rev ? "on" : ""; $("ctip").textContent = `${cd.name}：${cd.tip}　自己ベスト ${bt ? fmt(bt) : "まだありません"}`; { const g = $("cols").lastChild; if (!G.career.data) G.career.load(); g.hidden = !G.career.gold(); if (g.hidden && cfg.color === G.GOLD) cfg.color = ""; } for (const b of $("cols").children) b.className = b.dataset.c === cfg.color ? "on" : ""; }
+    $("car").textContent = G.CAR_JP[cfg.car]; for (const k in OPT) for (const b of $("o_" + k).children) b.className = String(cfg[k]) === b.dataset.v ? "on" : ""; const cd = courseDef(), bt = cfg.best[cd.id]; for (const b of cbtn) { const on = b.dataset.id === (cd.base || cd.id); b.className = on ? "on" : ""; b.setAttribute("aria-pressed", on); } for (const b of $("d_rev").children) b.className = +b.dataset.v === +cfg.rev ? "on" : ""; $("ctip").textContent = `${cd.name}：${G.INDOOR[cd.venue] && cfg.wx ? "室内なので、天気は変わりません。" : ""}${cd.wx === "rain" ? "路面がすべり、水たまりで失速する。" : ""}${cd.tip}　自己ベスト ${bt ? fmt(bt) : "まだありません"}`; { const g = $("cols").lastChild; if (!G.career.data) G.career.load(); g.hidden = !G.career.gold(); if (g.hidden && cfg.color === G.GOLD) cfg.color = ""; } for (const b of $("cols").children) b.className = b.dataset.c === cfg.color ? "on" : ""; }
   // 音量：2本のゲームで共通（sound.js が覚える）
   const VOL = [[0, "なし"], [3, "小"], [7, "中"], [10, "大"]]; function volume() { for (const k of ["bgm", "se"]) { const v = G.sound.set.mute ? 0 : G.sound.set[k], best = VOL.reduce((a, b) => Math.abs(b[0] - v) < Math.abs(a[0] - v) ? b : a)[0]; for (const b of $("o_" + k).children) b.className = +b.dataset.v === best ? "on" : ""; } }
   for (const k of ["bgm", "se"]) { $("o_" + k).innerHTML = VOL.map(([v, t]) => `<button data-v="${v}">${t}</button>`).join(""); $("o_" + k).addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { G.sound.volume(k, +b.dataset.v); volume(); } }); } volume(); G.sound.onmute = volume;
@@ -298,5 +299,5 @@
   if (!SHOT) { show("home"); draw(1, 0); requestAnimationFrame(loop); } else { show(""); }
   G.play = { run, show, fmt, shape2, garage, redraw() { if (SHOT) { garage.update(0.016, OW, OH); paintTo(garage.scene, garage.cam); } }, seed: () => seedN++, COL };
   // 確認用：時間を手で進める
-  G.dev = { show, start, job: () => job, screen: () => screen, garage, views: () => views, me: () => me, race: () => race, get tr() { return tr; }, get world() { return world; }, scene, load, cam, cfg, begin, setQuality, results, R, post, run(n, f) { for (let i = 0; i < n; i++) { const a = f ? f(me, i) : null, A = a || Object.assign(G.autoDrive(me, tr, 0.98), {}); if (!a && me.battery > 40 && A.tight < 0.03) A.boost = true; sim(A); race.cars.forEach((c, k) => views[k].update(c, 1, 1 / 60)); rv.update(1 / 60, views); fx.update(1 / 60); camera(1 / 60); world.fade(view.root.position, 1 / 60); if (!duo) hud(1 / 60); } }, draw: () => draw(1, 0) };
+  G.dev = { show, start, job: () => job, screen: () => screen, garage, views: () => views, me: () => me, race: () => race, get tr() { return tr; }, get world() { return world; }, scene, load, cam, cfg, begin, setQuality, results, R, post, run(n, f) { for (let i = 0; i < n; i++) { const a = f ? f(me, i) : null, A = a || Object.assign(G.autoDrive(me, tr, 0.98), {}); if (!a && me.battery > 40 && A.tight < 0.03) A.boost = true; sim(A); race.cars.forEach((c, k) => views[k].update(c, 1, 1 / 60)); rv.update(1 / 60, views); fx.update(1 / 60); camera(1 / 60); world.fade(view.root.position, 1 / 60); if (!duo) hud(1 / 60); } }, draw: () => draw(1, 0), wx: (d) => wsky.tick(d, time, focus, race, me, cue) };
 })(window.GAME);

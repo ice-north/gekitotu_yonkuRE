@@ -1,6 +1,6 @@
 // game/core/raceSound.js - レースの音。起きたこと（race.ev）と画面の切り替えを、sound.js の音につなぐ
 (function (G) {
-  const S = G.sound; let grind = 0, count = 9, last = "", brk = false, beat = 0, bt = 0; const MAT = { ramune: "glass", marble: "glass", can: "can", cola: "can", helmet: "soft", cone: "soft", eraser: "soft", ball: "soft", cup: "paper", carton: "paper", pencil: "wood", block: "wood", barrier: "wood", balloon: "pop", snowman: "snow" };
+  const S = G.sound; let grind = 0, count = 9, last = "", brk = false, wetIn = false, beat = 0, bt = 0; const MAT = { ramune: "glass", marble: "glass", can: "can", cola: "can", helmet: "soft", cone: "soft", eraser: "soft", ball: "soft", cup: "paper", carton: "paper", pencil: "wood", block: "wood", barrier: "wood", balloon: "pop", snowman: "snow" };
   // near(c) … 自分からの近さ 0〜1。遠くの出来事ほど小さく鳴らす。gap＝同じ種類の音を続けて鳴らさない間隔（秒）
   const at = {}, once = (k, gap, t) => { if (t - (at[k] == null ? -9 : at[k]) < gap && t >= at[k]) return false; at[k] = t; return true; };
   function event(e, race, me, near) {
@@ -30,7 +30,7 @@
   // 会場の音：近い物ほど大きく。world.sounds＝[{ k: 種類, x, z, r: 届く距離 }]、world.cues＝いま起きたこと
   function venue(dt, race, me, world) {
     if (!world) return; const L = {}, near = {}; for (const q of world.sounds) { const d = q.line ? Math.max(0, q.line(me.x, me.z)) : Math.hypot(q.x - me.x, q.z - me.z), v = (q.v || 1) * Math.pow(Math.max(0, 1 - d / q.r), 1.4); if (v > (near[q.k] || 0)) near[q.k] = v; }
-    for (const k of ["wave", "wind", "motor", "fan"]) L[k] = near[k] || 0; L.wind = Math.min(1, Math.max(L.wind, world.V.wind || 0)); const w = race.tr.windAt && race.tr.windAt(me.loc.s); if (w) L.wind = Math.min(1, L.wind + w[2] * 0.8); S.amb(L);
+    for (const k of ["wave", "wind", "motor", "fan"]) L[k] = near[k] || 0; L.wind = Math.min(1, Math.max(L.wind, world.V.wind || 0)); const w = race.tr.windAt && race.tr.windAt(me.loc.s); if (w) L.wind = Math.min(1, L.wind + w[2] * 0.8); L.rain = world.V.rain || 0; { const p = me.surf === "puddle" && me.ground; if (p && !wetIn && me.speed > 5) S.se("splash", Math.min(1, 0.3 + me.speed / 22)); wetIn = p; } S.amb(L);
     for (const q of world.cues) S.se(q[0], q[1]); world.cues.length = 0;
     bt -= dt; if (bt <= 0) { bt += 0.21; beat = (beat + 1) % 32; if (near.taiko) { if ("x..x..x.x..x.xx."[beat % 16] === "x") S.se("taiko", near.taiko * 0.8); else if (beat % 4 === 2) S.se("rim", near.taiko * 0.6); } if (near.backup && beat % 8 < 1) S.se("backup", near.backup); if (near.tick && beat % 5 === 0) S.se("tick", near.tick); if (bt < -1) bt = 0; }
     const b = me.ctl && me.ctl.brk > 0.6 && me.speed > 8 && me.ground && !me.drift; if (b && !brk) S.se("brake", 0.8); brk = !!b;

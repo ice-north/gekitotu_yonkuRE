@@ -21,7 +21,7 @@
     const curv = new Float64Array(N);
     for (let i = 0; i < N; i++) { const a = I(i - 3), b = I(i + 3), d1 = Math.atan2(X(i) - X(a), Z(i) - Z(a)), d2 = Math.atan2(X(b) - X(i), Z(b) - Z(i)), l = (Math.hypot(X(i) - X(a), Z(i) - Z(a)) + Math.hypot(X(b) - X(i), Z(b) - Z(i))) / 2 || 1; curv[i] = -G.wrapPi(d2 - d1) / l; }
     const sm = curv.map((_, i) => { let s = 0; for (let k = -2; k <= 2; k++) s += curv[I(i + k)]; return s / 5; });
-    const g = new Float64Array(N); for (let i = 0; i < N; i++) g[i] = (G.SURFACES[tr.surface(i * tr.ds, lat[i])] || G.SURFACES.dirt).g;      // ライン上の路面のすべりやすさ
+    const g = new Float64Array(N); for (let i = 0; i < N; i++) g[i] = tr.surf(tr.surface(i * tr.ds, lat[i])).g;      // ライン上の路面のすべりやすさ
     return tr.lines[route] = { lat, curv: sm, lo, hi, g, sf: Array.from({ length: N }, (_, i) => tr.surface(i * tr.ds, lat[i])) };
   };
   // skill＝速さの余裕（1で限界近く）  off＝ラインからずらす量（よける・狙う）
@@ -32,7 +32,7 @@
     const p = tr.at(sA, cl(tr.lerpAt(ln.lat, sA) + (off || 0), tr.lerpAt(ln.lo, sA) - 0.4, tr.lerpAt(ln.hi, sA) + 0.4));
     const err = G.wrapPi(c.yaw - Math.atan2(p.x - c.x, p.z - c.z)) + (c.drift ? c.drift * c.B : 0), rg = (g) => g >= 1 ? g : g + (1 - g) * (S.rough - 0.35) * 0.9;
     let vt = 99, tight = 0;
-    for (let d = 1; d < 30; d += 1.5) { const kk = Math.abs(tr.lerpAt(ln.curv, L.s + d)); if (d < 9) tight = Math.max(tight, kk); if (kk < 0.015) continue; const g = rg(tr.lerpAt(ln.g, L.s + d)) * (S.tyre ? S.tyre[ln.sf[Math.floor((L.s + d) / tr.ds) % tr.N]] || 1 : 1), vc = Math.sqrt(S.grip * g * 0.97 / kk) * k; vt = Math.min(vt, Math.sqrt(vc * vc + 2 * 15 * Math.min(1, g + 0.1) * Math.max(0, d - 2))); }
+    for (let d = 1; d < 30; d += 1.5) { const kk = Math.abs(tr.lerpAt(ln.curv, L.s + d)); if (d < 9) tight = Math.max(tight, kk); if (kk < 0.015) continue; const g = rg(tr.lerpAt(ln.g, L.s + d)) * (S.tyre ? S.tyre[ln.sf[Math.floor((L.s + d) / tr.ds) % tr.N]] || 1 : 1) * (tr.wet ? S.wet || 1 : 1), vc = Math.sqrt(S.grip * g * 0.97 / kk) * k; vt = Math.min(vt, Math.sqrt(vc * vc + 2 * 15 * Math.min(1, g + 0.1) * Math.max(0, d - 2))); }
     const now = tr.lerpAt(ln.curv, L.s + 3.5); let steer = cl(err * 2.6, -1, 1), brk = v > vt + 1.3 ? 1 : 0, thr = v < vt ? 1 : 0;
     if (c.drift) { steer = cl(c.drift * 0.12 + err * 1.6, -1, 1); thr = 1; brk = v > vt + 5 ? 1 : 0; }
     else if (k > 0.9 && Math.abs(now) > 0.078 && v > 10.5 && v < 17.5 && Math.sign(err) === Math.sign(now) && Math.abs(err) > 0.1 && c.battery < 92 && !(tr.isles.length && tr.isleAt(L.s, 6))) { steer = Math.sign(now); brk = 1; thr = 1; }     // きついカーブはドリフトで充電
