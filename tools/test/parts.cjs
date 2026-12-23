@@ -1,0 +1,13 @@
+// パーツの試験：1つずつ標準と付け替えて、全コースの1周の差を見る。node tools/test/parts.cjs [マシン番号] [場所…]（省略すると7か所を並列で）
+//   どの部品も「速くなるコース」と「遅くなるコース」（または体当たりなどの別の長所と短所）を持つこと
+const R = __dirname + "/../../"; globalThis.GAME = {}; const G = globalThis.GAME; require("vm").runInThisContext(require("fs").readFileSync(R + "src/data/cars.js", "utf8")); for (const f of ["data/carInfo.js", "data/courses.js", "data/careerData.js", "sim/track.js", "sim/car.js", "sim/setup.js", "sim/driver.js"]) require(R + "game/" + f);
+const cp = require("child_process"), only = process.argv.slice(3); if (!only.length) { const q = G.SLOTS.map(s => s.id); let bad = 0, run = 0; const next = () => { const s = q.shift(); if (!s) { if (!run) process.exit(bad); return; } run++; cp.execFile("node", [__filename, process.argv[2] || "18", s], (e, o) => { process.stdout.write(o); if (e) bad = 1; run--; next(); }); }; for (let i = 0; i < 4; i++) next(); return; }
+const id = +(process.argv[2] || 18), trs = G.COURSES3D.map(c => new G.Track3(c)), base = trs.map(t => G.lapOf(t, G.specOf(id))); let bad = 0; const ng = (c, m) => { if (!c) { bad++; console.log("NG  " + m); } };
+if (only[0] === "motor") console.log("標準 " + base.map((v, i) => G.COURSES3D[i].id + " " + v.toFixed(1)).join(" "));
+const st0 = G.statsOf(G.specOf(id)), best = {}; for (const p of G.PARTS.filter(p => only.includes(p.slot))) {
+  const S = G.specOf(id, { parts: { [p.slot]: p.id }, tune: {} }), d = trs.map((t, i) => G.lapOf(t, S) - base[i]), av = d.reduce((a, b) => a + b, 0) / d.length, st = G.statsOf(S).map((v, i) => Math.round(v - st0[i])), up = d.filter(v => v < -0.12).length, dn = d.filter(v => v > 0.12).length;
+  (best[p.slot] = best[p.slot] || []).push([p, d]); console.log(`${p.jp.padEnd(11, "　")} 平均${av > 0 ? "+" : ""}${av.toFixed(2)}秒 速${String(up).padStart(2)} 遅${String(dn).padStart(2)}  ` + d.map(v => (v > 0 ? "+" : "") + v.toFixed(1)).join(" ") + "  | " + st.map((v, i) => v ? G.STATS3[i] + (v > 0 ? "+" : "") + v : "").filter(Boolean).join(" "));
+  const s0 = G.specOf(id), rt = ["push", "power", "tough", "weight", "charge"].map(k => S[k] / s0[k]).concat([s0.use / S.use, S.bst / s0.bst]), lo = Math.min(...rt) < 0.94, hi = Math.max(...rt) > 1.06; ng(dn > 0 || lo, p.jp + "：短所がない"); ng(up > 0 || hi, p.jp + "：長所がない"); ng(Math.abs(av) < 0.75, p.jp + "：平均の差が大きすぎる");
+}
+for (const s in best) { const win = {}; trs.forEach((_, i) => { const l = best[s].map(([p, d]) => [d[i], p.jp]).concat([[0, "標準"]]).sort((a, b) => a[0] - b[0]); win[l[0][1]] = (win[l[0][1]] || 0) + 1; }); console.log("一番速い部品 " + G.SLOTS.find(q => q.id === s).jp + "：" + Object.entries(win).map(([n, c]) => n + c).join(" ")); ng(s === "bumper" || Math.max(...Object.values(win)) < 13, s + "：1つの部品だけが勝ちすぎ"); }
+process.exit(bad ? 1 : 0);

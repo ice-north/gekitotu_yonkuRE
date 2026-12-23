@@ -2,7 +2,7 @@
 (function (G) {
   // 26台を走らせ比べて出した微調整（tools/test/balance.cjs）
   const TRIM = { 25: 0.982, 5: 1.022, 6: 1.012, 12: 1.012, 20: 1.012, 0: 1.006, 4: 1.006 };
-  G.newSetup = () => ({ parts: {}, tune: { gear: 0, susp: 0, bal: 0 } });
+  G.newSetup = () => ({ parts: {}, tune: { gear: 0, susp: 0, bal: 0, mass: 0, amp: 0 } });
   // id=マシン番号  st=付けているパーツと調整（なければ素のまま）  k=全体の底上げ（相手用）
   G.specOf = function (id, st, k) {
     const S = G.carSpec(G.CARS[id]), I = G.CAR_INFO[id], mul = (o) => { for (const n in o) S[n] *= o[n]; };
@@ -11,11 +11,23 @@
     if (TRIM[id]) mul({ vmax: TRIM[id], acc: TRIM[id] });
     if (st) {
       for (const s of G.SLOTS) { const p = G.part(st.parts[s.id]); if (!p) continue; mul(p.m || {}); S.rough += p.rough || 0; if (p.ty) S.tyre = p.ty; }
-      const t = st.tune || {}, on = (n) => { const q = G.TUNES.find(x => x.id === n); return st.parts[q.slot] ? t[n] || 0 : 0; }, g = on("gear"), s = on("susp"), b = on("bal");
-      mul({ vmax: 1 + 0.011 * g, acc: 1 - 0.03 * g, grip: (1 + 0.012 * s) * (1 - 0.012 * b), drift: 1 + 0.02 * b, charge: 1 + 0.05 * b }); S.rough -= 0.045 * s;
+      const t = st.tune || {}, g = t.gear || 0, s = t.susp || 0, b = t.bal || 0, w = t.mass || 0, a = t.amp || 0;
+      mul({ vmax: 1 + 0.011 * g, acc: (1 - 0.034 * g) * (1 - 0.022 * w), grip: (1 + 0.012 * s) * (1 - 0.012 * b), drift: 1 + 0.02 * b, charge: 1 + 0.05 * b, weight: 1 + 0.035 * w, bst: 1 + 0.09 * a, use: 1 + 0.09 * a }); S.rough -= 0.045 * s;
     }
     if (k) mul({ vmax: k, acc: k, grip: k, drift: k });
     return S;
+  };
+  // コンピューターが走ったときの1周の秒数（2・3周目の平均）。パーツとコースの相性を見せるのに使う
+  //   solo でなければ、レースのように、1周に4か所でぶつかって失速する（立ち上がりのよさが効いてくる）
+  G.lapOf = function (tr, spec, solo) {
+    const c = G.newCar(spec), dt = 1 / 90; G.placeCar(c, tr, 2, 0); c.prog = 2; let t = 0, t1 = 0, a = null, hit = 0.13;
+    for (let k = 0; t < 260; k++) { if (k % 3 === 0) { a = G.autoDrive(c, tr, 0.95); a.boost = a.boost && c.battery > (c.boosting ? 6 : 34); } G.stepCar3(c, a, tr, dt); c.ev.length = 0; t += dt; if (!solo && c.prog > hit * tr.len && c.ground) { hit += 0.25; c.vx *= 0.35; c.vz *= 0.35; } if (!t1 && c.prog > tr.len) t1 = t; if (c.prog > tr.len * 3) return (t - t1) / 2; }
+    return null;
+  };
+  // 組み上がりの性格に名前を付ける：標準の同じマシンと比べて、いちばん伸びた所と、2番目に伸びた所
+  G.buildName = function (id, st) {
+    const a = G.statsOf(G.specOf(id)), b = G.statsOf(G.specOf(id, st)), d = b.map((v, i) => [v - a[i], i]).sort((x, y) => y[0] - x[0]), n = ["直線", "ダッシュ", "コーナー", "ドリフト", "悪路", "喧嘩", "鉄壁", "ブースト"], low = d[d.length - 1];
+    if (d[0][0] < 5) return "標準仕様"; const k = d[0][1], two = d[1][0] > 7 && d[1][0] > d[0][0] * 0.55 ? "・" + n[d[1][1]] : ""; return n[k] + two + (low[0] < -22 ? "に全振り" : "型");
   };
   // 画面に出す8つの性能（0〜100）
   const R = (v, a, b) => Math.max(3, Math.min(100, (v - a) / (b - a) * 100));
