@@ -21,7 +21,7 @@
     { id: "b1", slot: "battery", lg: 0, price: 800, jp: "大容量バッテリー", good: "ブーストが長く続く", bad: "重くて加速が鈍る", m: { use: 0.72, weight: 1.06, acc: 0.88 } },
     { id: "b5", slot: "battery", lg: 0, price: 800, jp: "軽量バッテリー", good: "軽くて出足がよい", bad: "すぐ空になる", m: { acc: 1.12, weight: 0.94, use: 1.3 } },
     { id: "b2", slot: "battery", lg: 1, price: 1500, jp: "急速充電バッテリー", good: "ドリフトやせり合いで、すぐたまる", bad: "ブーストが弱い", m: { charge: 1.45, bst: 0.7 } },
-    { id: "b6", slot: "battery", lg: 1, price: 1500, jp: "鉛バッテリー", good: "どっしり重く、押し負けない", bad: "曲がらない、加速しない", m: { weight: 1.1, push: 1.1, tough: 1.03, acc: 0.92, vmax: 0.995 } },
+    { id: "b6", slot: "battery", lg: 1, price: 1500, jp: "鉛バッテリー", good: "どっしり重く、押し負けない", bad: "加速が鈍く、少しのびない", m: { weight: 1.1, push: 1.1, tough: 1.03, acc: 0.92, vmax: 0.995 } },
     { id: "b3", slot: "battery", lg: 2, price: 2600, jp: "高出力バッテリー", good: "ブーストが強烈", bad: "一瞬で終わる", m: { bst: 1.5, use: 1.5 } },
     { id: "b4", slot: "battery", lg: 3, price: 4000, jp: "レース用バッテリー", good: "強いブーストと早い充電", bad: "当たるとこわれやすい", m: { bst: 1.14, charge: 1.1, tough: 0.88 } },
     // ----- タイヤ -----
@@ -43,8 +43,8 @@
     { id: "d2", slot: "body", lg: 0, price: 900, jp: "強化ボディ", good: "こわれにくい", bad: "加速が落ちる", m: { tough: 1.18, acc: 0.95 } },
     { id: "d5", slot: "body", lg: 1, price: 1600, jp: "空力ボディ", good: "最高速がのびる", bad: "せり合いで押される", m: { vmax: 1.015, push: 0.85, weight: 0.97, acc: 0.97 } },
     { id: "d6", slot: "body", lg: 1, price: 1600, jp: "トゲつきボディ", good: "ぶつけるほど相手が傷つく", bad: "空気の抵抗が大きい", m: { power: 1.26, vmax: 0.991 } },
-    { id: "d3", slot: "body", lg: 2, price: 2600, jp: "重装甲ボディ", good: "重くて頑丈、当たり負けしない", bad: "加速もカーブも鈍い", m: { weight: 1.13, tough: 1.2, acc: 0.88, vmax: 0.988 } },
-    { id: "d4", slot: "body", lg: 3, price: 4000, jp: "カーボンボディ", good: "軽くて速く、よく曲がる", bad: "紙のようにもろい", m: { acc: 1.07, grip: 1.02, weight: 0.95, tough: 0.85, vmax: 0.999 } },
+    { id: "d3", slot: "body", lg: 2, price: 2600, jp: "重装甲ボディ", good: "重くて頑丈、当たり負けしない", bad: "加速が鈍く、最高速ものびない", m: { weight: 1.13, tough: 1.2, acc: 0.88, vmax: 0.988 } },
+    { id: "d4", slot: "body", lg: 3, price: 4000, jp: "カーボンボディ", good: "軽くて加速がよく、よく曲がる", bad: "紙のようにもろい", m: { acc: 1.07, grip: 1.02, weight: 0.95, tough: 0.85, vmax: 0.999 } },
     // ----- バンパー -----
     { id: "p1", slot: "bumper", lg: 0, price: 800, jp: "スチールバンパー", good: "タックルが痛い", bad: "前が重く、曲がりにくい", m: { power: 1.2, weight: 1.03, grip: 0.98, acc: 0.98 } },
     { id: "p5", slot: "bumper", lg: 0, price: 700, jp: "ショートノーズ", good: "鼻先が軽く、よく曲がる", bad: "ぶつかると弱い", m: { grip: 1.025, acc: 1.03, tough: 0.92, power: 0.85 } },
@@ -60,6 +60,17 @@
     { id: "g3", slot: "gear", lg: 2, price: 2600, jp: "ワンウェイギア", good: "カーブからの立ち上がりが速い", bad: "ドリフトが苦手で、たまりにくい", m: { acc: 1.08, grip: 1.02, drift: 0.9, charge: 0.8 } },
     { id: "g4", slot: "gear", lg: 3, price: 4200, jp: "レース用ギア", good: "曲がる・滑る・加速する、が全部上がる", bad: "電池を食い、こわれやすい", m: { grip: 1.03, acc: 1.07, drift: 1.05, use: 1.35, tough: 0.93 } },
   ];
+  // 商品名（すべて架空）。jp＝商品名、kind＝種類
+  const NAME = {
+    m1: "グランドトルク27T", m5: "エコドライブ35T", m2: "レッドゾーン11T", m6: "ターボバースト17T", m3: "サイレントBL 3500", m4: "鬼神BL-R 6500",
+    b1: "ロングラン5000", b5: "フェザーセル1800", b2: "クイックチャージ3000", b6: "ヘビーブロック6V", b3: "ボルトキャノン", b4: "コンペセルR",
+    t1: "グランドクロウ", t2: "ゼロスリック", t3: "アイスファング", t5: "ストリーム60", t6: "ワイドグリッパー", t4: "ネオソフト30",
+    s1: "ロングストローク85", s6: "ソリッドロッド", s2: "ローダウンGT", s5: "スイングソフト", s3: "オイルマスター400", s4: "コンペダンパーR",
+    d1: "フェザーシェル", d2: "タフシェル", d5: "エアロブレード", d6: "スパイクアーマー", d3: "ヘビーアーマー", d4: "カーボンゼロ",
+    p1: "スチールホーン", p5: "ショートノーズS", p2: "ワイドガード", p6: "ハンマーヘッド", p3: "スプリングガード", p4: "バトルラムR",
+    g1: "ボールデフPRO", g5: "ダイレクトロック", g2: "ドリフトマスター", g6: "ハイギヤード68", g3: "ワンウェイGT", g4: "コンペドライブR",
+  };
+  for (const p of G.PARTS) { p.kind = p.jp; p.jp = NAME[p.id]; }
   G.part = (id) => G.PARTS.find(p => p.id === id);
   // 調整：いつでもタダで -2〜+2 に動かせる。どれも、片方を上げると片方が下がる
   G.TUNES = [

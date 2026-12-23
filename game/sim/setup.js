@@ -29,8 +29,11 @@
     const a = G.statsOf(G.specOf(id)), b = G.statsOf(G.specOf(id, st)), d = b.map((v, i) => [v - a[i], i]).sort((x, y) => y[0] - x[0]), n = ["直線", "ダッシュ", "コーナー", "ドリフト", "悪路", "喧嘩", "鉄壁", "ブースト"], low = d[d.length - 1];
     if (d[0][0] < 5) return "標準仕様"; const k = d[0][1], two = d[1][0] > 7 && d[1][0] > d[0][0] * 0.55 ? "・" + n[d[1][1]] : ""; return n[k] + two + (low[0] < -22 ? "に全振り" : "型");
   };
-  // 画面に出す8つの性能（0〜100）
-  const R = (v, a, b) => Math.max(3, Math.min(100, (v - a) / (b - a) * 100));
+  // 画面に出す8つの性能（0〜100）。まん中はまっすぐ、端に近いほどゆっくり伸びるので、どんな組み合わせでも張り付かない
+  //   ty … 選んでいるコースの路面での、タイヤの食いつき（なければ1）。加速・カーブ・ドリフトに効く
+  const R = (v, mid, half) => { const t = (v - mid) / half; return 50 + 50 * t / Math.cbrt(1 + Math.abs(t) ** 3); }, ln = (v, mid, half) => R(Math.log(v), Math.log(mid), half);
   G.STATS3 = ["最高速", "加速", "カーブ", "ドリフト", "悪路", "体当たり", "頑丈さ", "バッテリー"];
-  G.statsOf = (S) => [R(S.vmax, 15.6, 19.4), R(S.acc, 10.4, 18.6), R(S.grip, 19, 29), R(S.drift * (0.7 + 0.3 * S.charge), 21, 33), R(S.rough, 0.45, 1.08), R(S.power * (0.5 + 0.5 * S.push) * S.weight, 0.75, 1.95), R(S.tough * S.weight, 0.85, 1.95), R(S.charge * (0.6 + 0.4 * S.bst) / S.use, 0.75, 1.75)];
+  G.statsOf = (S, ty) => { ty = ty || 1; return [R(S.vmax, 17.2, 1.6), R(S.acc * ty, 13.2, 6), R(S.grip * ty, 23.8, 5.2), ln(S.drift * ty * (0.7 + 0.3 * S.charge), 28.2, 0.45), R(S.rough, 0.72, 0.42), ln(S.power * (0.5 + 0.5 * S.push) * S.weight, 1.25, 0.65), ln(S.tough * S.weight, 1.04, 0.6), ln(S.charge * (0.6 + 0.4 * S.bst) / S.use, 1.05, 1.1)]; };
+  // そのコースを1周するあいだの、タイヤの食いつきの平均
+  G.tyreOn = function (tr, S) { if (!S.tyre) return 1; let a = 0; for (let i = 0; i < tr.N; i++) a += S.tyre[tr.surface(i * tr.ds, 0)] || 1; return a / tr.N; };
 })(typeof window !== "undefined" ? (window.GAME = window.GAME || {}) : globalThis.GAME);

@@ -7,13 +7,14 @@
   const laps = {}, trk = {}, lapT = (cid, id, st) => { const k = [cid, id, JSON.stringify(st.parts), JSON.stringify(st.tune), G.LEAGUES[lg].ev[ev][0] === "time"].join("|"); if (!(k in laps)) laps[k] = G.lapOf(trk[cid] = trk[cid] || new G.Track3(course(cid)), G.specOf(id, st), G.LEAGUES[lg].ev[ev][0] === "time"); return laps[k]; };
   const diff = (d) => { const v = Math.round(d * 10) / 10; return `<span class="${v < 0 ? "up" : v > 0 ? "dn" : ""}">${v < 0 ? "−" : v > 0 ? "+" : "±"}${Math.abs(v).toFixed(1)}秒</span>`; }, std = () => ({ parts: {}, tune: {} }), mine = () => { const c = C.car(); return { parts: c.parts, tune: c.tune }; };
   const face = () => { const c = C.car(); return c; };
-  // 性能の棒。b があれば「変えたあと」との差を出す
-  function bars(a, b) { $("stats").innerHTML = G.STATS3.map((n, i) => { const x = a[i], y = b ? b[i] : x, d = Math.round(y - x); return `<div><span>${n}</span><p><b style="width:${Math.min(x, y)}%"></b>${d ? `<b class="${d > 0 ? "up" : "dn"}" style="left:${Math.min(x, y)}%;width:${Math.abs(y - x)}%"></b>` : ""}</p><em class="${d > 0 ? "up" : d < 0 ? "dn" : ""}">${d ? (d > 0 ? "+" : "") + d : Math.round(x)}</em></div>`; }).join(""); }
+  // 能力の表示。id のマシンが st の状態で、next があれば「変えたあと」と比べる。タイヤは、選んでいるコースの路面での効き目
+  const SV = G.makeStatView($("stats"), $("pops")), track = (cid) => trk[cid] = trk[cid] || new G.Track3(course(cid)), here = () => G.LEAGUES[lg].ev[ev][1], stat = (id, st) => { const S = G.specOf(id, st); return G.statsOf(S, S.tyre ? G.tyreOn(track(here()), S) : 1); };
+  const bars = (id, st, nx, nid) => SV.show({ id: id + here(), std: stat(id, null), now: stat(id, st), next: nx ? stat(nid == null ? id : nid, nx) : null });
   const pic = (id) => { if (!tr3[id]) { const c = document.createElement("canvas"); c.width = 216; c.height = 128; const x = c.getContext("2d"); x.scale(2, 2); P.shape2(x, new G.Track3(G.courseOf(id)), 108, 64, 7, 4, "#fff"); tr3[id] = c.toDataURL(); } return tr3[id]; }, course = (id) => G.courseOf(id);
 
   // ----- はじめて：最初の1台 -----
   function starter() {
-    const id = carPick == null ? G.STARTERS[0] : carPick, I = G.CAR_INFO[id]; P.garage.set(id, ""); bars(G.statsOf(G.specOf(id))); $("cname").innerHTML = `${G.CAR_JP[id]}<small>${I.drive === 2 ? "後輪駆動" : "四輪駆動"}・${I.cls}量級</small>`;
+    const id = carPick == null ? G.STARTERS[0] : carPick, I = G.CAR_INFO[id]; P.garage.set(id, ""); bars(id, null); $("cname").innerHTML = `${G.CAR_JP[id]}<small>${I.drive === 2 ? "後輪駆動" : "四輪駆動"}・${I.cls}量級</small>`;
     $("htop").innerHTML = `<h1>最初のマシンを選ぶ</h1>`; $("tabs").innerHTML = "";
     const say = { 18: "速さも曲がりも加速もよい。迷ったらこれ", 19: "加速とドリフトが得意。最高速は低め", 1: "カーブが得意。滑らせて充電しやすい", 0: "くせがなく、少し頑丈" };
     $("body").innerHTML = `<div class="cars">${G.STARTERS.map(i => btn("st", i, `<b>${G.CAR_JP[i]}</b><small>${say[i]}</small>`, i === id ? "on" : "")).join("")}</div><p class="say">ほかの22台は、賞金をためてあとから買えます。</p>`; $("foot").innerHTML = btn("begin", id, "このマシンで始める", "go");
@@ -30,20 +31,20 @@
   const surf = (d) => [...new Set([d.surf, ...d.features.filter(f => f.type === "surf").map(f => f.to)])].map(s => G.SURFACES[s].jp).join("・");
   // ----- マシン -----
   function cars() {
-    const D = C.data, now = C.car().id, id = carPick == null ? now : carPick, own = C.owned(id) >= 0, I = G.CAR_INFO[id], lock = I.lg > C.league(); if (id !== now) { P.garage.set(id, own ? D.cars[C.owned(id)].color : ""); const st = own ? D.cars[C.owned(id)] : C.car(); bars(G.statsOf(C.spec()), G.statsOf(G.specOf(id, st))); head(id); }
+    const D = C.data, now = C.car().id, id = carPick == null ? now : carPick, own = C.owned(id) >= 0, I = G.CAR_INFO[id], lock = I.lg > C.league(); if (id !== now) { P.garage.set(id, own ? D.cars[C.owned(id)].color : ""); const st = own ? D.cars[C.owned(id)] : C.car(); bars(now, mine(), st, id); head(id); }
     const list = G.CARS.map((_, i) => i).sort((a, b) => (C.owned(b) >= 0) - (C.owned(a) >= 0) || G.CAR_INFO[a].lg - G.CAR_INFO[b].lg || a - b);
     $("body").innerHTML = `<div class="cars">${list.map(i => { const q = G.CAR_INFO[i], ow = C.owned(i) >= 0; return btn("car", i, `<b>${G.CAR_JP[i]}</b><small>${i === now ? "使用中" : ow ? "所有" : q.lg > C.league() ? G.LEAGUES[q.lg].jp + "から" : yen(q.price)}</small>`, (i === id ? "on " : "") + (ow ? "own " : "") + (q.lg > C.league() && !ow ? "lock" : "")); }).join("")}</div><p class="say">パーツは一度買えば、どのマシンにも付けられます。</p>`;
     $("foot").innerHTML = id === now ? btn("tab", "race", "レースを選ぶ", "go") : own ? btn("use", id, "このマシンに乗る", "go") : lock ? btn("x", 0, G.LEAGUES[I.lg].jp + "に進むと買えます", "go", "disabled") : btn("buyc", id, D.money < I.price ? `お金が足りません（あと ${yen(I.price - D.money)}）` : `${yen(I.price)} で買う`, "go", D.money < I.price ? "disabled" : "");
   }
   // ----- パーツ -----
   function parts() {
-    const S = G.SLOTS[slot], on = C.car().parts[S.id] || "", id = pick == null ? on : pick, p = G.part(id), D = C.data, own = !p || D.parts.includes(id), lock = p && p.lg > C.league(), st = { parts: Object.assign({}, C.car().parts), tune: C.car().tune }; if (p) st.parts[S.id] = id; else delete st.parts[S.id]; bars(G.statsOf(C.spec()), id !== on ? G.statsOf(G.specOf(C.car().id, st)) : null);
-    const TS = ["dirt", "mud", "grass", "sand", "asphalt", "carpet", "wood", "snow", "ice", "tatami", "concrete", "stone", "steel"];
-    const cid = G.LEAGUES[lg].ev[ev][1], c0 = C.car(), t0 = lapT(cid, c0.id, mine()), dl = id !== on ? lapT(cid, c0.id, st) - t0 : null;
+    const S = G.SLOTS[slot], on = C.car().parts[S.id] || "", id = pick == null ? on : pick, p = G.part(id), D = C.data, own = !p || D.parts.includes(id), lock = p && p.lg > C.league(), st = { parts: Object.assign({}, C.car().parts), tune: C.car().tune }; if (p) st.parts[S.id] = id; else delete st.parts[S.id]; if (id !== on) bars(C.car().id, mine(), st);
+    const TS = ["dirt", "mud", "grass", "sand", "asphalt", "concrete", "stone", "steel", "carpet", "tatami", "wood", "snow", "deep", "ice"], c0 = C.car(), base = stat(c0.id, mine()), withP = (q) => { const o = Object.assign({}, c0.parts); if (q) o[S.id] = q.id; else delete o[S.id]; return stat(c0.id, { parts: o, tune: c0.tune }).map((v, i) => v - base[i]); };
+    const cid = here(), run = new Set([course(cid).surf, ...course(cid).features.filter(f => f.type === "surf").map(f => f.to)]), t0 = lapT(cid, c0.id, mine()), dl = id !== on ? lapT(cid, c0.id, st) - t0 : null;
     $("body").innerHTML = `<div class="sets"><b>${G.buildName(c0.id, mine())}</b>${[0, 1, 2].map(i => { const q = D.sets[i], same = q && JSON.stringify([q.parts, q.tune]) === JSON.stringify([c0.parts, c0.tune]); return `<span class="${same ? "on" : ""}">${btn("recall", i, `<small>組み合わせ${i + 1}</small>${q ? G.buildName(c0.id, q) : "（空き）"}`, "", q ? "" : "disabled")}${btn("keep", i, "保存", "", `aria-label="いまの組み合わせを${i + 1}に保存"`)}</span>`; }).join("")}</div>
       <p class="fit">${course(cid).name}（選んでいるレース）：標準とくらべて1周 ${diff(t0 - lapT(cid, c0.id, std()))}${dl != null ? `　→　付け替えると ${diff(dl)}` : ""}<small>コンピューターが走った目安。体当たりの強さは入っていません</small></p>
       <div class="slots">${G.SLOTS.map((s, i) => { const q = G.part(C.car().parts[s.id]); return btn("slot", i, `<small>${s.jp}</small><b>${q ? q.jp : "標準"}</b>`, i === slot ? "on" : q ? "own" : ""); }).join("")}</div>
-      <div class="opts">${[null, ...G.PARTS.filter(q => q.slot === S.id)].map(q => { const i = q ? q.id : "", ow = !q || D.parts.includes(i); return btn("part", i, `<span><b>${q ? q.jp : "標準の" + S.jp}</b><small>${q ? `<i class="gd">○ ${q.good}</i><i class="bd">× ${q.bad}</i>` : `<i class="gd">○ 弱点がない</i><i class="bd">× 得意もない</i>`}</small></span><em>${i === on ? "使用中" : ow ? "所有" : q.lg > C.league() ? G.LEAGUES[q.lg].jp + "から" : yen(q.price)}</em>`, (i === id ? "on " : "") + (ow ? "own " : "") + (q && q.lg > C.league() ? "lock" : "")); }).join("")}</div>${p && p.ty ? `<p class="ty">${TS.map(k => { const v = Math.round(((p.ty[k] || 1) - 1) * 100); return `<span class="${v > 0 ? "up" : v < 0 ? "dn" : ""}">${G.SURFACES[k].jp} ${v > 0 ? "+" : ""}${v}%</span>`; }).join("")}</p>` : ""}`;
+      <div class="opts">${[null, ...G.PARTS.filter(q => q.slot === S.id)].map(q => { const i = q ? q.id : "", ow = !q || D.parts.includes(i); return btn("part", i, `<span><b>${q ? q.jp : "標準の" + S.jp}</b>${q ? `<q>${q.kind}</q>` : ""}<small>${q ? `<i class="gd">○ ${q.good}</i><i class="bd">× ${q.bad}</i>` : `<i class="gd">○ 弱点がない</i><i class="bd">× 得意もない</i>`}</small>${i === on ? "" : `<small class="chips">${G.statChips(withP(q))}</small>`}</span><em>${i === on ? "使用中" : ow ? "所有" : q.lg > C.league() ? G.LEAGUES[q.lg].jp + "から" : yen(q.price)}</em>`, (i === id ? "on " : "") + (ow ? "own " : "") + (q && q.lg > C.league() ? "lock" : "")); }).join("")}</div>${p && p.ty ? `<div class="ty"><h2>${p.jp}の食いつき<small>赤い枠＝${course(cid).name}の路面</small></h2>${TS.map(k => { const v = Math.round(((p.ty[k] || 1) - 1) * 100), w = Math.min(50, Math.abs(v) * 1.7); return `<div class="${run.has(k) ? "on" : ""}"><span>${G.SURFACES[k].jp}</span><p><b class="${v > 0 ? "up" : "dn"}" style="width:${w}%;left:${v > 0 ? 50 : 50 - w}%"></b></p><em class="${v > 0 ? "up" : v < 0 ? "dn" : ""}">${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v)}%</em></div>`; }).join("")}</div>` : ""}`;
     $("foot").innerHTML = id === on ? btn("tab", "race", "レースを選ぶ", "go") : own ? btn("fit", id, p ? "これを付ける" : "標準に戻す", "go") : lock ? btn("x", 0, G.LEAGUES[p.lg].jp + "に進むと買えます", "go", "disabled") : btn("buy", id, D.money < p.price ? `お金が足りません（あと ${yen(p.price - D.money)}）` : `${yen(p.price)} で買って付ける`, "go", D.money < p.price ? "disabled" : "");
   }
   // ----- 調整 -----
@@ -58,7 +59,7 @@
   function draw() {
     const a = document.activeElement, keep = a && a.dataset && a.dataset.a ? [a.dataset.a, a.dataset.v] : null, sy = $("body").scrollTop;
     if (!C.data) starter(); else {
-      const c = C.car(), D = C.data; P.garage.set(c.id, c.color); head(c.id); bars(G.statsOf(C.spec()));
+      const c = C.car(), D = C.data; P.garage.set(c.id, c.color); head(c.id); if (!(tab === "car" && carPick != null && carPick !== c.id)) bars(c.id, mine());
       $("htop").innerHTML = `<h1>${D.champ ? "チャンピオン" : G.LEAGUES[C.league()].jp}</h1><p class="money">${yen(D.money)}</p>`; $("tabs").innerHTML = TABS.map(([k, n]) => btn("tab", k, n, k === tab ? "on" : "", `aria-pressed="${k === tab}"`)).join("");
       ({ race: races, car: cars, part: parts, tune, color: colors })[tab]();
     }
