@@ -8,7 +8,7 @@
   R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.outputColorSpace = T.LinearSRGBColorSpace;
   let tr = null, world = null, V = null; const scene = new T.Scene(), post = G.makePost(R);
   const hemi = new T.HemisphereLight("#fff", "#888", 1), sun = new T.DirectionalLight("#fff", 1), pmrem = new T.PMREMGenerator(R); let envT = null; scene.add(hemi); scene.background = new T.Color(); scene.fog = new T.Fog("#fff", 48, 150);
-  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -32, right: 32, top: 32, bottom: -32, near: 5, far: 120 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; scene.add(sun, sun.target);
+  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 5, far: 120 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; scene.add(sun, sun.target);
   const fx = G.makeEffects(scene), rv = G.makeRaceView(scene, fx), camA = new T.PerspectiveCamera(35, 16 / 9, 1, 220), camB = camA.clone(); let cam = camA;
   // コースを読み込む：前の景色を片付けて、道・景色・光・小さな地図を作り直す
   function load(def) {
@@ -56,12 +56,20 @@
     const v = me.speed || 0, s = me.loc.s, fixed = cfg.cam !== "course";
     if (!fixed) { const a = tr.lerpAt(tr.tx, s + 4) + tr.lerpAt(tr.tx, s + 9), b = tr.lerpAt(tr.tz, s + 4) + tr.lerpAt(tr.tz, s + 9); camYaw += G.wrapPi(Math.atan2(a, b) - camYaw) * Math.min(1, (1.7 + v * 0.07) * dt); } else camYaw = Math.PI;
     zoom += ((v * 0.24 + (me.boosting ? 1.6 : 0)) - zoom) * Math.min(1, 2 * dt);
-    const p = view.root.position, k = Math.min(1, (fixed ? 1.6 : 7) * dt), dead = me.dead > 0 ? 0.2 : 1, lx = (fixed ? me.vx * 0.3 : Math.sin(camYaw) * (2 + v * 0.17)) * dead, lz = (fixed ? me.vz * 0.24 : Math.cos(camYaw) * (2 + v * 0.17)) * dead, ty = Math.max(tr.height(s, me.loc.lat), p.y - 1.2) * 0.8 + p.y * 0.2;
-    if (!focusOK) { look.set(lx, 0, lz); focus.y = ty; focusOK = true; } look.x += (lx - look.x) * k; look.z += (lz - look.z) * k; focus.x = p.x + look.x; focus.z = p.z + look.z; focus.y += (ty - focus.y) * Math.min(1, 4 * dt);
+    const p = view.root.position, ty = Math.max(tr.height(s, me.loc.lat), p.y - 1.2) * 0.8 + p.y * 0.2;
+    if (!focusOK) focus.y = ty; focus.y += (ty - focus.y) * Math.min(1, 4 * dt);
     near1 += ((me.cl ? 1 : 0) - near1) * Math.min(1, 2.6 * dt); fly += ((!me.ground && me.air > 0.12 && me.dead <= 0 ? 1 : 0) - fly) * Math.min(1, 4 * dt); kick *= Math.exp(-9 * dt); if (me.cl) shake = Math.max(shake, 0.055 + Math.abs(me.cl.p) * 0.05 + (me.cl.pin ? 0.1 : 0));
-    const el = (fixed ? 0.88 : 0.7) - fly * 0.09, d = (fixed ? 29 + zoom * 0.35 : 12.6 + zoom) * cfg.dist * (1 - near1 * 0.22 + fly * 0.07), side = fixed ? 0 : 0.4, c = [Math.sin(camYaw + side), Math.cos(camYaw + side)]; shake *= Math.exp(-7 * dt); const j = () => (Math.random() - 0.5) * shake;
+    const el = (fixed ? 0.88 : 0.7) - fly * 0.09, d = (fixed ? 35 + zoom * 0.75 : 15.5 + zoom * 1.2) * cfg.dist * (1 - near1 * 0.11 + fly * 0.07), side = fixed ? 0 : 0.4, c = [Math.sin(camYaw + side), Math.cos(camYaw + side)]; shake *= Math.exp(-7 * dt); const j = () => (Math.random() - 0.5) * shake;
+    // 先読み：車から見た、コースの約1秒先の地点へ画面の中心を寄せる。カーブの手前で、曲がった先が見える
+    const go = Math.max(0, me.vx * tr.lerpAt(tr.tx, s) + me.vz * tr.lerpAt(tr.tz, s)), D = Math.min(30, go * 1.05), q = tr.at(s + D, me.loc.lat * 0.4), on = (me.dead > 0 ? 0 : me.fin ? 0.5 : 1) * Math.min(1, go / 5), ax = (q.x - p.x) * on, az = (q.z - p.z) * on;
+    let f = ax * c[0] + az * c[1], sd = ax * c[1] - az * c[0]; f *= f < 0 ? 0.95 : 0.6; sd *= 0.68;      // f=画面の奥 sd=横。手前は見える範囲がせまいので多めに寄せる
+    // 車が画面の端（2割）より外へ出ない範囲におさめる
+    const th = Math.tan(cam.fov * Math.PI / 360), edge = (n) => { const a = el - Math.atan(th * n); return Math.sin(el) * d / Math.tan(a) - Math.cos(el) * d; }, F = f < 0 ? edge(0.56) : -edge(-0.56), W = d * th * cam.aspect * 0.52, u = Math.hypot(f / F, sd / W), m = 1 / Math.pow(1 + u ** 4, 0.25); f *= m; sd *= m;
+    const lx = c[0] * f + c[1] * sd, lz = c[1] * f - c[0] * sd, w = fixed ? 2.7 : 4.5;      // なめらかに追う（行きすぎないばね）
+    if (!focusOK) { look.set(lx, 0, lz); look.vx = look.vz = 0; focusOK = true; } for (const [a, v2, t] of [["x", "vx", lx], ["z", "vz", lz]]) { look[v2] = (look[v2] || 0) + ((t - look[a]) * w * w - 2 * w * (look[v2] || 0)) * Math.min(dt, 0.1); look[a] += look[v2] * Math.min(dt, 0.1); } focus.x = p.x + look.x; focus.z = p.z + look.z;
+    scene.fog.near = V.fog[0] + Math.max(0, d - 30); scene.fog.far = V.fog[1] + Math.max(0, d - 30);
     cam.position.set(focus.x - c[0] * Math.cos(el) * d + j(), focus.y + Math.sin(el) * d + j() - kick, focus.z - c[1] * Math.cos(el) * d + j()); cam.lookAt(focus.x, focus.y, focus.z);
-    const L = V.dir, g = 64 / 2048 * 4, qx = Math.round((focus.x + c[0] * 3) / g) * g, qz = Math.round((focus.z + c[1] * 3) / g) * g; sun.position.set(qx + L[0] * 46, focus.y + L[1] * 46, qz + L[2] * 46); sun.target.position.set(qx, focus.y, qz);
+    const L = V.dir, g = 80 / 2048 * 4, qx = Math.round((focus.x + c[0] * 3) / g) * g, qz = Math.round((focus.z + c[1] * 3) / g) * g; sun.position.set(qx + L[0] * 46, focus.y + L[1] * 46, qz + L[2] * 46); sun.target.position.set(qx, focus.y, qz);
   }
 
   // ===== 起きたことの演出 =====
@@ -149,6 +157,7 @@
     paintTo(scene, cam); if (!job.demo) { hud(dt); if (!paused && dt > 0) G.raceSound.frame(dt, race, me); }
   }
   function paintTo(scene, cam, vp) {
+    post.fin.uniforms.tilt.value = (cam === camA || cam === camB) && !job.demo ? 0.28 : 0.6;      // 走っているあいだは、先の道が見えるようにぼかしを弱める
     if (vp) { const y = innerHeight - vp[1] - vp[3]; R.setRenderTarget(null); R.setScissorTest(true); R.setViewport(vp[0], y, vp[2], vp[3]); R.setScissor(vp[0], y, vp[2], vp[3]); }
     if (Q.post) { R.toneMapping = T.NoToneMapping; R.outputColorSpace = T.LinearSRGBColorSpace; post.render(scene, cam); } else { R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.05; R.outputColorSpace = T.SRGBColorSpace; R.setRenderTarget(null); R.render(scene, cam); }
   }
