@@ -64,14 +64,27 @@
     c.ctrl.accel = !q.brake; c.ctrl.brake = !!q.brake; c.ctrl.steer = Math.sign(turn);
   }
 
+  // ===== 修理場：マップごとに決まった場所。乗ると回復し、しばらくすると復活する。[数, 回復量, 復活までの秒] =====
+  const PITS = [[7, 60, 10], [6, 55, 14], [5, 45, 16], [5, 50, 18], [5, 45, 20], [5, 45, 22], [5, 45, 24]];
+  // 置き場所：壁・岩・仕掛けから離れた道の上で、1つ目は出発点の近く、残りはおたがいに離れるように選ぶ
+  function placePits(t, M, n) {
+    const L = [], far = (x, y, l, d) => l.every(q => Math.hypot(x - q[0], y - q[1]) > d), reach = flow(t, px(M.start[0]), px(M.start[1]), new Int16Array(W * H));
+    for (let j = 4; j < H - 4; j++) for (let i = 4; i < W - 4; i++) { const x = px(i + 0.5), y = px(j + 0.5); let ok = reach[j * W + i] < 9000; for (let b = -1; b <= 1 && ok; b++) for (let a = -1; a <= 1; a++) if (t.solid[(j + b) * W + i + a] || t.lavaAt(x + a * T * 1.6, y + b * T * 1.6)) { ok = false; break; } if (!ok || t.belt({ x, y }) || t.rocks.some(r => Math.hypot(r.x - x, r.y - y) < 46) || !far(x / T, y / T, M.gates.flatMap(g => [[g[0], g[1]], [g[2], g[3]]]), 4) || M.doors.some(d => x > px(d[0] - 3) && x < px(d[0] + d[2] + 3) && y > px(d[1] - 3) && y < px(d[1] + d[3] + 3))) continue; L.push([x, y, Math.hypot(i + 0.5 - M.start[0], j + 0.5 - M.start[1])]); }
+    const out = [], first = L.slice().sort((a, b) => Math.abs(a[2] - 7) - Math.abs(b[2] - 7))[0]; if (first) out.push(first);
+    while (out.length < n && L.length) { let best = null, bs = -1; for (const q of L) { const s = Math.min(...out.map(o => Math.hypot(o[0] - q[0], o[1] - q[1])), 30 * T - q[2] * T * 0.35); if (s > bs) { bs = s; best = q; } } out.push(best); } return out.map(q => ({ x: q[0], y: q[1], wait: 0 }));
+  }
+
   function Arena(o) {
     const M = this.map0 = G.BATTLE_STAGES[o.stage || 0]; this.stage = M.id; this.track = makeTrack(M); this.time = 0; this.countdown = 120; this.hitStop = 0; this.hitCd = {}; this.oils = []; this.bombs = []; this.drops = []; this.boom = [];
     this.made = this.dead = o.from || 0; this.score = o.score || 0; this.startTime = o.time || 0; this.view = { w: G.W / A.ZOOM, h: G.H / A.ZOOM }; this.state = "play"; this.overT = 0; this.combo = 0; this.comboT = 0;
+    this.pitR = PITS[this.stage] || PITS[6]; this.pits = placePits(this.track, M, this.pitR[0]);
     const me = this.me = G.createCar(o.car, o.color, { human: true, player: 0 }); Object.assign(me, { x: px(M.start[0]), y: px(M.start[1]), angle: -Math.PI / 2, tough: 1, power: 1, special: 0, noTag: true, pad: { x: 0, y: 0 }, held: "" }); this.cars = [me]; this.map = flow(this.track, me.x, me.y, new Int16Array(W * H)); this.nextIn = 0; this.itemIn = 900;
   }
   const P = Arena.prototype;
   P.log = function () {};
   Object.defineProperty(P, "left", { get() { return A.TOTAL - this.dead; } });
+  // 同時に出てくる敵の数。ステージ1と2は、少ない数から始めて慣れてもらう
+  Object.defineProperty(P, "active", { get() { return this.stage === 0 ? this.dead < 10 ? 2 : this.dead < 28 ? 3 : 4 : this.stage === 1 && this.dead < 10 ? 3 : A.ACTIVE; } });
   P.enemies = function () { return this.cars.filter(c => c !== this.me && c.crashed <= 0); };
   P.inView = function (c, m) { return Math.abs(c.x - this.me.x) < this.view.w / 2 + (m || 0) && Math.abs(c.y - this.me.y) < this.view.h / 2 + (m || 0); };
 
@@ -91,6 +104,7 @@
     const b = c.brain, me = this.me, o = c.ctrl, t = this.track; o.dash = o.item = o.special = false; o.brake = false; o.accel = true;
     if (b.back > 0) { b.back--; o.accel = false; o.brake = true; o.steer = b.side; if (b.back === 0) b.side = -b.side; return; }
     if (Math.abs(c.speed) < 0.35 && this.time - b.born > 40) { if (++b.stuck > 26) { b.stuck = 0; b.back = 34; } } else b.stuck = Math.max(0, b.stuck - 1);
+    if (this.time - b.born > 2400) c.speed = Math.min(c.speed, c.maxSpeed * 0.75);
     const d = Math.hypot(me.x - c.x, me.y - c.y), see = d < 460 && me.crashed <= 0 && sees(t, c, me); if (see && !b.seen) { b.seen = true; if (this.inView(c)) G.fx.text(c.x, c.y - 34, "!", G.FC.RED); }
     let tx, ty;
     if (b.away > 0) { b.away--; tx = c.x + (c.x - me.x) + b.side * (me.y - c.y); ty = c.y + (c.y - me.y) - b.side * (me.x - c.x); }        // 離れて勢いをつける
@@ -135,8 +149,9 @@
   };
   P.se = function (n, v) { if (this.snd) G.sound.se(n, v); };
   P.hurt = function (v, d, by, x, y, why) {
-    if (d < 1 || v.crashed > 0 || v.invincible > 0 || v.star > 0) return; if (v.human) { if (this.time < (v.safeAt || 0)) return; v.safeAt = this.time + 46; d = Math.min(d, 14); if (G.input) G.input.rumble(0.9, 180); this.se("hurt"); }      // 自分は続けざまには減らない
+    if (d < 1 || v.crashed > 0 || v.invincible > 0 || v.star > 0) return; if (v.human) { if (this.time < (v.safeAt || 0)) return; v.safeAt = this.time + 46; d = Math.min(d, 14) * (this.stage === 0 ? 0.7 : this.stage === 1 ? 0.85 : 1); if (G.input) G.input.rumble(0.9, 180); this.se("hurt"); }      // 自分は続けざまには減らない
     if (this.inView(v, 60)) { G.fx.damage(x, y - 12, d); if (d > 6) G.fx.debris(x, y, G.BODY_COLORS[v.colorIdx].color, d); if (d > 14) G.fx.flash(x, y, 26 + d * 0.5); if (d > 26 && (v.human || by && by.human)) this.hitStop = Math.max(this.hitStop, 4); }
+    if (v.brain && this.time - v.brain.born > 2400) { d *= 1 + Math.min(3, (this.time - v.brain.born - 2400) / 700); if (d > 6) v.brain.away = 0; }      // 出てきて40秒たった敵は、疲れてもろくなる
     G.battle.damage(this, v, d, by); if (v.crashed > 0) this.down(v, by, why);
   };
   P.down = function (v, by, why) {
@@ -170,7 +185,7 @@
 
   P.update = function () {
     if (this.hitStop > 0) { this.hitStop--; G.fx.update(); return; } this.time++; if (this.countdown > 0) this.countdown--; const me = this.me, t = this.track;
-    if (this.state === "play") { if (this.time % 12 === 0 && me.crashed <= 0) flow(t, me.x, me.y, this.map); if (this.nextIn > 0) this.nextIn--; else if (this.made < A.TOTAL && this.cars.length - 1 < A.ACTIVE) { this.spawn(); this.nextIn = 34; } if (--this.itemIn <= 0) { this.itemIn = 1100; for (let k = 0; k < 30; k++) { const i = 2 + Math.random() * (W - 4), j = 2 + Math.random() * (H - 4); if (!t.isSolid(px(i), px(j)) && !t.lavaAt(px(i), px(j)) && !t.rocks.some(r => Math.hypot(r.x - px(i), r.y - px(j)) < 40)) { this.drops.push({ x: px(i), y: px(j), kind: ["sus", "turbo", "star", "bomb"][Math.random() * 4 | 0], t: 1500 }); break; } } } }
+    if (this.state === "play") { if (this.time % 12 === 0 && me.crashed <= 0) flow(t, me.x, me.y, this.map); if (this.nextIn > 0) this.nextIn--; else if (this.made < A.TOTAL && this.cars.length - 1 < this.active) { this.spawn(); this.nextIn = 34; } if (--this.itemIn <= 0) { this.itemIn = 1100; for (let k = 0; k < 30; k++) { const i = 2 + Math.random() * (W - 4), j = 2 + Math.random() * (H - 4); if (!t.isSolid(px(i), px(j)) && !t.lavaAt(px(i), px(j)) && !t.rocks.some(r => Math.hypot(r.x - px(i), r.y - px(j)) < 40)) { this.drops.push({ x: px(i), y: px(j), kind: ["sus", "turbo", "star", "bomb"][Math.random() * 4 | 0], t: 1500 }); break; } } } }
     else this.overT++;
     if (this.comboT > 0) this.comboT--; if (this.auto) this.auto(me, this); else me.pad = G.input.battle();
     for (const c of this.cars) { if (c.crashed > 0) { c.crashed--; continue; } if (c.brain && this.countdown <= 0) this.think(c); if (c === me) { const d0 = c.dashTime, b0 = this.brk, v0 = c.speed; stepMe(c, this); if (c.dashTime > d0) this.se("dash"); this.brk = !!(c.pad && c.pad.brake); if (this.brk && !b0 && v0 > 1) this.se("brake"); if (c.wallHit > 1.2) this.se("wall", c.wallHit * 0.25); continue; } if (this.countdown <= 0) G.tryDash(c); G.stepCar(c, this);
@@ -178,6 +193,7 @@
       if (c.wallHit > 1.5 && this.time - c.lastHitTime < 45 && !(c.slamAt > this.time)) { c.slamAt = this.time + 40; this.hurt(c, Math.min(34, c.wallHit * 8) / c.tough, c.lastHitBy, c.x, c.y); if (c.crashed <= 0 && this.inView(c)) G.fx.text(c.x, c.y - 30, "ガン！", "#ffffff"); } }
     this.gimmicks(); this.collide(); const iv = me.invincible; me.invincible = Math.max(1, iv); G.battle.hazards(this); me.invincible = iv; me.spin = 0;      // 岩に当たっても自分は減らない
     for (const c of this.cars) if (c.crashed > R.respawnDelay - 2) this.down(c, c.lastHitBy);   // 岩に当たってこわれた車
+    for (const q of this.pits) { if (q.wait > 0) q.wait--; else if (me.crashed <= 0 && me.hp < R.maxHp - 1 && Math.hypot(q.x - me.x, q.y - me.y) < 27) { const h = Math.min(this.pitR[1], R.maxHp - me.hp); me.hp += h; q.wait = this.pitR[2] * 60; this.se("item"); G.fx.text(q.x, q.y - 40, "しゅうり！ +" + Math.round(h), "#5cf09a"); G.fx.sparkle(q.x, q.y, "#80ffb0"); G.fx.landRing(q.x, q.y, 1.4); } }
     if (me.crashed <= 0) for (const o of this.drops) if (Math.hypot(o.x - me.x, o.y - me.y) < 27) { o.t = 0; this.take(o.kind); } for (const o of this.drops) o.t--; this.drops = this.drops.filter(o => o.t > 0);
     this.cars = this.cars.filter(c => c === me || c.crashed > 0 || c.hp > 0); this.cars = this.cars.filter(c => c === me || !(c.hp <= 0 && c.crashed <= 1)); if (me.hp <= 0) me.crashed = Math.max(me.crashed, 2);
     for (const c of this.cars) { if (c.turbo > 0 || c.star > 0 || c.dashTime > 0) { if (this.time % 3 === 0) c.ghosts.push({ x: c.x, y: c.y, z: 0, angle: c.angle, life: 12, star: c.star > 0, hue: this.time * 12 }); } for (const g of c.ghosts) g.life--; c.ghosts = c.ghosts.filter(g => g.life > 0); }
