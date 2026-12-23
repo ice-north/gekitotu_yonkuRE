@@ -16,7 +16,7 @@
     }
     // 等間隔に並べ直す
     const cum = [0]; for (let i = 0; i < fine.length; i++) { const a = fine[i], b = fine[(i + 1) % fine.length]; cum.push(cum[i] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
-    const N = this.N = Math.max(8, Math.round(cum[fine.length])), len = this.len = cum[fine.length], ds = this.ds = len / N, start = ((def.start || 0) % len + len) % len;      // start … スタート線を、最初の点からどれだけ先に置くか
+    const N = this.N = Math.max(8, Math.round(cum[fine.length])), len = this.len = cum[fine.length], ds = this.ds = len / N, start = (((def.rev ? cum[(n - 1) * 40] - (def.start || 0) - 2 : def.start || 0)) % len + len) % len;      // start … スタート線を、最初の点からどれだけ先に置くか
     this.x = new Float64Array(N); this.z = new Float64Array(N); this.y = new Float64Array(N); this.half = new Float64Array(N); this.cp = new Float64Array(N);
     for (let i = 0, j = 0; i < N; i++) {
       const s = (i * ds + start) % len; if (s < cum[j]) j = 0; while (cum[j + 1] < s) j++;
@@ -30,8 +30,9 @@
     const raw = Array.from({ length: N }, (_, i) => -wrapPi(this.dir[I(i + 2)] - this.dir[I(i - 2)]) / (4 * ds));
     for (let i = 0; i < N; i++) { let s = 0; for (let k = -4; k <= 4; k++) s += raw[I(i + k)]; this.curv[i] = s / 9; }
     // 仕掛け：始まりの道のり s0 を求めておく
-    this.sAt = (at) => { let b = 0, md = 1e9; for (let i = 0; i < N; i++) { const d = Math.abs(this.cp[i] - at); if (d < md) { md = d; b = i; } } return b * ds; };
-    this.features = (def.features || []).map(f => Object.assign({}, f, { s0: this.sAt(f.at), len: f.type === "table" ? f.up + f.flat + f.down : f.type === "kicker" ? f.up : f.len }));
+    // 逆走では、点の番号も後ろから数える
+    this.sAt = (at) => { if (def.rev) at = (n * 2 - 1 - at) % n; let b = 0, md = 1e9; for (let i = 0; i < N; i++) { const d = Math.abs(this.cp[i] - at); if (d < md) { md = d; b = i; } } return b * ds; };
+    this.features = (def.features || []).map(f => { const l = f.type === "table" ? f.up + f.flat + f.down : f.type === "kicker" ? f.up : f.len, s = this.sAt(f.at); return Object.assign({}, f, { s0: def.rev ? (s - l + len) % len : s, len: l }); });
     const of = (...t) => this.features.filter(f => t.includes(f.type));
     this.shapes = of("table", "kicker", "bumps"); this.surfs = of("surf"); this.isles = of("isle"); this.pads = of("pad"); this.winds = of("wind"); this.bowls = of("bowl");
     for (const f of this.isles) f.c = f.lat || 0;

@@ -6,7 +6,7 @@
   G.noise2 = noise;
   // 会場ごとの色・光・飾りは game/view/venues/ に置く
   G.VENUES = {};
-  const SURF = { dirt: ["#b39a7c", "#a08769", "#c4ad8f"], mud: ["#6b5642", "#5a4735", "#7a6550"], asphalt: ["#6a7f9c", "#5f7390", "#788cab"], grass: ["#94a06e", "#88966a", "#a0aa7a"], ice: ["#a9d3e6", "#8fc3dc", "#c9e6f2"], sand: ["#d9bf8c", "#c9ad78", "#e6d0a2"], wood: ["#94897c", "#85796c", "#a4998b"], carpet: ["#4a86a6", "#457f9f", "#5190b0"], snow: ["#b9cadb", "#a9bdd1", "#cddbe8"], deep: ["#e6edf4", "#dbe5ef", "#eff4f9"] };
+  const SURF = { tatami: ["#8f9a58", "#828d4e", "#9ca866"], concrete: ["#8b909c", "#7e8390", "#9a9fab"], stone: ["#9a948c", "#8a847c", "#aca69e"], steel: ["#7c858f", "#6e7781", "#8d96a0"], dirt: ["#b39a7c", "#a08769", "#c4ad8f"], mud: ["#6b5642", "#5a4735", "#7a6550"], asphalt: ["#6a7f9c", "#5f7390", "#788cab"], grass: ["#94a06e", "#88966a", "#a0aa7a"], ice: ["#a9d3e6", "#8fc3dc", "#c9e6f2"], sand: ["#d9bf8c", "#c9ad78", "#e6d0a2"], wood: ["#94897c", "#85796c", "#a4998b"], carpet: ["#4a86a6", "#457f9f", "#5190b0"], snow: ["#b9cadb", "#a9bdd1", "#cddbe8"], deep: ["#e6edf4", "#dbe5ef", "#eff4f9"] };
 
   function grain(T, seed, lo, hi) {                            // 路面のざらつき（ドット調の濃淡）
     const c = document.createElement("canvas"); c.width = c.height = 256; const x = c.getContext("2d"), r = rng(seed); x.fillStyle = "#fff"; x.fillRect(0, 0, 256, 256);
@@ -67,7 +67,7 @@
         const a = noise(x * 0.16, z * 0.16), stripe = Math.sin((x + z * 0.35) * 0.55) > 0 ? 0.12 : 0; c.copy(col[0]).lerp(col[1], a * 0.8 + stripe).lerp(col[2], noise(x * 0.5 + 5, z * 0.5) * 0.5); if (V.paint) V.paint(c, x, z, pos[pos.length - 2], noise, tr); c.multiplyScalar(lit(x, z)); cc.push(c.r, c.g, c.b); uv.push(x * 0.1, z * 0.1);
         if (i && j) { const q = j * (nx + 1) + i; idx.push(q - nx - 2, q - 1, q - nx - 1, q - nx - 1, q - 1, q); }
       }
-      const m = new T.Mesh(geo(pos, cc, uv, idx), new T.MeshStandardMaterial({ vertexColors: true, map: V.flat ? planks(T) : grain(T, 5, V.grain || 0.7, 1), roughness: V.flat ? 0.42 : 1, envMapIntensity: V.flat ? 0.55 : 0.3 })); m.receiveShadow = true; root.add(m);
+      const m = new T.Mesh(geo(pos, cc, uv, idx), new T.MeshStandardMaterial({ vertexColors: true, map: V.landMap ? V.landMap(T, tr.def) : V.flat ? planks(T) : grain(T, 5, V.grain || 0.7, 1), roughness: V.flat ? 0.42 : 1, envMapIntensity: V.flat ? 0.55 : 0.3 })); m.receiveShadow = true; root.add(m);
     }
 
     // ===== 箱を集めて1回で描く（小物はすべて箱の組み合わせ＝マシンと同じボクセル調） =====
@@ -96,7 +96,7 @@
     }
     // 道のはしの線（白線・ふち取りテープ）。その路面の所だけに引く
     if (V.line) {
-      const g = new T.BufferGeometry(), p = [], cc = [], ix = [], n = Math.round(tr.len / 0.6), c = C(V.line.c); for (const sd of [-1, 1]) for (let i = 0; i < n; i++) { const s = i * tr.len / n, s2 = s + tr.len / n, h = tr.lerpAt(tr.half, s); if (tr.surface(s, sd * (h - 0.4)) !== V.line.on || (V.line.dash && Math.floor(s / 3) % 2)) continue; const h2 = tr.lerpAt(tr.half, s2), a = p.length / 3, w = V.line.w; for (const [u, l] of [[s, h], [s, h - w], [s2, h2], [s2, h2 - w]]) { const q = tr.at(u, sd * (l - V.line.in)), k = lit(q.x, q.z); p.push(q.x, q.y + 0.03, q.z); cc.push(c.r * k, c.g * k, c.b * k); } if (sd > 0) ix.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); else ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+      const g = new T.BufferGeometry(), p = [], cc = [], ix = [], n = Math.round(tr.len / 0.6), c = C(V.line.c); for (const sd of [-1, 1]) for (let i = 0; i < n; i++) { const s = i * tr.len / n, s2 = s + tr.len / n, h = tr.lerpAt(tr.half, s); if (tr.surface(s, sd * (h - 0.4)) !== V.line.on && ![].concat(V.line.on).includes(tr.surface(s, sd * (h - 0.4))) || (V.line.dash && Math.floor(s / 3) % 2)) continue; const h2 = tr.lerpAt(tr.half, s2), a = p.length / 3, w = V.line.w; for (const [u, l] of [[s, h], [s, h - w], [s2, h2], [s2, h2 - w]]) { const q = tr.at(u, sd * (l - V.line.in)), k = lit(q.x, q.z); p.push(q.x, q.y + 0.03, q.z); cc.push(c.r * k, c.g * k, c.b * k); } if (sd > 0) ix.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); else ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
       g.setAttribute("position", new T.Float32BufferAttribute(p, 3)); g.setAttribute("color", new T.Float32BufferAttribute(cc, 3)); g.setAttribute("normal", new T.Float32BufferAttribute(p.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setIndex(ix); const m = new T.Mesh(g, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })); m.receiveShadow = true; root.add(m);
     }
     // 分岐の島：道の真ん中の盛り上がり
@@ -152,6 +152,13 @@
     for (let i = 0; i < tr.N; i += 3) { const k = tr.curv[i]; if (Math.abs(k) < 0.075) continue; const sd = Math.sign(k), s = i * tr.ds, p = tr.at(s, sd * (tr.half[i] + tr.runoff + 0.75)); if (i % 6 === 0) { box("#f07a22", p.x, p.y + 0.05, p.z, 0.8, 0.1, 0.8, p.dir); box("#f07a22", p.x, p.y + 0.35, p.z, 0.46, 0.5, 0.46, p.dir); box("#f4f4f0", p.x, p.y + 0.68, p.z, 0.34, 0.2, 0.34, p.dir); box("#f07a22", p.x, p.y + 0.92, p.z, 0.22, 0.3, 0.22, p.dir); } }   // 内側のコーン
     { let q = 0; for (let i = 0; i < tr.N; i += 2) { const k = tr.curv[i]; if (Math.abs(k) < 0.07) continue; const sd = -Math.sign(k), p = tr.at(i * tr.ds, sd * (tr.half[i] + tr.runoff + 0.95)); q++; for (let j = 0; j < 2; j++) { box("#26282d", p.x, p.y + 0.25 + j * 0.44, p.z, 1.15, 0.4, 1.15, p.dir + j * 0.4); box("#26282d", p.x, p.y + 0.25 + j * 0.44, p.z, 1.15, 0.4, 1.15, p.dir + j * 0.4 + 0.785); } if (q % 2) box(q % 4 === 1 ? "#d2302c" : "#f0eee6", p.x, p.y + 0.94, p.z, 0.8, 0.1, 0.8, p.dir); } } }   // 外側のタイヤ
     V.dress(kit);
+    // 動く物（クレーン・扇風機など）は、いっしょに動く部品を1つの形にまとめて、描く回数を減らす
+    root.traverse(g => {
+      if (!g.isGroup || g === root) return; const ms = g.children.filter(m => m.isMesh && !m.isInstancedMesh && !m.userData.live && m.material.isMeshStandardMaterial && !m.material.map && !m.material.transparent); if (ms.length < 2) return;
+      const p = [], n = [], cc = [], old = new Set(), v = new T.Vector3(), nm = new T.Matrix3();
+      for (const m of ms) { m.updateMatrix(); nm.getNormalMatrix(m.matrix); const q = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry, a = q.attributes, c = m.material.color; for (let i = 0; i < a.position.count; i++) { v.fromBufferAttribute(a.position, i).applyMatrix4(m.matrix); p.push(v.x, v.y, v.z); v.fromBufferAttribute(a.normal, i).applyMatrix3(nm).normalize(); n.push(v.x, v.y, v.z); cc.push(c.r, c.g, c.b); } if (q !== m.geometry) q.dispose(); m.geometry.dispose(); old.add(m.material); g.remove(m); }
+      const b = new T.BufferGeometry(); b.setAttribute("position", new T.Float32BufferAttribute(p, 3)); b.setAttribute("normal", new T.Float32BufferAttribute(n, 3)); b.setAttribute("color", new T.Float32BufferAttribute(cc, 3)); const o = new T.Mesh(b, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, envMapIntensity: 0.45 })); o.castShadow = o.receiveShadow = true; g.add(o); for (const m of old) m.dispose();
+    });
 
     { const m = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshStandardMaterial({ roughness: 0.75, envMapIntensity: 0.45 }), boxes.length), c = new T.Color(); D.rotation.order = "YXZ"; boxes.forEach((b, i) => { D.position.set(b[1], b[2], b[3]); D.scale.set(b[4], b[5], b[6]); D.rotation.set(b[8], b[7], b[9]); D.updateMatrix(); m.setMatrixAt(i, D.matrix); m.setColorAt(i, c.set(b[0]).multiplyScalar(lit(b[1], b[3]))); }); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; root.add(m); }
 

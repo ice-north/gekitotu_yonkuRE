@@ -25,7 +25,7 @@ canvas#ov{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
 .veil{position:fixed;inset:0;background:#0d1014c7;display:flex;align-items:safe center;justify-content:center;overflow:auto;padding:20px;touch-action:auto}.veil[hidden],#pad[hidden],button[hidden]{display:none}
 .card{width:min(1040px,100%);background:#f6f1e3;color:#22252b;border-radius:10px;padding:22px 28px;box-shadow:0 18px 60px #000a}
 .card h1{font-size:25px;line-height:1.25}.card>p{margin:4px 0 10px;font-size:15px;line-height:1.7}
-#courses{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;margin:4px 0}#courses button{font-family:inherit;border:3px solid transparent;border-radius:8px;padding:5px 4px 7px;color:#fff;cursor:pointer;text-align:center;background:#5d7a41}#courses canvas{width:100%;max-width:108px;height:auto;aspect-ratio:216/128;display:block;margin:auto}#courses b{display:block;font-size:12px;line-height:1.3}#courses small{font-size:11px;opacity:.9}#courses .v-gym{background:#2c4964}#courses .v-beach{background:#a4583c}#courses .v-snow{background:#50779c}#courses .on{border-color:#cf2b2b;outline:2px solid #cf2b2b}#ctip{font-weight:700}
+#courses{display:grid;grid-template-columns:repeat(auto-fill,minmax(248px,1fr));gap:10px;margin:4px 0}#courses section{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:5px 7px 7px;border-radius:9px;background:#5d7a41;color:#fff}#courses h2{grid-column:1/-1;margin:0;font-size:14px;line-height:1.3;color:#fff}#courses button{font-family:inherit;border:3px solid transparent;border-radius:7px;padding:4px 3px 6px;color:#fff;cursor:pointer;text-align:center;background:rgba(0,0,0,.24)}#courses canvas{width:100%;max-width:108px;height:auto;aspect-ratio:216/128;display:block;margin:auto}#courses b{display:block;font-size:12px;line-height:1.3}#courses .v-gym{background:#2c4964}#courses .v-beach{background:#a4583c}#courses .v-snow{background:#50779c}#courses .v-room{background:#8a6a34}#courses .v-site{background:#8c4a24}#courses .on{border-color:#cf2b2b;outline:2px solid #cf2b2b;background:rgba(0,0,0,.5)}#ctip{font-weight:700}
 .rows{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(440px,100%),1fr));gap:0 26px}.row{display:grid;grid-template-columns:106px 1fr;gap:6px 12px;align-items:center;padding:6px 0;font-size:15px}.row>label,.row>span{font-weight:700}
 .seg{display:flex;flex-wrap:wrap;gap:6px}.seg button,select{font-weight:600;font-size:14px;line-height:1.2;font-family:inherit;min-height:38px;padding:8px 13px;border:2px solid #22252b33;border-radius:6px;background:#fff;color:#22252b;cursor:pointer}.seg button.on{background:#22252b;color:#fff;border-color:#22252b}
 #cols{gap:5px}#cols button{width:26px;min-height:34px;padding:0}#cols button.on{outline:3px solid #22252b;outline-offset:2px}
@@ -80,6 +80,7 @@ button:focus-visible,select:focus-visible{outline:3px solid #2f7de0;outline-offs
   <h1>クイックレース</h1>
   <p>好きなマシンで、CPU5台と3周のレースです。</p>
   <div id="courses"></div><p id="ctip"></p><p id="taT"></p>
+  <div class="row"><span>走る向き</span><div class="seg" id="o_rev"></div></div>
   <div class="act"><button id="start" data-first>レース開始</button><button id="ta">タイムアタック</button><button id="duo_b">ふたりで対戦</button><button id="solo">自由に練習</button><button id="m_back">タイトルへ</button></div>
   <div class="rows">
   <div class="row"><span>マシン</span><div class="seg pickcar"><button id="carp" aria-label="前のマシン">◀</button><b id="car"></b><button id="carn" aria-label="次のマシン">▶</button></div></div>
@@ -94,6 +95,7 @@ button:focus-visible,select:focus-visible{outline:3px solid #2f7de0;outline-offs
   <div class="row"><span>1P</span><div class="seg pickcar"><button id="d1p" aria-label="1Pの前のマシン">◀</button><b id="d1"></b><button id="d1n" aria-label="1Pの次のマシン">▶</button></div></div>
   <div class="row"><span>2P</span><div class="seg pickcar"><button id="d2p" aria-label="2Pの前のマシン">◀</button><b id="d2"></b><button id="d2n" aria-label="2Pの次のマシン">▶</button></div></div>
   <div class="row"><span>コース</span><div class="seg pickcar"><button id="dcp" aria-label="前のコース">◀</button><b id="dc"></b><button id="dcn" aria-label="次のコース">▶</button></div></div>
+  <div class="row"><span>走る向き</span><div class="seg" id="d_rev"><button data-v="0">順走</button><button data-v="1">逆走</button></div></div>
   <div class="row"><span>CPUの車</span><div class="seg" id="d_cpu"><button data-v="0">なし</button><button data-v="2">2台</button><button data-v="4">4台</button></div></div>
   </div>
   <div class="keys two"><div><strong>1P</strong><br><b>W</b>アクセル<br><b>A D</b>ハンドル<br><b>S</b>ブレーキ・ドリフト<br><b>左Shift</b>ブースト<br><b>Q</b>タックル<br><b>E</b>アイテム</div><div><strong>2P</strong><br><b>↑</b>アクセル<br><b>← →</b>ハンドル<br><b>↓</b>ブレーキ・ドリフト<br><b>右Shift か /</b>ブースト<br><b>, （カンマ）</b>タックル<br><b>. （ピリオド）</b>アイテム</div></div>
@@ -124,7 +126,7 @@ button:focus-visible,select:focus-visible{outline:3px solid #2f7de0;outline-offs
 <script src="game/sim/track.js"></script><script src="game/sim/car.js"></script><script src="game/sim/setup.js"></script><script src="game/sim/driver.js"></script><script src="game/sim/race.js"></script>
 <script src="src/core/songs.js"></script><script src="src/core/sound.js"></script><script src="game/core/raceSound.js"></script>
 <script src="game/core/input.js"></script>
-<script src="game/view/post.js"></script><script src="game/view/world.js"></script><script src="game/view/venues/garden.js"></script><script src="game/view/venues/gym.js"></script><script src="game/view/venues/beach.js"></script><script src="game/view/venues/snow.js"></script><script src="game/view/effects.js"></script><script src="game/view/carView.js"></script><script src="game/view/raceView.js"></script>
+<script src="game/view/post.js"></script><script src="game/view/world.js"></script><script src="game/view/venues/garden.js"></script><script src="game/view/venues/gym.js"></script><script src="game/view/venues/beach.js"></script><script src="game/view/venues/snow.js"></script><script src="game/view/venues/room.js"></script><script src="game/view/venues/site.js"></script><script src="game/view/effects.js"></script><script src="game/view/carView.js"></script><script src="game/view/raceView.js"></script>
 <script src="game/view/garageView.js"></script><script src="game/core/career.js"></script>
 <script src="game/core/ghost.js"></script><script src="game/core/tutorial.js"></script><script src="game/core/play.js"></script><script src="game/ui/hub.js"></script>
 </body>

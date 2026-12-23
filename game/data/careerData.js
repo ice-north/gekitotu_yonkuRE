@@ -6,7 +6,7 @@
     { id: "motor", jp: "モーター" }, { id: "battery", jp: "バッテリー" }, { id: "tyre", jp: "タイヤ" }, { id: "susp", jp: "サスペンション" },
     { id: "body", jp: "ボディ補強" }, { id: "bumper", jp: "バンパー" }, { id: "gear", jp: "駆動" },
   ];
-  const all = (v) => ({ dirt: v, mud: v, grass: v, asphalt: v, sand: v, wood: v, carpet: v, snow: v, deep: v, ice: v });
+  const all = (v) => ({ dirt: v, mud: v, grass: v, asphalt: v, sand: v, wood: v, carpet: v, snow: v, deep: v, ice: v, tatami: v, concrete: v, stone: v, steel: v });
   G.PARTS = [
     { id: "m1", slot: "motor", lg: 0, price: 900, jp: "トルクモーター", d: "立ち上がりが鋭い。最高速は少し落ちる", m: { acc: 1.12, vmax: 0.985 } },
     { id: "m2", slot: "motor", lg: 1, price: 1600, jp: "高回転モーター", d: "直線がのびる。加速は少し鈍い", m: { vmax: 1.045, acc: 0.97 } },
@@ -16,9 +16,9 @@
     { id: "b2", slot: "battery", lg: 1, price: 1500, jp: "急速充電バッテリー", d: "ドリフトやせり合いで、早くたまる", m: { charge: 1.25 } },
     { id: "b3", slot: "battery", lg: 2, price: 2600, jp: "高出力バッテリー", d: "ブーストが強くなる。減りは少し早い", m: { bst: 1.35, use: 1.06 } },
     { id: "b4", slot: "battery", lg: 3, price: 4000, jp: "レース用バッテリー", d: "長持ち・早い充電・高出力", m: { use: 0.86, charge: 1.15, bst: 1.15 } },
-    { id: "t1", slot: "tyre", lg: 0, price: 800, jp: "スパイクタイヤ", d: "土・泥・芝・砂に強い。舗装とカーペットは苦手", ty: { dirt: 1.08, mud: 1.18, grass: 1.12, sand: 1.16, snow: 1.05, deep: 1.08, asphalt: 0.95, carpet: 0.95, wood: 0.96 } },
-    { id: "t2", slot: "tyre", lg: 0, price: 800, jp: "スリックタイヤ", d: "舗装・カーペット・板に強い。土と雪は苦手", ty: { asphalt: 1.1, carpet: 1.1, wood: 1.1, dirt: 0.95, mud: 0.88, grass: 0.9, sand: 0.9, snow: 0.88, deep: 0.88, ice: 0.86 } },
-    { id: "t3", slot: "tyre", lg: 1, price: 1500, jp: "スタッドタイヤ", d: "雪と氷に強い。舗装とカーペットは苦手", ty: { snow: 1.14, deep: 1.18, ice: 1.4, dirt: 1.02, mud: 1.06, asphalt: 0.95, carpet: 0.95 } },
+    { id: "t1", slot: "tyre", lg: 0, price: 800, jp: "スパイクタイヤ", d: "土・泥・芝・砂に強い。舗装とカーペットは苦手", ty: { dirt: 1.08, mud: 1.18, grass: 1.12, sand: 1.16, snow: 1.05, deep: 1.08, asphalt: 0.95, carpet: 0.95, wood: 0.96, tatami: 0.96, concrete: 0.95, stone: 0.98, steel: 0.94 } },
+    { id: "t2", slot: "tyre", lg: 0, price: 800, jp: "スリックタイヤ", d: "舗装・カーペット・板に強い。土と雪は苦手", ty: { asphalt: 1.1, carpet: 1.1, wood: 1.1, tatami: 1.08, concrete: 1.1, stone: 1.05, steel: 1.1, dirt: 0.95, mud: 0.88, grass: 0.9, sand: 0.9, snow: 0.88, deep: 0.88, ice: 0.86 } },
+    { id: "t3", slot: "tyre", lg: 1, price: 1500, jp: "スタッドタイヤ", d: "雪と氷に強い。舗装とカーペットは苦手", ty: { snow: 1.14, deep: 1.18, ice: 1.4, dirt: 1.02, mud: 1.06, asphalt: 0.95, carpet: 0.95, concrete: 0.95, steel: 0.98 } },
     { id: "t4", slot: "tyre", lg: 3, price: 4200, jp: "ソフトタイヤ", d: "どの路面でも食いつく", ty: all(1.07) },
     { id: "s1", slot: "susp", lg: 0, price: 700, jp: "ロングダンパー", d: "悪路で失速しにくい", m: { grip: 0.99 }, rough: 0.14 },
     { id: "s2", slot: "susp", lg: 1, price: 1500, jp: "ローダウンサス", d: "カーブが速い。悪路は苦手になる", m: { grip: 1.065 }, rough: -0.06 },

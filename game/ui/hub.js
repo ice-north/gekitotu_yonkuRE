@@ -6,7 +6,7 @@
   const face = () => { const c = C.car(); return c; };
   // 性能の棒。b があれば「変えたあと」との差を出す
   function bars(a, b) { $("stats").innerHTML = G.STATS3.map((n, i) => { const x = a[i], y = b ? b[i] : x, d = Math.round(y - x); return `<div><span>${n}</span><p><b style="width:${Math.min(x, y)}%"></b>${d ? `<b class="${d > 0 ? "up" : "dn"}" style="left:${Math.min(x, y)}%;width:${Math.abs(y - x)}%"></b>` : ""}</p><em class="${d > 0 ? "up" : d < 0 ? "dn" : ""}">${d ? (d > 0 ? "+" : "") + d : Math.round(x)}</em></div>`; }).join(""); }
-  const pic = (id) => { if (!tr3[id]) { const c = document.createElement("canvas"); c.width = 216; c.height = 128; const x = c.getContext("2d"); x.scale(2, 2); P.shape2(x, new G.Track3(G.COURSES3D.find(q => q.id === id)), 108, 64, 7, 4, "#fff"); tr3[id] = c.toDataURL(); } return tr3[id]; }, course = (id) => G.COURSES3D.find(q => q.id === id);
+  const pic = (id) => { if (!tr3[id]) { const c = document.createElement("canvas"); c.width = 216; c.height = 128; const x = c.getContext("2d"); x.scale(2, 2); P.shape2(x, new G.Track3(G.courseOf(id)), 108, 64, 7, 4, "#fff"); tr3[id] = c.toDataURL(); } return tr3[id]; }, course = (id) => G.courseOf(id);
 
   // ----- はじめて：最初の1台 -----
   function starter() {
@@ -35,7 +35,7 @@
   // ----- パーツ -----
   function parts() {
     const S = G.SLOTS[slot], on = C.car().parts[S.id] || "", id = pick == null ? on : pick, p = G.part(id), D = C.data, own = !p || D.parts.includes(id), lock = p && p.lg > C.league(), st = { parts: Object.assign({}, C.car().parts), tune: C.car().tune }; if (p) st.parts[S.id] = id; else delete st.parts[S.id]; bars(G.statsOf(C.spec()), id !== on ? G.statsOf(G.specOf(C.car().id, st)) : null);
-    const TS = ["dirt", "mud", "grass", "sand", "asphalt", "carpet", "wood", "snow", "ice"];
+    const TS = ["dirt", "mud", "grass", "sand", "asphalt", "carpet", "wood", "snow", "ice", "tatami", "concrete", "stone", "steel"];
     $("body").innerHTML = `<div class="slots">${G.SLOTS.map((s, i) => { const q = G.part(C.car().parts[s.id]); return btn("slot", i, `<small>${s.jp}</small><b>${q ? q.jp : "標準"}</b>`, i === slot ? "on" : q ? "own" : ""); }).join("")}</div>
       <div class="opts">${[null, ...G.PARTS.filter(q => q.slot === S.id)].map(q => { const i = q ? q.id : "", ow = !q || D.parts.includes(i); return btn("part", i, `<span><b>${q ? q.jp : "標準の" + S.jp}</b><small>${q ? q.d : "最初から付いているもの"}</small></span><em>${i === on ? "使用中" : ow ? "所有" : q.lg > C.league() ? G.LEAGUES[q.lg].jp + "から" : yen(q.price)}</em>`, (i === id ? "on " : "") + (ow ? "own " : "") + (q && q.lg > C.league() ? "lock" : "")); }).join("")}</div>${p && p.ty ? `<p class="ty">${TS.map(k => { const v = Math.round(((p.ty[k] || 1) - 1) * 100); return `<span class="${v > 0 ? "up" : v < 0 ? "dn" : ""}">${G.SURFACES[k].jp} ${v > 0 ? "+" : ""}${v}%</span>`; }).join("")}</p>` : ""}`;
     $("foot").innerHTML = id === on ? btn("tab", "race", "レースを選ぶ", "go") : own ? btn("fit", id, p ? "これを付ける" : "標準に戻す", "go") : lock ? btn("x", 0, G.LEAGUES[p.lg].jp + "に進むと買えます", "go", "disabled") : btn("buy", id, D.money < p.price ? `お金が足りません（あと ${yen(p.price - D.money)}）` : `${yen(p.price)} で買って付ける`, "go", D.money < p.price ? "disabled" : "");

@@ -120,6 +120,55 @@
       { type: "isle", at: 7.75, len: 48, w: 2.1, lat: -0.9, short: -1 }, { type: "surf", at: 7.95, len: 38, to: "ice", l0: -1, l1: -0.4 }, { type: "pad", at: 8.3, len: 3, l0: -0.95, l1: -0.5 },
       { type: "kicker", at: 11.35, up: 4.6, h: 1.15 },
     ],
+  }, {
+    id: "room1", start: 40, name: "ちゃの間サーキット", tip: "ちゃぶ台からの大ジャンプ", venue: "room", laps: 3, surf: "tatami", edge: "wood", runoff: 1.4, scale: 1.22, bank: 0.35,
+    pts: [
+      [-52, 44, 0, 10], [0, 45, 0, 10], [42, 43, 0, 10], [68, 29, 0, 9.6], [73, 4, 0, 9.4], [60, -18, 0.8, 9.2], [64, -42, 2, 9.2], [42, -58, 3, 9.6], [14, -52, 3, 9.6], [-1, -29, 2.8, 10], [-17, -7, 0.2, 10],
+      [-42, -12, 0, 9.6], [-50, -38, 0, 9.4], [-74, -51, 0.6, 9.2], [-95, -34, 1.2, 9.2], [-88, -8, 0.6, 9.2], [-68, 8, 0, 9.4], [-74, 30, 0, 9.6],
+    ],
+    crates: [{ at: 0.7, n: 4 }, { at: 4.6, n: 3 }, { at: 8.4, n: 3 }, { at: 13.6, n: 3 }],
+    props: [{ at: 2.6, n: 6, gap: 2.6, lat: -0.82, kind: "pencil" }, { at: 12.2, n: 7, gap: 2.4, lat: 0.3, zig: 1, kind: "marble" }, { at: 16.2, n: 5, gap: 2.6, lat: -0.82, kind: "block" }],
+    features: [
+      { type: "table", at: 1.25, up: 5, flat: 4, down: 6.4, h: 1.4 }, { type: "kicker", at: 9.05, up: 4.6, h: 1.1 }, { type: "bumps", at: 11.1, len: 18, h: 0.16, wave: 3.2 },
+      { type: "table", at: 13.5, up: 4.4, flat: 3, down: 5.6, h: 1.15 }, { type: "surf", at: 5.1, len: 40, to: "wood" }, { type: "pad", at: 15.7, len: 3, l0: -0.4, l1: 0.4 },
+    ],
+  }, {
+    id: "room2", start: 26, name: "つくえの上グランプリ", tip: "定規の橋で立体交差、ノートの分かれ道", venue: "room", desk: true, laps: 3, surf: "carpet", edge: "wood", runoff: 1.4, scale: 1.06, bank: 0.35,
+    pts: [
+      [-56, 54, 0, 9.8], [-14, 55, 0, 9.8], [32, 51, 0, 9.8], [61, 36, 0.4, 9.6], [64, 10, 1.7, 9.4], [44, -4, 3.2, 9.2], [16, 0, 4.4, 9], [-13, 6, 4.4, 9], [-42, 6, 2.9, 9], [-70, -3, 1.3, 9.2], [-82, -26, 0.3, 9.4],
+      [-66, -48, 0, 12.8], [-32, -57, 0, 14.2], [6, -56, 0, 12.4], [36, -46, 0, 9.6], [32, -26, 0, 9.4], [6, -24, 0, 9.4], [-12, -9, 0, 9.2], [-15, 16, 0, 9.2], [-38, 26, 0, 9.2], [-70, 21, 0, 9.4], [-97, 28, 0, 9.4], [-88, 48, 0, 9.4],
+    ],
+    crates: [{ at: 1.5, n: 4 }, { at: 9.4, n: 3 }, { at: 14.4, n: 3 }, { at: 19.4, n: 3 }],
+    props: [{ at: 2.7, n: 5, gap: 2.8, lat: -0.82, kind: "pencil" }, { at: 15.4, n: 6, gap: 3.4, lat: 0.36, zig: 1, kind: "eraser" }, { at: 20.6, n: 4, gap: 2.6, lat: 0.82, kind: "marble" }],
+    features: [
+      { type: "table", at: 1.05, up: 4.6, flat: 3, down: 5.8, h: 1.3 }, { type: "surf", at: 5.6, len: 66, to: "wood" }, { type: "isle", at: 11.2, len: 46, w: 2, lat: 0.9, short: 1 }, { type: "pad", at: 11.9, len: 3, l0: 0.45, l1: 0.95 },
+      { type: "kicker", at: 13.5, up: 4.4, h: 1.05 }, { type: "bumps", at: 19.6, len: 14, h: 0.13, wave: 2.6 },
+    ],
+  }, {
+    id: "site1", start: 32, name: "ダンプ街道", tip: "土砂の山の3連ジャンプと、鉄板の直線", venue: "site", rings: [6.25, 6.5, 6.75], laps: 3, surf: "dirt", edge: "sand", runoff: 1.6, scale: 0.92,
+    pts: [
+      [-50, 46, 0, 10], [0, 48, 0, 10], [46, 46, 0, 10], [78, 34, 1, 9.8], [88, 8, 2.2, 9.6], [70, -12, 2, 9.4], [42, -10, 0.8, 9.4], [20, -22, 0, 9.6], [24, -46, 0, 9.8], [52, -56, 0.4, 10], [80, -68, 1.2, 9.8], [66, -92, 1.4, 9.8], [26, -92, 0.6, 10],
+      [-18, -86, 0, 10], [-58, -82, 0, 10], [-86, -62, 0.8, 9.6], [-76, -36, 1.8, 9.4], [-46, -28, 1.2, 9.4], [-36, -4, 0.2, 9.4], [-60, 10, 0, 9.4], [-88, 16, 0, 9.6], [-86, 38, 0, 9.6],
+    ],
+    crates: [{ at: 0.7, n: 4 }, { at: 5.5, n: 3 }, { at: 10.2, n: 4 }, { at: 16.3, n: 3 }],
+    props: [{ at: 2.8, n: 5, gap: 3, lat: -0.82, kind: "cone" }, { at: 9.2, n: 5, gap: 4, lat: 0.32, zig: 1, kind: "helmet" }, { at: 18.5, n: 4, gap: 3, lat: 0.8, kind: "barrier" }],
+    features: [
+      { type: "table", at: 1.35, up: 5, flat: 3, down: 6.4, h: 1.5 }, { type: "bumps", at: 7.1, len: 14, h: 0.15, wave: 2.6 }, { type: "surf", at: 8.2, len: 26, to: "mud" },
+      { type: "surf", at: 11.7, len: 74, to: "steel" }, { type: "pad", at: 12.3, len: 3, l0: -0.35, l1: 0.35 },
+      { type: "table", at: 13.55, up: 4.4, flat: 2.6, down: 5.6, h: 1.35 }, { type: "table", at: 13.95, up: 4.6, flat: 2.8, down: 5.8, h: 1.5 }, { type: "kicker", at: 17.1, up: 4.6, h: 1.15 },
+    ],
+  }, {
+    id: "site2", start: 30, name: "足場クロス", tip: "足場の上を渡る立体交差と、細い板の近道", venue: "site", laps: 3, surf: "dirt", edge: "sand", runoff: 1.6, scale: 0.86,
+    pts: [
+      [-56, 50, 0, 10], [-6, 52, 0, 10], [38, 48, 0.6, 9.8], [62, 28, 2.4, 9.6], [52, 4, 4, 9.4], [28, -11, 4.7, 9.2], [3, -27, 4.5, 9.2], [-24, -38, 3, 9.2], [-52, -34, 1.2, 9.4], [-64, -12, 0.2, 9.4], [-46, 8, 0, 9.4], [-16, 7, 0, 9.4],
+      [8, -4, 0, 9.4], [23, -30, 0, 9.4], [44, -48, 0, 9.8], [76, -48, 0.4, 10], [92, -70, 1, 9.8], [68, -90, 0.6, 10], [24, -88, 0, 13.4], [-20, -84, 0, 14.4], [-62, -80, 0, 12.4], [-92, -60, 0.4, 9.8], [-100, -26, 1.2, 9.6], [-90, 8, 0.6, 9.6], [-90, 36, 0, 9.6],
+    ],
+    crates: [{ at: 0.8, n: 4 }, { at: 8.4, n: 3 }, { at: 15.3, n: 4 }, { at: 22.3, n: 3 }],
+    props: [{ at: 10.3, n: 5, gap: 3, lat: -0.8, kind: "cone" }, { at: 14.5, n: 5, gap: 4, lat: 0.3, zig: 1, kind: "barrier" }, { at: 21.3, n: 5, gap: 3, lat: 0.82, kind: "helmet" }],
+    features: [
+      { type: "surf", at: 3.6, len: 88, to: "wood" }, { type: "kicker", at: 7.35, up: 4.4, h: 0.95 }, { type: "bumps", at: 10.5, len: 16, h: 0.15, wave: 2.8 }, { type: "surf", at: 13.6, len: 24, to: "mud" }, { type: "table", at: 15.2, up: 4.6, flat: 3, down: 6, h: 1.3 },
+      { type: "isle", at: 18.2, len: 52, w: 2.1, lat: -0.9, short: -1 }, { type: "surf", at: 18.45, len: 34, to: "steel", l0: -1, l1: -0.42 }, { type: "pad", at: 18.9, len: 3, l0: -0.95, l1: -0.48 }, { type: "table", at: 22.7, up: 5, flat: 4, down: 6.6, h: 1.5 },
+    ],
   }];
   // 左右（x）か上下（z）に反転したコース。走る向きと曲がる向きが変わるので、左右の指定も入れ替える
   G.mirrorCourse = function (d, axis) {
@@ -127,6 +176,12 @@
     return Object.assign({}, d, { pts: d.pts.map(p => axis === "x" ? [-p[0], p[1], p[2], p[3]] : [p[0], -p[1], p[2], p[3]]), crates: (d.crates || []).map(f), props: (d.props || []).map(f), features: (d.features || []).map(f) });
   };
   G.COURSES3D = G.COURSES3D.map(d => d.id === "snow1" ? G.mirrorCourse(d, "x") : d.id === "beach1" ? G.mirrorCourse(d, "z") : d);
+  // 逆走：道を逆にたどるコース。左右の指定を入れ替え、台形ジャンプの上りと下りも入れ替える（場所の計算は track.js）
+  const revs = {}; G.reverseCourse = function (d) {
+    if (revs[d.id]) return revs[d.id]; const f = (o) => { const q = Object.assign({}, o); if (o.l0 != null) { q.l0 = -o.l1; q.l1 = -o.l0; } if (o.lat != null) q.lat = -o.lat; if (o.short) q.short = -o.short; if (o.type === "table") { q.up = o.down; q.down = o.up; } if (o.gap) q.gap = -o.gap; return q; };
+    return revs[d.id] = Object.assign({}, d, { id: d.id + "_r", base: d.id, rev: true, name: d.name + "（逆走）", pts: d.pts.slice().reverse(), crates: (d.crates || []).map(f), props: (d.props || []).map(f), features: (d.features || []).map(f) });
+  };
+  G.courseOf = (id, rev) => { const b = String(id).replace(/_r$/, ""), d = G.COURSES3D.find(c => c.id === b) || G.COURSES3D[0]; return rev || b !== id ? G.reverseCourse(d) : d; };
   // 路面：v=最高速 a=加速 g=曲がる力 drag=こぐのをやめたときの減速 dust=けむりの色 smoke=けむりの量 dirty=すべったときのけむりの量
   G.SURFACES = {
     dirt: { jp: "土", v: 1, a: 1, g: 1, drag: 1, dust: "#e9d9bd", smoke: 1 },
@@ -138,6 +193,10 @@
     carpet: { jp: "カーペット", v: 1.03, a: 1.08, g: 1.18, drag: 1.1, dust: "#cfd3dd", smoke: 0.16, dirty: 0.3 },
     snow: { jp: "雪", v: 0.95, a: 0.88, g: 0.84, drag: 1.4, dust: "#f4f8fd", smoke: 1.15 },
     deep: { jp: "深い雪", v: 0.7, a: 0.66, g: 0.72, drag: 2.6, dust: "#f4f8fd", smoke: 1.3 },
+    tatami: { jp: "畳", v: 1.02, a: 1.04, g: 1.1, drag: 1, dust: "#d9d8a6", smoke: 0.16, dirty: 0.35 },
+    concrete: { jp: "コンクリート", v: 1.05, a: 1.06, g: 1.14, drag: 0.9, dust: "#d6d6dc", smoke: 0.3, dirty: 1 },
+    stone: { jp: "石畳", v: 1, a: 1, g: 1.02, drag: 1.05, dust: "#cfc7ba", smoke: 0.35, dirty: 0.5 },
+    steel: { jp: "鉄板", v: 1.07, a: 1, g: 0.9, drag: 0.8, dust: "#c6cbd4", smoke: 0.2, dirty: 0.8 },
     ice: { jp: "氷", v: 1.03, a: 0.72, g: 0.5, drag: 0.5, dust: "#e2f3ff", smoke: 0.4, dirty: 0.3 },
   };
 })(typeof window !== "undefined" ? (window.GAME = window.GAME || {}) : globalThis.GAME);

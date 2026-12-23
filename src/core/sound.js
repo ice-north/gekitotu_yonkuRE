@@ -104,8 +104,8 @@
   //  { v: 速さ, thr, boost, air, slip: 0〜1, grind: 0〜1, surf, near: { v: 速さ, k: 近さ0〜1 } }   null＝止める
   function engine(q) {
     if (!q) { engineT = 0; if (E) E.bus.gain.setTargetAtTime(0, C.currentTime, 0.05); return; } if (!live || !ctx() || C.state !== "running") return; E = E || mkEngine(); engineT = performance.now(); const t = C.currentTime, s = (p, v, k) => p.setTargetAtTime(v, t, k || 0.04), f = 62 + q.v * 13 * (q.air ? 1.16 : 1) * (q.boost ? 1.12 : 1);
-    s(E.bus.gain, 1); s(E.o[0].frequency, f); s(E.o[1].frequency, f * 2.01); s(E.o[2].frequency, f * 4.03); s(E.lp.frequency, 500 + q.v * 75 + (q.thr ? 500 : 0) + (q.boost ? 1500 : 0)); const soft = { grass: 1.3, sand: 1.3, mud: 1.5, deep: 1.1, snow: 0.8, dirt: 1, wood: 0.7, carpet: 0.45, asphalt: 0.7, ice: 0.35 }[q.surf] || 1;
-    s(E.road.v.gain, q.air ? 0 : Math.min(1, q.v / 20) * 0.22 * soft); s(E.road.b.frequency, 260 + q.v * 45); s(E.skid.v.gain, q.air ? 0 : q.slip * (q.surf === "asphalt" || q.surf === "wood" ? 0.3 : 0.17)); s(E.skid.b.frequency, q.surf === "asphalt" || q.surf === "wood" ? 1900 : 900); s(E.grind.v.gain, q.grind * 0.3 * (0.6 + Math.random() * 0.8), 0.02); s(E.rg.gain, q.near ? q.near.k * 0.05 : 0, 0.1); if (q.near) s(E.r.frequency, 66 + q.near.v * 12.2);
+    s(E.bus.gain, 1); s(E.o[0].frequency, f); s(E.o[1].frequency, f * 2.01); s(E.o[2].frequency, f * 4.03); s(E.lp.frequency, 500 + q.v * 75 + (q.thr ? 500 : 0) + (q.boost ? 1500 : 0)); const soft = { grass: 1.3, sand: 1.3, mud: 1.5, deep: 1.1, snow: 0.8, dirt: 1, wood: 0.7, carpet: 0.45, asphalt: 0.7, ice: 0.35, tatami: 0.5, concrete: 0.7, stone: 1.15, steel: 0.85 }[q.surf] || 1;
+    s(E.road.v.gain, q.air ? 0 : Math.min(1, q.v / 20) * 0.22 * soft); s(E.road.b.frequency, 260 + q.v * 45); s(E.skid.v.gain, q.air ? 0 : q.slip * (/asphalt|wood|concrete|steel|stone/.test(q.surf) ? 0.3 : 0.17)); s(E.skid.b.frequency, /asphalt|wood|concrete|steel|stone/.test(q.surf) ? 1900 : 900); s(E.grind.v.gain, q.grind * 0.3 * (0.6 + Math.random() * 0.8), 0.02); s(E.rg.gain, q.near ? q.near.k * 0.05 : 0, 0.1); if (q.near) s(E.r.frequency, 66 + q.near.v * 12.2);
   }
 
   // 画面を離れるとき：全部止める
