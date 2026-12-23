@@ -18,10 +18,14 @@
 
   const fontsReady = () => !document.fonts || document.fonts.check("40px 'Dela Gothic One'");
 
+  // 入口のタイトルと同じロゴと、モード名の文字（画像）
+  const pic = (src) => { const i = new Image(); i.src = src; return i; }, LOGO = pic("assets/title/logo.webp"), NAME = pic("assets/title/mode_battle.webp"), ready = (i) => i.complete && i.naturalWidth > 0;
+
   // ロゴは一度だけ画像にしておく（フォントが後から届いたら作り直す）
   function buildLogo() {
     const cv = document.createElement("canvas"); cv.width = 1000; cv.height = 330;
     const c = cv.getContext("2d");
+    if (!G.OLD && ready(LOGO)) { c.imageSmoothingQuality = "high"; c.drawImage(LOGO, 30, 4, 940, 940 * LOGO.naturalHeight / LOGO.naturalWidth); return cv; }
     ui.title(c, "激 突 四 駆", 470, 170, T.gold, 132, "center");
     // 「RE」のエンブレム（赤い斜めのプレート）
     c.save();
@@ -70,9 +74,9 @@
       if (G.hd2d.ambient) G.hd2d.ambient(ctx, t);
 
       // ロゴ（ふわっと現れる）＋光が横切るきらめき
-      const ok = fontsReady();
+      const ok = G.OLD ? fontsReady() : ready(LOGO);
       if (!logo || ok !== logoFontsOk) { logo = buildLogo(); logoFontsOk = ok; }
-      const a = Math.min(1, t / 40), ly = 120 - (1 - a) * 30;
+      const a = Math.min(1, t / 40), ly = (G.OLD ? 120 : 88) - (1 - a) * 30;
       ctx.save();
       ctx.globalAlpha = a;
       ctx.drawImage(logo, W / 2 - 500, ly);
@@ -92,7 +96,8 @@
         ctx.drawImage(shine, W / 2 - 500, ly);
         ctx.restore();
       }
-      ui.text(ctx, G.OLD ? "はしって、ぶつけて、ぬきさる！" : "バトルモード リメイク", W / 2, 470, T.text, 22, "center");
+      if (!G.OLD && ready(NAME)) { const w = 430, h = w * NAME.naturalHeight / NAME.naturalWidth; ctx.globalAlpha = a; ctx.drawImage(NAME, W / 2 - w / 2, 424, w, h); ctx.globalAlpha = 1; }
+      else ui.text(ctx, G.OLD ? "はしって、ぶつけて、ぬきさる！" : "バトルモード リメイク", W / 2, 470, T.text, 22, "center");
 
       // メニュー（ガラスのプレート。カーソルはすべって移動）
       const target = Y0 + idx * DY;
