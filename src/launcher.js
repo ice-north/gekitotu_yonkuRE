@@ -5,7 +5,7 @@
   function open(m) {
     if (gone) return; gone = true; try { localStorage.setItem("gekitotu.last", m); } catch (e) { /* 保存できなくても進める */ }
     if (!B) { location.href = FILE[m] + (m === "battle" ? location.search : ""); return; }
-    history.replaceState(null, "", "#" + m); const html = B[m]; document.open(); document.write(html); document.close();
+    history.replaceState(null, "", "#" + m); const html = B[m]; if (window.GAME && window.GAME.sound) window.GAME.sound.close(); document.open(); document.write(html); document.close();
   }
   // 前からあるリンク（古いモード・オンラインの招待）は、そのままバトル側へ渡す
   if (/[?&](old|room)=/.test(location.search) && location.hash !== "#mode") { if (B) open("battle"); else { gone = true; location.replace(FILE.battle + location.search); } return; }
@@ -20,13 +20,14 @@
     $("pB").textContent = t; $("pR").textContent = u;
   }
 
+  const snd = window.GAME.sound;
   // ===== 画面 =====
   const cards = [$("mBattle"), $("mRace")]; let screen = "title", sel = 0, seen = false; const tall = () => innerWidth <= innerHeight;
-  function pick(i) { sel = i; cards.forEach((c, k) => c.classList.toggle("on", k === i)); $("back").classList.toggle("on", i === 2); (cards[i] || $("back")).focus({ preventScroll: false }); }
-  function show(n) { screen = n; $("flash").style.opacity = 0; $("bg").style.filter = ""; $("title").hidden = n !== "title"; $("modes").hidden = n !== "modes"; if (n === "modes") { progress(); let l = "battle"; try { l = localStorage.getItem("gekitotu.last") || l; } catch (e) { /* 既定はバトル */ } pick(l === "race" ? 1 : 0); } else { $("title").focus(); play(!seen); seen = true; } }
-  function go(m) { if (gone || $("fade").className) return; $("fade").className = "on"; setTimeout(() => open(m), 240); }
+  function pick(i) { if (screen === "modes" && i !== sel) snd.se("cursor"); sel = i; cards.forEach((c, k) => c.classList.toggle("on", k === i)); $("back").classList.toggle("on", i === 2); (cards[i] || $("back")).focus({ preventScroll: false }); }
+  function show(n) { screen = n; snd.bgm("title"); $("flash").style.opacity = 0; $("bg").style.filter = ""; $("title").hidden = n !== "title"; $("modes").hidden = n !== "modes"; if (n === "modes") { progress(); let l = "battle"; try { l = localStorage.getItem("gekitotu.last") || l; } catch (e) { /* 既定はバトル */ } pick(l === "race" ? 1 : 0); } else { $("title").focus(); play(!seen); seen = true; } }
+  function go(m) { if (gone || $("fade").className) return; snd.se("ok"); $("fade").className = "on"; setTimeout(() => open(m), 240); }
   function act(k) {
-    if (screen === "title") { if (k === "ok") show("modes"); return; }
+    if (screen === "title") { if (k === "ok") { snd.se("ok"); show("modes"); } return; }
     if (k === "back") return show("title"); if (k === "ok") { if (sel === 2) show("title"); else go(sel ? "race" : "battle"); return; }
     if (sel === 2) { if (k === "up") pick(tall() ? 1 : 0); else if (k === "left" || k === "right") pick(k === "right" ? 1 : 0); return; }
     if (tall() ? k === "down" : k === "right") { if (sel === 0) pick(1); else if (tall()) pick(2); } else if (tall() ? k === "up" : k === "left") pick(0); else if (k === "down") pick(2);
@@ -45,7 +46,7 @@
   const out = (x) => 1 - (1 - Math.min(1, Math.max(0, x))) ** 3, at = (e, x, y, r, s) => { e.style.transform = `translate(${x.toFixed(2)}px,${y.toFixed(2)}px) translate(-50%,-50%) rotate(${r.toFixed(3)}deg) scale(${s.toFixed(4)})`; };
   function art(dt) {
     const a = T; T += dt; const passed = (q) => a < q && T >= q; if (T > AGAIN && !still) play(false);
-    if (passed(HIT)) { burst(150, 62); shake = 1; flash = first ? 0.95 : 0.4; } if (first && passed(SLAM)) { shake = 0.8; burst(40, 46); } if (first && passed(1.35)) $("push").className = "on";
+    if (passed(HIT)) { burst(150, 62); snd.se("boom", first ? 1.2 : 0.5); snd.se("parry", first ? 1 : 0.4); shake = 1; flash = first ? 0.95 : 0.4; } if (first && passed(SLAM)) { snd.se("strike", 1.4); shake = 0.8; burst(40, 46); } if (first && passed(1.35)) $("push").className = "on";
     shake *= Math.exp(-5.5 * dt); flash *= Math.exp(-7 * dt); if (flash < 0.004) flash = 0; $("flash").style.opacity = flash.toFixed(3);
     // 車：遠くから突っ込む（2回目からは少し下がって、もう一度）→ ぶつかって跳ね返り、押し合って小刻みに震える
     const inn = Math.max(0, 1 - Math.max(0, T) / HIT) ** 1.6, far = first ? 95 : 9 * out((T + 0.35) / 0.3), back = T < HIT ? 0 : Math.exp(-(T - HIT) * 5) * Math.sin(Math.min(3.14, (T - HIT) * 11)) * 3.2, w = T * 6.283, tr = still || T < HIT ? 0 : 0.12, dx = still ? 0 : Math.sin(T * 0.9) * 0.45, sx = (Math.sin(w * 13.1) + Math.sin(w * 7.7)) * shake * 1.1, sy = Math.sin(w * 11.3 + 1) * shake * 1.3, far2 = T < 0 ? 9 * out((T + 0.35) / 0.35) : far * inn;

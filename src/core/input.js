@@ -127,7 +127,7 @@
     rumble(k, ms) { if (!rumbleOn || device !== "pad") return; const t = Date.now(); if (t < rumbleAt && k < 0.9) return; rumbleAt = t + ms * 0.6; for (const p of pads()) { const v = p.vibrationActuator; if (v && v.playEffect) try { const r = v.playEffect("dual-rumble", { duration: ms, strongMagnitude: Math.min(1, k), weakMagnitude: Math.min(1, k * 0.7) }); if (r && r.catch) r.catch(() => {}); } catch (e) { /* 振動のないパッド */ } } },
     held(player, action) { return !!cur[player + action]; },
     pressed(player, action) { return !!cur[player + action] && !prev[player + action]; },
-    menu(action) { return !!cur["m" + action] && !prev["m" + action]; },
+    menu(action) { const on = !!cur["m" + action] && !prev["m" + action]; if (on && G.sound && G.scene) { const s = G.scene.current(); if (!(s && s.name === "battle" && G.currentBattle && (G.currentBattle.state === "play" ? !G.battlePaused() : G.currentBattle.overT < 90))) G.sound.se(action === "confirm" ? "ok" : "cursor"); } return on; },
     // 任意のキー（e.code）を押した瞬間
     keyPressed(code) { return !!curKeys[code] && !prevKeys[code]; },
     // ポーズ：Enter／Esc／パッドのSTART（アクセルのAボタンでは切り替わらない）

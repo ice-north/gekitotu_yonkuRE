@@ -13,17 +13,19 @@
   };
   const fmt = (t) => G.arenaView.fmt(t), pick = (n) => { const I = G.input; if (I.menu("up")) sel = (sel + n - 1) % n; if (I.menu("down")) sel = (sel + 1) % n; return I.menu("confirm"); };
   // stage 番目を始める。from＝こわした数の区切り、time＝そのステージで使った時間（続きから）
-  function begin(stage, from, score, time) { const p = G.session.players[0]; R = new G.Arena({ car: p.car, color: p.color, stage, from: from || 0, score: score || 0, time: time || 0 }); G.currentBattle = R; G.cam.reset(); G.fx.clear(); G.trails.init(); G.arenaView.reset(); G.input.takeLost(); paused = lostPad = false; sel = 0; rec = fast = false; }
+  function begin(stage, from, score, time) { const p = G.session.players[0]; R = new G.Arena({ car: p.car, color: p.color, stage, from: from || 0, score: score || 0, time: time || 0 }); G.currentBattle = R; R.snd = true; G.sound.stopSE("count"); G.sound.duck(1); G.sound.bgm(G.battleSong(stage), { again: true }); G.sound.se("count"); G.cam.reset(); G.fx.clear(); G.trails.init(); G.arenaView.reset(); G.input.takeLost(); paused = lostPad = false; sel = 0; rec = fast = false; }
   function finish() { G.battleSave.load(); const t = R.time + R.startTime, k = R.stage; rec = R.score > S.score; if (rec) S.score = R.score; run.gain = null; if (R.state === "win") { const c = G.session.players[0].car, had = S.won[c]; S.won[c] |= 1 << k; const cars = k + 1 > S.reach ? G.CAR_UNLOCK[k + 1] : [], cup = had !== 127 && S.won[c] === 127 ? c : -1; if (cars.length || cup >= 0) run.gain = { cars, cup, all: cup >= 0 && G.battleSave.trophies() === 26 }; S.reach = Math.max(S.reach, k + 1); fast = !S.times[k] || t < S.times[k]; if (fast) S.times[k] = t; run.time += t; } G.battleSave.save(); }
   G.battlePaused = () => paused;
+  // 曲：むてきの間だけ別の曲。勝ち負けが決まったら、それぞれの短い曲
+  function music() { G.sound.duck(paused ? 0.35 : 1); if (R.state === "play") G.sound.over(R.me.star > 0 ? "muteki" : null); else if (R.overT === 1) { G.sound.over(null); G.sound.bgm(R.state === "win" ? "clear" : "over", { once: true, again: true }); } if (R.overT === 61) G.sound.se("score"); }
   const rows = () => R.state === "win" ? (R.stage < N - 1 ? ["つぎの ステージへ", "マシンを かえて つぎへ", "おわる"] : ["エンディングへ"]) : [`つづきから（のこり ${G.ARENA.TOTAL - Math.floor(R.dead / 10) * 10}台・スコア0から）`, "この ステージの さいしょから", "タイトルへ"];
   G.scene.register("battle", {
     enter(p) { const c = G.session.carry; G.session.carry = null; run = c ? { time: c.time, cont: c.cont } : { time: 0, cont: p.stage > 0 }; begin(p.stage || 0, 0, c ? c.score : 0); },
     update() {
-      const I = G.input; if (I.takeLost() && R.state === "play" && !paused) { paused = lostPad = true; return; }
-      if (paused) { if (I.menu("cancel")) G.scene.go("title"); else if (I.pausePressed() || I.menu("confirm")) paused = lostPad = false; return; }
-      if (I.keyPressed("KeyG")) G.hd2d.toggle(); if (R.state === "play" && I.pausePressed()) { paused = true; return; }
-      R.update(); G.cam.update(); if (R.state === "play") return; if (R.overT === 60) finish(); if (R.overT < 90) return;
+      const I = G.input; if (I.takeLost() && R.state === "play" && !paused) { paused = lostPad = true; music(); return; }
+      if (paused) { if (I.menu("cancel")) G.scene.go("title"); else if (I.pausePressed() || I.menu("confirm")) { paused = lostPad = false; music(); } return; }
+      if (I.keyPressed("KeyG")) G.hd2d.toggle(); if (R.state === "play" && I.pausePressed()) { paused = true; music(); return; }
+      R.update(); G.cam.update(); music(); if (R.state === "play") return; if (R.overT === 60) finish(); if (R.overT < 90) return;
       if (!pick(rows().length)) return; const t = R.time + R.startTime;
       if (R.state === "win") { const st = R.stage, sc = R.score, a = sel, go = () => { if (st === N - 1) return G.scene.go("ending", { score: sc, time: run.time, cont: run.cont }); if (a === 2) return G.scene.go("title"); G.session.carry = { score: sc, time: run.time, cont: run.cont }; G.session.stage = st + 1; G.scene.go(a === 1 ? "carSelect" : "battle", { player: 0, stage: st + 1 }); }; if (run.gain) G.scene.go("gain", Object.assign({ next: go }, run.gain)); else go(); }
       else { run.cont = true; if (sel === 0) begin(R.stage, Math.floor(R.dead / 10) * 10, 0, t); else if (sel === 1) begin(R.stage); else G.scene.go("title"); }
@@ -46,7 +48,7 @@
   // ===== 手に入れたものの発表：新しいマシンとトロフィー =====
   let gn = null, gt = 0;
   G.scene.register("gain", {
-    enter(p) { gn = p; gt = 0; gn.step = p.cup >= 0 ? 0 : 1; if (gn.step === 0) G.fx.clear(); },
+    enter(p) { gn = p; gt = 0; G.sound.se("fanfare"); G.sound.bgm("bonus"); gn.step = p.cup >= 0 ? 0 : 1; if (gn.step === 0) G.fx.clear(); },
     update() { gt++; if (gt > 40 && (G.input.menu("confirm") || G.input.menu("cancel"))) { if (gn.step === 0 && gn.cars.length) { gn.step = 1; gt = 0; } else gn.next(); } },
     draw(ctx) {
       const W = G.W, k = Math.min(1, gt / 25), e = 1 - (1 - k) ** 3; ui.backdrop(ctx);
@@ -58,7 +60,7 @@
   // ===== トロフィー部屋 =====
   let ts = 0;
   G.scene.register("trophies", {
-    enter() { ts = G.CAR_ORDER.indexOf(G.battleSave.load().car); }, update() { const I = G.input, C = 9; if (I.menu("cancel") || I.menu("confirm")) return G.scene.go("title"); if (I.menu("left")) ts = (ts + 25) % 26; if (I.menu("right")) ts = (ts + 1) % 26; if (I.menu("up") && ts >= C) ts -= C; if (I.menu("down") && ts + C < 26) ts += C; },
+    enter() { G.sound.bgm("select"); ts = G.CAR_ORDER.indexOf(G.battleSave.load().car); }, update() { const I = G.input, C = 9; if (I.menu("cancel") || I.menu("confirm")) return G.scene.go("title"); if (I.menu("left")) ts = (ts + 25) % 26; if (I.menu("right")) ts = (ts + 1) % 26; if (I.menu("up") && ts >= C) ts -= C; if (I.menu("down") && ts + C < 26) ts += C; },
     draw(ctx) {
       const b = G.battleSave, n = b.trophies(); ui.backdrop(ctx); ui.header(ctx, "TROPHY"); G.drawTrophy(ctx, 470, 104, 4, n > 0); ui.text(ctx, `${n} / 26`, 510, 116, n ? G.UI.gold : "#a0a8c0", 30); ui.text(ctx, "おなじ マシンで 7つの ステージを ぜんぶ クリアすると もらえる", G.W / 2, 160, "#c0c8e0", 16, "center");
       for (let n = 0; n < 26; n++) { const i = G.CAR_ORDER[n], x = 84 + (n % 9) * 129 + (n >= 18 ? 64 : 0), y = 250 + Math.floor(n / 9) * 156, has = b.has(i), cup = b.trophy(i); ui.panel(ctx, x - 60, y - 66, 120, 146, n === ts ? { selected: true, accent: G.UI.gold } : { flat: true }); ctx.globalAlpha = has ? 1 : 0.16; if (!has) ctx.filter = "brightness(0.3)"; ui.carSprite(ctx, i, 1, x - (cup ? 20 : 0), y - 16, 1.6, 0); ctx.filter = "none"; ctx.globalAlpha = 1; if (cup) G.drawTrophy(ctx, x + 34, y - 16, 3.6, true); if (has) G.drawMarks(ctx, i, x, y + 58, 9, 14); else ui.text(ctx, "？", x, y - 4, "#8088a0", 30, "center"); }
@@ -68,14 +70,14 @@
   // ===== ステージ選び（行ったことのある所から始める） =====
   const maps = {}; function mini(i) { if (maps[i]) return maps[i]; const M = G.BATTLE_STAGES[i], c = document.createElement("canvas"); c.width = 256; c.height = 192; const x = c.getContext("2d"), f = (k, l) => { x.fillStyle = k; for (const q of l) x.fillRect(q[0] * 4, q[1] * 4, q[2] * 4, q[3] * 4); }, TH = M.theme; x.fillStyle = (TH[M.base] || ["#94d0ec"])[0]; x.fillRect(0, 0, 256, 192); for (const q of M.surf) { x.fillStyle = (TH[q[0]] || { offroad: ["#6a4a24"], ice: ["#a8dcf0"] }[q[0]])[0]; x.beginPath(); x.ellipse(q[1] * 4, q[2] * 4, q[3] * 4, q[4] * 4, 0, 0, 7); x.fill(); } f("#2c3038", M.belts); f("#2868b0", M.low); f(TH.wall[1], M.walls); f("#f0c040", M.doors); for (const g of M.gates) f("#80f0ff", [[g[0] - 1, g[1] - 1, 2, 2], [g[2] - 1, g[3] - 1, 2, 2]]); if (M.night) { x.fillStyle = "rgba(10,12,40,.5)"; x.fillRect(0, 0, 256, 192); } return maps[i] = c; }
   G.scene.register("stageSelect", {
-    enter() { sel = Math.min(N - 1, G.battleSave.load().reach); },
+    enter() { G.sound.bgm("select"); sel = Math.min(N - 1, G.battleSave.load().reach); },
     update() { const I = G.input, open = Math.min(N - 1, S.reach); if (I.menu("cancel")) return G.scene.go("title"); if (I.menu("left")) sel = Math.max(0, sel - 1); if (I.menu("right")) sel = Math.min(open, sel + 1); if (I.menu("up") && sel > 3) sel -= 4; if (I.menu("down") && sel + 4 <= open) sel += 4; if (I.menu("confirm")) { G.session.mode = "battle"; I.players = 1; G.session.stage = sel; Object.assign(G.session.players[0], { car: S.car, color: S.color }); G.scene.go("carSelect", { player: 0 }); } },
     draw(ctx) { ui.backdrop(ctx); ui.header(ctx, "STAGE SELECT"); G.BATTLE_STAGES.forEach((M, i) => { const x = 40 + (i % 4) * 284 + (i > 3 ? 142 : 0), y = i > 3 ? 470 : 110, on = i <= S.reach, s = i === sel; ui.panel(ctx, x, y, 268, 326, s ? { selected: true, accent: G.UI.gold } : { flat: true }); ctx.globalAlpha = on ? 1 : 0.25; ctx.imageSmoothingEnabled = false; ctx.drawImage(mini(i), x + 14, y + 16, 240, 180); ctx.globalAlpha = 1; if (S.won[S.car] >> i & 1) { ui.text(ctx, "★", x + 236, y + 228, G.UI.gold, 18, "center"); } ui.text(ctx, "STAGE " + (i + 1), x + 134, y + 226, s ? G.UI.gold : "#a0a8c0", 13, "center"); ui.text(ctx, on ? M.jp : "？？？", x + 134, y + 258, "#ffffff", 20, "center"); ui.text(ctx, !on ? "まだ 行けない" : S.times[i] ? "さいそく " + fmt(S.times[i]) : "まだ クリアしていない", x + 134, y + 292, S.times[i] ? "#7ce0a0" : "#a0a8c0", 14, "center"); }); if (S.won[S.car] && S.won[S.car] !== 127) ui.text(ctx, `${G.CARS[S.car].name} の トロフィーまで あと ${[0, 1, 2, 3, 4, 5, 6].filter(i => !(S.won[S.car] >> i & 1)).length}ステージ`, G.W / 2, 826, G.UI.gold, 17, "center"); ui.footer(ctx, "◀▶:えらぶ  Enter:けってい  ESC:もどる"); },
   });
   // ===== エンディング：全ステージの成績と、マシンたちの行進 =====
   let E = null, et = 0;
   G.scene.register("ending", {
-    enter(p) { E = p; et = 0; }, update() { et++; if (et > 120 && (G.input.menu("confirm") || G.input.menu("cancel"))) G.scene.go("title"); },
+    enter(p) { E = p; et = 0; G.sound.bgm("ending"); }, update() { et++; if (et > 120 && (G.input.menu("confirm") || G.input.menu("cancel"))) G.scene.go("title"); },
     draw(ctx) {
       const b = G.battleSave.load(), p = G.session.players[0]; ui.backdrop(ctx); ui.title(ctx, "ぜんぶの ステージを せいは！", G.W / 2, 130, G.UI.gold, 50, "center"); ui.text(ctx, E.cont ? "350台の ライバルを たおした。きみが いちばんだ！" : "350台の ライバルを いちども つまずかずに たおした。きみは でんせつだ！", G.W / 2, 178, "#ffffff", 21, "center");
       ui.showcase(ctx, p.car, p.color, G.W / 2, 330, 4.2); ui.panel(ctx, 330, 490, 540, 196, {}); [["スコア", String(E.score)], ["いちばんのスコア", String(b.score)], ["さいそくの 合計", b.times.every(Boolean) ? fmt(b.times.reduce((a, c) => a + c, 0)) : "-"]].forEach(([a, c], i) => { ui.text(ctx, a, 370, 536 + i * 52, "#b0b8d0", 20); ui.text(ctx, c, 830, 536 + i * 52, "#ffffff", 24, "right"); });

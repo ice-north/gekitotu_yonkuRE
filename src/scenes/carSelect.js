@@ -26,7 +26,7 @@
   }
 
   G.scene.register("carSelect", {
-    enter(p) { player = p.player || 0; colorMode = false; anim = 0; },
+    enter(p) { G.sound.duck(1); G.sound.bgm("select"); player = p.player || 0; colorMode = false; anim = 0; },
     update() {
       t++; anim++;
       const I = G.input, s = sel(), n = G.CARS.length;
@@ -43,7 +43,7 @@
       if (I.menu("down")) step(s, COLS);
       if (s.car !== before) anim = 0;
       if (deny > 0) deny--;
-      if (I.menu("confirm") && !open(s.car)) { deny = 40; return; }
+      if (I.menu("confirm") && !open(s.car)) { deny = 40; G.sound.se("no"); return; }
       if (I.menu("color")) { if (open(s.car)) colorMode = true; }
       else if (I.menu("confirm")) {
         // 2P対戦で同じマシンを選んだら色を変える

@@ -50,7 +50,7 @@
 
   G.scene.register("title", {
     enter() {
-      idx = 0; t = 0; menu(); G.fx.clear(); G.trails.init(); G.cam.reset(); newDemo();
+      G.sound.duck(1); G.sound.bgm("title"); idx = 0; t = 0; menu(); G.fx.clear(); G.trails.init(); G.cam.reset(); newDemo();
     },
     update() {
       t++;

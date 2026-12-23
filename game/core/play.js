@@ -68,7 +68,7 @@
   }
   function events() {
     for (const e of race.ev) {
-      const c = race.cars[e[1]], v = views[e[1]], k = e[0];
+      const c = race.cars[e[1]], v = views[e[1]], k = e[0]; if (!job.demo) G.raceSound.event(e, race, me, near);
       if (k === "car") carEvent(c, v, e[2]);
       else if (k === "go" && !job.demo) { $("count").textContent = "GO!"; goT = 0.8; }
       else if (k === "launch") { if (c === me) say("ロケットスタート！", 2); }
@@ -121,7 +121,7 @@
   function draw(a, dt) {
     race.cars.forEach((c, i) => views[i].update(c, a, dt)); rv.update(dt, views); { const p = view.root.position, f = 2.8 + me.speed * 0.1, l = Math.hypot(me.vx, me.vz) || 1; fx.U2.me.value.set(p.x, p.y, p.z); fx.U2.ah.value.set(p.x + me.vx / l * f, p.y, p.z + me.vz / l * f); } fx.update(dt); camera(dt); cuts(); world.tick(time, focus); world.fade(view.root.position, dt); if (V.breath && dt > 0) breath(dt);
     post.fin.uniforms.boost.value += ((me.boosting ? 1 : 0) - post.fin.uniforms.boost.value) * Math.min(1, 6 * dt);
-    paintTo(scene, cam); if (!job.demo) hud(dt);
+    paintTo(scene, cam); if (!job.demo) { hud(dt); if (!paused && dt > 0) G.raceSound.frame(dt, race, me); }
   }
   function paintTo(scene, cam) {
     if (Q.post) { R.toneMapping = T.NoToneMapping; R.outputColorSpace = T.LinearSRGBColorSpace; post.render(scene, cam); } else { R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.05; R.outputColorSpace = T.SRGBColorSpace; R.setRenderTarget(null); R.render(scene, cam); }
@@ -180,13 +180,16 @@
   $("cols").onclick = (e) => { const b = e.target.closest("button"); if (b) { cfg.color = b.dataset.c; save(); paint(); again(); } };
   for (const k in OPT) { const e = $("o_" + k); e.innerHTML = OPT[k].map(([v, t]) => `<button data-v="${v}">${t}</button>`).join(""); e.onclick = (ev) => { const b = ev.target.closest("button"); if (!b) return; cfg[k] = isNaN(b.dataset.v) ? b.dataset.v : +b.dataset.v; save(); paint(); if (k === "quality") setQuality(cfg.quality === "auto" ? "high" : cfg.quality); if (k === "level") again(); if (k === "rumble") { G.input3.setRumble(cfg.rumble); G.input3.rumble(1, 200); } focusOK = false; if (screen !== "hub") draw(1, 0); }; }
   function paint() { $("car").textContent = G.CAR_JP[cfg.car]; for (const k in OPT) for (const b of $("o_" + k).children) b.className = String(cfg[k]) === b.dataset.v ? "on" : ""; const cd = courseDef(), bt = cfg.best[cd.id]; for (const b of $("courses").children) { b.className = "v-" + G.COURSES3D.find(c => c.id === b.dataset.id).venue + (b.dataset.id === cd.id ? " on" : ""); b.setAttribute("aria-pressed", b.dataset.id === cd.id); } $("ctip").textContent = `${cd.name}：${cd.tip}　自己ベスト ${bt ? fmt(bt) : "まだありません"}`; for (const b of $("cols").children) b.className = b.dataset.c === cfg.color ? "on" : ""; }
+  // 音量：2本のゲームで共通（sound.js が覚える）
+  const VOL = [[0, "なし"], [3, "小"], [7, "中"], [10, "大"]]; function volume() { for (const k of ["bgm", "se"]) { const v = G.sound.set.mute ? 0 : G.sound.set[k], best = VOL.reduce((a, b) => Math.abs(b[0] - v) < Math.abs(a[0] - v) ? b : a)[0]; for (const b of $("o_" + k).children) b.className = +b.dataset.v === best ? "on" : ""; } }
+  for (const k of ["bgm", "se"]) { $("o_" + k).innerHTML = VOL.map(([v, t]) => `<button data-v="${v}">${t}</button>`).join(""); $("o_" + k).addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { G.sound.volume(k, +b.dataset.v); volume(); } }); } volume(); G.sound.onmute = volume;
   // ===== 画面の切り替え =====
   //   home=タイトル menu=クイックレース settings=設定 hub=キャリア pause=中断 res=結果 ""=走っている
   const SC = ["home", "menu", "settings", "hub", "pause", "res"]; let screen = "", back = "home";
   function show(n) {
     if (n === "settings") back = screen; const was = screen; screen = n; paused = !!n; for (const k of SC) $(k).hidden = k !== n; $("gear").hidden = !!n; $("p_msg").hidden = true; document.body.classList.toggle("inmenu", !!n && n !== "res" && n !== "pause"); G.input3.flush(); lastPad = null;
     if (n === "home") { $("tocar").textContent = G.career.has() ? "キャリアの続き" : "キャリアを始める"; begin("demo"); } else if (n === "menu") { paint(); if (was !== "settings") again(); } else if (n === "settings") paint(); else if (n === "hub") { document.body.classList.remove("demo"); G.hub.open(); }
-    if (!n) $("gl").focus(); else { const f = $(n).querySelector("[data-first]:not([hidden])") || $(n).querySelector("button:not([hidden])"); if (f && n !== "hub") f.focus({ preventScroll: true }); $(n).scrollTop = 0; }
+    G.raceSound.screen(n, tr.def.venue, !race.t || race.t < -3.3); if (!n) $("gl").focus(); else { const f = $(n).querySelector("[data-first]:not([hidden])") || $(n).querySelector("button:not([hidden])"); if (f && n !== "hub") f.focus({ preventScroll: true }); $(n).scrollTop = 0; }
   }
   const play = (m) => { begin(m); show(""); }, run = (o) => { start(o); show(""); }, redo = () => { if (job.l != null) run(G.career.event(job.l, job.e, seedN++)); else play(mode); }, quit = () => show(job.l != null ? "hub" : "menu");
   $("start").onclick = () => play("race"); $("solo").onclick = () => play("solo"); $("gear").onclick = () => show("pause"); $("again2").onclick = redo; $("nextc").onclick = () => { const i = G.COURSES3D.indexOf(courseDef()); cfg.course = G.COURSES3D[(i + 1) % G.COURSES3D.length].id; save(); play("race"); };

@@ -83,7 +83,7 @@
     const fit = (d) => type === "heavy" ? d.durability >= 7 : type === "fast" ? d.speed >= 8 : true; let car, g = 0; do { car = Math.floor(Math.random() * G.CARS.length); } while (car === me.carIdx || (!fit(G.CARS[car]) && g++ < 200));
     const c = G.createCar(car, (me.colorIdx + 1 + Math.floor(Math.random() * (G.BODY_COLORS.length - 1))) % G.BODY_COLORS.length, {}), k = { plain: [1, 1, 1], heavy: [1.7, 1.25, 0.86], fast: [0.75, 0.85, 1.13], runner: [0.8, 0.8, 1.02], boss: [2.4, 1.35, 1.05] }[type];
     Object.assign(c, { x: best.x, y: best.y, angle: Math.atan2(me.y - best.y, me.x - best.x), invincible: 0, boss, last, type, lv: Math.min(5, pw), tough: (1 + pw * 0.17) * k[0] * (last ? 1.9 : 1), power: (0.6 + pw * 0.1) * k[1], rubber: (0.85 + pw * 0.043) * k[2], brain: { back: 0, stuck: 0, born: this.time, sly: Math.min(0.95, 0.06 + pw * 0.16 + Math.random() * 0.3 + (boss ? 0.2 : 0)), plan: 0, flank: n % 2 === 0, slot: [1.9, -1.9, 2.7, -2.7][n % 4], side: Math.random() < 0.5 ? 1 : -1, seen: false } });
-    this.cars.push(c); this.made++; if (last) G.fx.banner("さいごの 1台！ 大将車だ！", G.FC.RED); else if (boss) G.fx.banner("つよい隊長車が あらわれた！", G.FC.RED);
+    this.cars.push(c); this.made++; if (last) this.se("warn"), G.fx.banner("さいごの 1台！ 大将車だ！", G.FC.RED); else if (boss) this.se("warn"), G.fx.banner("つよい隊長車が あらわれた！", G.FC.RED);
   };
 
   // ===== 敵の考え：見つけるまでは近づいてきて、見えたら体当たり。当てたらいったん離れて、また来る =====
@@ -129,22 +129,25 @@
       const mul = (c) => (c.star > 0 ? 3 : c.turbo > 0 ? 1.25 : 1) * (c.dashTime > 0 ? 1.45 : 1), str = (at, v) => mul(at) * at.power * (1 + at.attack * 0.07) / (1 + v.durability * 0.07) / v.tough, twist = (v, m) => { if (m > 7 && Math.abs(v.spin) < 0.1) v.spin += (Math.sign(Math.cos(v.angle) * ny - Math.sin(v.angle) * nx) || 1) * (v === b ? 1 : -1) * Math.min(0.24, m * 0.007); };
       if (!me) { for (const [v, at, k] of [[b, a, va], [a, b, vb]]) this.hurt(v, Math.min(26, k * 4 * str(at, v)), at, hx, hy); continue; }
       const en = me === a ? b : a, fe = me === a ? fb : fa, ve = me === a ? vb : va;                            // fe：敵が正面で来ているか  ve：敵が向かってくる速さ
-      if (guard) { const m = Math.max(11, cl * 10.5 * (fe > 0.6 ? 0.85 : 1.35)) * str(me, en); me.guardT = 14; twist(en, m); if (G.input) G.input.rumble(0.35 + cl * 0.08, 90); if (fe > 0.6 && this.time > (this.clangAt || 0)) { this.clangAt = this.time + 40; G.fx.text(hx, hy - 26, "ガキン！", "#e8f8ff"); G.fx.flash(hx, hy, 30); } this.hurt(en, Math.min(m, me.star > 0 ? 200 : 78), me, hx, hy); }
+      if (guard) { const m = Math.max(11, cl * 10.5 * (fe > 0.6 ? 0.85 : 1.35)) * str(me, en); me.guardT = 14; twist(en, m); this.se("hit", 0.5 + cl * 0.15); if (G.input) G.input.rumble(0.35 + cl * 0.08, 90); if (fe > 0.6 && this.time > (this.clangAt || 0)) { this.clangAt = this.time + 40; this.se("clang"); G.fx.text(hx, hy - 26, "ガキン！", "#e8f8ff"); G.fx.flash(hx, hy, 30); } this.hurt(en, Math.min(m, me.star > 0 ? 200 : 78), me, hx, hy); }
       else if (ve > 0.35) this.hurt(me, Math.min(18, (5 + ve * 3.2) * en.power * (en.dashTime > 0 ? 1.3 : 1) * (1 + en.attack * 0.03) / (1 + me.durability * 0.05)), en, hx, hy);
     }
   };
+  P.se = function (n, v) { if (this.snd) G.sound.se(n, v); };
   P.hurt = function (v, d, by, x, y, why) {
-    if (d < 1 || v.crashed > 0 || v.invincible > 0 || v.star > 0) return; if (v.human) { if (this.time < (v.safeAt || 0)) return; v.safeAt = this.time + 46; d = Math.min(d, 14); if (G.input) G.input.rumble(0.9, 180); }      // 自分は続けざまには減らない if (this.inView(v, 60)) { G.fx.damage(x, y - 12, d); if (d > 6) G.fx.debris(x, y, G.BODY_COLORS[v.colorIdx].color, d); if (d > 14) G.fx.flash(x, y, 26 + d * 0.5); if (d > 26 && (v.human || by && by.human)) this.hitStop = Math.max(this.hitStop, 4); }
+    if (d < 1 || v.crashed > 0 || v.invincible > 0 || v.star > 0) return; if (v.human) { if (this.time < (v.safeAt || 0)) return; v.safeAt = this.time + 46; d = Math.min(d, 14); if (G.input) G.input.rumble(0.9, 180); this.se("hurt"); }      // 自分は続けざまには減らない
+    if (this.inView(v, 60)) { G.fx.damage(x, y - 12, d); if (d > 6) G.fx.debris(x, y, G.BODY_COLORS[v.colorIdx].color, d); if (d > 14) G.fx.flash(x, y, 26 + d * 0.5); if (d > 26 && (v.human || by && by.human)) this.hitStop = Math.max(this.hitStop, 4); }
     G.battle.damage(this, v, d, by); if (v.crashed > 0) this.down(v, by, why);
   };
   P.down = function (v, by, why) {
     v.crashed = 46; if (v.human) { this.state = "lose"; this.overT = 0; return; }
-    this.dead++; const near = by && by.human; if (near || why === "bomb") { if (G.input) G.input.rumble(1, 260); this.combo = this.comboT > 0 ? this.combo + 1 : 1; this.comboT = 260; const p = (100 + Math.round(v.lv * 2) * 50) * (v.last ? 20 : v.boss ? 5 : v.type === "plain" ? 1 : 1.5) * this.combo; this.score += p; G.fx.text(v.x, v.y - 48, (this.combo > 1 ? this.combo + "れんぞく！ " : "") + "+" + p, G.FC.YELLOW); } else this.score += 50;
+    this.dead++; if (this.inView(v, 60)) this.se("destroy"); const near = by && by.human; if (near || why === "bomb") { if (G.input) G.input.rumble(1, 260); this.combo = this.comboT > 0 ? this.combo + 1 : 1; this.comboT = 260; const p = (100 + Math.round(v.lv * 2) * 50) * (v.last ? 20 : v.boss ? 5 : v.type === "plain" ? 1 : 1.5) * this.combo; this.score += p; G.fx.text(v.x, v.y - 48, (this.combo > 1 ? this.combo + "れんぞく！ " : "") + "+" + p, G.FC.YELLOW); } else this.score += 50;
     if (v.boss) { this.drop(v.x, v.y, "sus"); this.drop(v.x + 26, v.y, "star"); this.me.hp = Math.min(R.maxHp, this.me.hp + 25); } else if (v.type === "runner") this.drop(v.x, v.y, Math.random() < 0.6 ? "star" : "bomb"); else if (Math.random() < 0.34) this.drop(v.x, v.y, ["sus", "sus", "turbo", "turbo", "star", "bomb"][Math.random() * 6 | 0]);
     if (this.dead >= A.TOTAL) { this.state = "win"; this.overT = 0; G.fx.screenFlash(0.8); } else if (this.left % 10 === 0) G.fx.banner(`のこり ${this.left}台！`, G.FC.CYAN); this.nextIn = Math.max(this.nextIn, 50);
   };
   P.drop = function (x, y, kind) { for (const [a, b] of [[0, 0], [-40, 0], [40, 0], [0, 40], [0, -40], [80, 0], [-80, 0], [0, 80], [0, -80]]) if (!this.track.isSolid(x + a, y + b) && !this.track.lavaAt(x + a, y + b)) { x += a; y += b; break; } this.drops.push({ x, y, kind, t: 900 }); };
   P.take = function (k) {
+    this.se("item"); if (k === "bomb") this.se("destroy", 1.4);
     const m = this.me, I = G.ITEMS[k]; G.fx.boxBreak(m.x, m.y, I.color); G.fx.text(m.x, m.y - 40, k === "bomb" ? "ぜんめつボム！" : I.jp + "！", I.color);
     if (k === "sus") m.hp = Math.min(R.maxHp, m.hp + 35); else if (k === "turbo") m.turbo = 330; else if (k === "star") m.star = 330;
     else if (k === "bomb") { G.fx.screenFlash(0.7); G.cam.shake(9); for (const e of this.enemies()) if (this.inView(e, 20)) { e.invincible = 0; this.hurt(e, e.boss ? 55 : 999, m, e.x, e.y, "bomb"); } }
@@ -157,12 +160,12 @@
       if (c.crashed > 0) continue; const b = M.belts.length && t.belt(c); if (b) { c.x += b[4] * 1.15; c.y += b[5] * 1.15; t.resolveWall(c); }
       if (t.lavaAt(c.x, c.y) && !(c.star > 0) && c.invincible <= 0) {
         if (this.time % 6 === 0) { G.fx.wallSparks(c.x, c.y); G.bump(c, (Math.random() - 0.5) * 3, 0, 1.5); }
-        if (c.human) { c.hp -= 0.13; c.uiBurn = this.time; if (c.hp <= 0) { c.safeAt = 0; c.hp = 0.1; this.hurt(c, 5, null, c.x, c.y); } }
+        if (c.human) { c.hp -= 0.13; c.uiBurn = this.time; if (this.time % 20 === 0) this.se("burn"); if (c.hp <= 0) { c.safeAt = 0; c.hp = 0.1; this.hurt(c, 5, null, c.x, c.y); } }
         else { if (!(c.burnAt > this.time)) { c.burnAt = this.time + 30; const by = this.time - c.lastHitTime < 200 ? c.lastHitBy : null; if (by && by.human && !c.fell) { c.fell = true; G.fx.text(c.x, c.y - 34, "ようがんへ！", "#ffb040"); } this.hurt(c, 26 / Math.sqrt(c.tough), by, c.x, c.y); } }
       } else c.fell = false;
-      if (c.warpCd > 0) c.warpCd--; else for (const g of M.gates) for (const [a, e] of [[0, 2], [2, 0]]) if (Math.hypot(c.x - px(g[a]), c.y - px(g[a + 1])) < 20 && !this.cars.some(o => o !== c && o.crashed <= 0 && Math.hypot(o.x - px(g[e]), o.y - px(g[e + 1])) < 30)) { c.x = px(g[e]); c.y = px(g[e + 1]); c.warpCd = 90; c.warped = this.time; G.fx.landRing(c.x, c.y, 1.5); G.fx.sparkle(c.x, c.y, "#80f0ff"); if (c.human) G.fx.screenFlash(0.35); break; }
+      if (c.warpCd > 0) c.warpCd--; else for (const g of M.gates) for (const [a, e] of [[0, 2], [2, 0]]) if (Math.hypot(c.x - px(g[a]), c.y - px(g[a + 1])) < 20 && !this.cars.some(o => o !== c && o.crashed <= 0 && Math.hypot(o.x - px(g[e]), o.y - px(g[e + 1])) < 30)) { c.x = px(g[e]); c.y = px(g[e + 1]); c.warpCd = 90; c.warped = this.time; G.fx.landRing(c.x, c.y, 1.5); G.fx.sparkle(c.x, c.y, "#80f0ff"); if (c.human) { G.fx.screenFlash(0.35); this.se("warp"); } break; }
     }
-    for (const r of t.rocks) if (r.hay && r.broken && !r.puff) { r.puff = 1; G.fx.debris(r.x, r.y, "#e8c860", 30); } else if (!r.broken) r.puff = 0;
+    for (const r of t.rocks) if (r.hay && r.broken && !r.puff) { r.puff = 1; G.fx.debris(r.x, r.y, "#e8c860", 30); if (this.inView(r, 20)) this.se("destroy", 0.5); } else if (!r.broken) r.puff = 0;
   };
 
   P.update = function () {
@@ -170,7 +173,7 @@
     if (this.state === "play") { if (this.time % 12 === 0 && me.crashed <= 0) flow(t, me.x, me.y, this.map); if (this.nextIn > 0) this.nextIn--; else if (this.made < A.TOTAL && this.cars.length - 1 < A.ACTIVE) { this.spawn(); this.nextIn = 34; } if (--this.itemIn <= 0) { this.itemIn = 1100; for (let k = 0; k < 30; k++) { const i = 2 + Math.random() * (W - 4), j = 2 + Math.random() * (H - 4); if (!t.isSolid(px(i), px(j)) && !t.lavaAt(px(i), px(j)) && !t.rocks.some(r => Math.hypot(r.x - px(i), r.y - px(j)) < 40)) { this.drops.push({ x: px(i), y: px(j), kind: ["sus", "turbo", "star", "bomb"][Math.random() * 4 | 0], t: 1500 }); break; } } } }
     else this.overT++;
     if (this.comboT > 0) this.comboT--; if (this.auto) this.auto(me, this); else me.pad = G.input.battle();
-    for (const c of this.cars) { if (c.crashed > 0) { c.crashed--; continue; } if (c.brain && this.countdown <= 0) this.think(c); if (c === me) { stepMe(c, this); continue; } if (this.countdown <= 0) G.tryDash(c); G.stepCar(c, this);
+    for (const c of this.cars) { if (c.crashed > 0) { c.crashed--; continue; } if (c.brain && this.countdown <= 0) this.think(c); if (c === me) { const d0 = c.dashTime, b0 = this.brk, v0 = c.speed; stepMe(c, this); if (c.dashTime > d0) this.se("dash"); this.brk = !!(c.pad && c.pad.brake); if (this.brk && !b0 && v0 > 1) this.se("brake"); if (c.wallHit > 1.2) this.se("wall", c.wallHit * 0.25); continue; } if (this.countdown <= 0) G.tryDash(c); G.stepCar(c, this);
       // はじかれて壁に当たると、追加のダメージ
       if (c.wallHit > 1.5 && this.time - c.lastHitTime < 45 && !(c.slamAt > this.time)) { c.slamAt = this.time + 40; this.hurt(c, Math.min(34, c.wallHit * 8) / c.tough, c.lastHitBy, c.x, c.y); if (c.crashed <= 0 && this.inView(c)) G.fx.text(c.x, c.y - 30, "ガン！", "#ffffff"); } }
     this.gimmicks(); this.collide(); const iv = me.invincible; me.invincible = Math.max(1, iv); G.battle.hazards(this); me.invincible = iv; me.spin = 0;      // 岩に当たっても自分は減らない
