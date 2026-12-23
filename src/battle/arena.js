@@ -19,7 +19,7 @@
       surface(c) { if (c.air > 0) return "air"; for (const q of MAP.surf) if (inS(q, c.x, c.y)) return q[0] === "lava" ? "offroad" : q[0]; return MAP.base; },
       belt(c) { for (const b of MAP.belts) if (c.x > px(b[0]) && c.x < px(b[0] + b[2]) && c.y > px(b[1]) && c.y < px(b[1] + b[3])) return b; return null; },
       // 扉：7秒ごとに開けたり閉めたり。車がいる間は閉まらない
-      doors(time, cars) { for (const b of blocks) if (b.door) { const want = (time + b.ph) % 520 < 300, busy = cars.some(c => c.crashed <= 0 && c.x > b.x - 16 && c.x < b.x + b.w + 16 && c.y > b.y - 16 && c.y < b.y + b.h + 16); b.open = Math.max(0, Math.min(1, b.open + (want ? 0.05 : busy ? 0 : -0.05))); const on = b.open < 0.5; if (on !== b.on) { b.on = on; for (let j = b.y / T; j < (b.y + b.h) / T; j++) for (let i = b.x / T; i < (b.x + b.w) / T; i++) solid[j * W + i] = on ? 3 : 0; } } },
+      doors(time, cars) { for (const b of blocks) if (b.door) { const want = (time + b.ph) % 520 < 300, busy = cars.some(c => c.crashed <= 0 && c.x > b.x - 16 && c.x < b.x + b.w + 16 && c.y > b.y - 16 && c.y < b.y + b.h + 16); b.open = Math.max(0, Math.min(1, b.open + (want ? 0.05 : busy ? 0 : -0.05))); const on = b.open < 0.5; if (on !== b.on) { b.on = on; if (this.ondoor) this.ondoor(b); for (let j = b.y / T; j < (b.y + b.h) / T; j++) for (let i = b.x / T; i < (b.x + b.w) / T; i++) solid[j * W + i] = on ? 3 : 0; } } },
       locate: () => ({ jump: false, bumps: false }), dir: () => 0, level: () => 0, sameLane: () => true,
       isSolid: (x, y) => { const i = Math.floor(x / T), j = Math.floor(y / T); return i < 0 || j < 0 || i >= W || j >= H || solid[j * W + i] > 0; }, hides: (x, y) => solid[Math.floor(y / T) * W + Math.floor(x / T)] % 2 === 1,
       // 壁：いちばん近い面から押し出す。壁へ向かっていた速さを返す
@@ -203,7 +203,7 @@
 
   // ステージの仕掛け：ベルト・溶岩・ワープゲート・扉
   P.gimmicks = function () {
-    const t = this.track, M = this.map0; if (M.doors.length) t.doors(this.time, this.cars);
+    const t = this.track, M = this.map0; if (M.doors.length) { t.ondoor = this.time > 20 ? (b) => { if (this.inView({ x: b.x + b.w / 2, y: b.y + b.h / 2 }, 0)) this.se("door"); } : null; t.doors(this.time, this.cars); }
     for (const c of this.cars) {
       if (c.crashed > 0) continue; const b = M.belts.length && t.belt(c); if (b) { c.x += b[4] * 1.15; c.y += b[5] * 1.15; t.resolveWall(c); }
       if (t.lavaAt(c.x, c.y) && !(c.star > 0) && c.invincible <= 0) {
@@ -226,7 +226,7 @@
       if (c.wallHit > 1.5 && this.time - c.lastHitTime < 45 && !(c.slamAt > this.time)) { c.slamAt = this.time + 40; this.hurt(c, Math.min(34, c.wallHit * 8) / c.tough, c.lastHitBy, c.x, c.y); if (c.crashed <= 0 && this.inView(c)) G.fx.text(c.x, c.y - 30, "ガン！", "#ffffff"); } }
     this.gimmicks(); if (this.countdown <= 0) this.smash(); this.collide(); const iv = me.invincible; me.invincible = Math.max(1, iv); G.battle.hazards(this); me.invincible = iv; me.spin = 0;      // 岩に当たっても自分は減らない
     for (const c of this.cars) if (c.crashed > R.respawnDelay - 2) this.down(c, c.lastHitBy);   // 岩に当たってこわれた車
-    for (const q of this.pits) { if (q.wait > 0) q.wait--; else if (me.crashed <= 0 && me.hp < R.maxHp - 1 && Math.hypot(q.x - me.x, q.y - me.y) < 27) { const h = Math.min(this.pitR[1], R.maxHp - me.hp); me.hp += h; q.wait = this.pitR[2] * 60; this.se("item"); G.fx.text(q.x, q.y - 40, "しゅうり！ +" + Math.round(h), "#5cf09a"); G.fx.sparkle(q.x, q.y, "#80ffb0"); G.fx.landRing(q.x, q.y, 1.4); } }
+    for (const q of this.pits) { if (q.wait > 0) q.wait--; else if (me.crashed <= 0 && me.hp < R.maxHp - 1 && Math.hypot(q.x - me.x, q.y - me.y) < 27) { const h = Math.min(this.pitR[1], R.maxHp - me.hp); me.hp += h; q.wait = this.pitR[2] * 60; this.se("item"); this.se("repair"); G.fx.text(q.x, q.y - 40, "しゅうり！ +" + Math.round(h), "#5cf09a"); G.fx.sparkle(q.x, q.y, "#80ffb0"); G.fx.landRing(q.x, q.y, 1.4); } }
     if (me.crashed <= 0) for (const o of this.drops) if (Math.hypot(o.x - me.x, o.y - me.y) < 27) { o.t = 0; this.take(o.kind); } for (const o of this.drops) o.t--; this.drops = this.drops.filter(o => o.t > 0);
     this.cars = this.cars.filter(c => c === me || c.crashed > 0 || c.hp > 0); this.cars = this.cars.filter(c => c === me || !(c.hp <= 0 && c.crashed <= 1)); if (me.hp <= 0) me.crashed = Math.max(me.crashed, 2);
     for (const c of this.cars) { if (c.turbo > 0 || c.star > 0 || c.dashTime > 0) { if (this.time % 3 === 0) c.ghosts.push({ x: c.x, y: c.y, z: 0, angle: c.angle, life: 12, star: c.star > 0, hue: this.time * 12 }); } for (const g of c.ghosts) g.life--; c.ghosts = c.ghosts.filter(g => g.life > 0); }

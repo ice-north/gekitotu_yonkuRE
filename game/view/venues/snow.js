@@ -1,6 +1,6 @@
 // game/view/venues/snow.js - 雪の広場（朝）。降る雪、かまくら、もみの木、氷のアーチ
 (function (G) {
-  G.VENUES.snow = {
+  G.VENUES.snow = { wind: 0.3,
     jp: "雪の広場", sky: "#c3d6e8", sun: "#ffe7cf", sunI: 2.5, hemi: ["#cfe0f5", "#a9b8cc", 0.8], dir: [-0.7, 0.86, 0.3], fog: [44, 135], env3: ["#b4c8dc", "#fff0dc", "#c8d6e4"], dust: 0.97, breath: true,
     ground: ["#d6e1ec", "#e4ecf4", "#c6d5e3"], isle: ["#eef3f8", "#9ccbe2"], grass: 0, grain: 0.9, side: "#8a6a48", post: "#6d4e33", skid: [0.22, 0.32, 0.46],
     pipe: ["#f6f8fb", "#d2302c", "#2f62b8", "#2a3140"],

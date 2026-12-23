@@ -15,7 +15,7 @@
             gl_FragColor = vec4(mix(c, fogC, smoothstep(50., 165., d)), 1.);
             #include <tonemapping_fragment>
             #include <colorspace_fragment>
-          }` })); m.position.set((x0 + x1) / 2, -0.42, U.s.value + 6 - 75); root.add(m); tick.push(t => { U.t.value = t; });
+          }` })); m.position.set((x0 + x1) / 2, -0.42, U.s.value + 6 - 75); root.add(m); tick.push(t => { U.t.value = t; }); k.sea((x, z) => z - shore(tr, x, z0));
   };
   G.VENUES.beach = {
     jp: "海辺", sky: "#f0b48c", sun: "#ffc88a", sunI: 3.3, hemi: ["#f3c9b0", "#8f7a6e", 1.05], dir: [-0.95, 0.74, -0.28], fog: [50, 165], env3: ["#e0a890", "#ffd9a0", "#a08a68"], dust: 1.02,

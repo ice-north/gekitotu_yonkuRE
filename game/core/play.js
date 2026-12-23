@@ -151,10 +151,10 @@
   function ahead() { const p = view.root.position, f = 2.8 + me.speed * 0.1, l = Math.hypot(me.vx, me.vz) || 1; fx.U2.me.value.set(p.x, p.y, p.z); fx.U2.ah.value.set(p.x + me.vx / l * f, p.y, p.z + me.vz / l * f); }
   function draw(a, dt) {
     race.cars.forEach((c, i) => views[i].update(c, a, dt)); rv.update(dt, views); if (gview) { G.ghost.at(ghost.data, race.t, GC); gview.root.visible = race.t < ghost.t + 1; gview.update(GC, 1, dt); }
-    if (duo) { fx.update(dt); world.tick(time, focus); world.fade(view.root.position, dt, slot[1].view.root.position); const p = panes(); for (const i of [0, 1]) { swap(i); ahead(); camera(dt); cuts(p[i]); bst += ((me.boosting ? 1 : 0) - bst) * Math.min(1, 6 * dt); post.fin.uniforms.boost.value = bst; paintTo(scene, cam, p[i]); } swap(0); R.setScissorTest(false); hud2(dt, p); if (!paused && dt > 0) G.raceSound.frame(dt, race, me); return; }
+    if (duo) { fx.update(dt); world.tick(time, focus); world.fade(view.root.position, dt, slot[1].view.root.position); const p = panes(); for (const i of [0, 1]) { swap(i); ahead(); camera(dt); cuts(p[i]); bst += ((me.boosting ? 1 : 0) - bst) * Math.min(1, 6 * dt); post.fin.uniforms.boost.value = bst; paintTo(scene, cam, p[i]); } swap(0); R.setScissorTest(false); hud2(dt, p); if (!paused && dt > 0) G.raceSound.frame(dt, race, me, world); return; }
     ahead(); fx.update(dt); camera(dt); cuts(); world.tick(time, focus); world.fade(view.root.position, dt); if (V.breath && dt > 0) breath(dt);
     post.fin.uniforms.boost.value += ((me.boosting ? 1 : 0) - post.fin.uniforms.boost.value) * Math.min(1, 6 * dt);
-    paintTo(scene, cam); if (!job.demo) { hud(dt); if (!paused && dt > 0) G.raceSound.frame(dt, race, me); }
+    paintTo(scene, cam); if (!job.demo) { hud(dt); if (!paused && dt > 0) G.raceSound.frame(dt, race, me, world); }
   }
   function paintTo(scene, cam, vp) {
     post.fin.uniforms.tilt.value = (cam === camA || cam === camB) && !job.demo ? 0.28 : 0.6;      // 走っているあいだは、先の道が見えるようにぼかしを弱める

@@ -133,7 +133,9 @@
     const beside = (s, sd, off) => { const lat = sd * (tr.lerpAt(tr.half, s) + tr.runoff + off), p = tr.at(s, lat), [b, d] = nearest(p.x, p.z); p.free = d - tr.half[b] - tr.runoff; p.y = landY(p.x, p.z); return p; };
     // 固定カメラ（+z 側の上から見る）で、高さ H・半幅 w の物が道を隠さないか
     const clear = (x, z, H, w) => { for (let i = 0; i < tr.N; i++) { const e = tr.half[i] + tr.runoff, dx = Math.abs(tr.x[i] - x), dz = z - tr.z[i]; if (dx < w + e && dz > -e && dz - w - e * Math.sqrt(Math.max(0, 1 - (Math.max(0, dx - w) / e) ** 2)) < H * 0.84) return false; } return true; };
-    const kit = { T, tr, V, root, r, box, group, person, beside, clear, nearest, landY, hills, noise, tick, geo, C, D, SH, x0, x1, z0, z1, lit };
+    // 会場の音：場所のある音（sound）と、その場で起きた音（cue）。鳴らすのは core/raceSound.js
+    const sounds = [], cues = [];
+    const kit = { sound: (k, x, z, r, v) => sounds.push({ k, x, z, r, v }), sea: (line) => sounds.push({ k: "wave", line, r: 62 }), cue: (n, v) => { if (cues.length < 8) cues.push([n, v]); }, T, tr, V, root, r, box, group, person, beside, clear, nearest, landY, hills, noise, tick, geo, C, D, SH, x0, x1, z0, z1, lit };
     // 光る箱：明かり・ネオン・提灯。tw(i, t) を渡すと、明るさが変わる
     kit.glow = (list, tw) => { if (!list.length) return null; const m = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshBasicMaterial(), list.length), c = new T.Color(), cs = list.map(b => C(b[0]).multiplyScalar(b[8] || 1.6)); D.rotation.order = "YXZ"; list.forEach((b, i) => { D.position.set(b[1], b[2], b[3]); D.scale.set(b[4], b[5], b[6]); D.rotation.set(0, b[7] || 0, 0); D.updateMatrix(); m.setMatrixAt(i, D.matrix); m.setColorAt(i, cs[i]); }); m.frustumCulled = false; root.add(m); if (tw) tick.push(t => { for (let i = 0; i < list.length; i++) m.setColorAt(i, c.copy(cs[i]).multiplyScalar(tw(i, t))); m.instanceColor.needsUpdate = true; }); return m; };
     // 文字の看板：全部を1枚の絵に並べて、1回で描く
@@ -186,6 +188,6 @@
     // 自分の車が橋の下にいるあいだ（カメラから見て橋に隠れるあいだ）、橋を透かす
     const fade = (p0, dt, p1) => { for (const b of spans) { const m = b.g.children[0].material; let hide = false; for (const p of p1 ? [p0, p1] : [p0]) { const dx = p.x - b.x, dz = p.z - b.z; hide = hide || Math.abs(dx * b.tx + dz * b.tz) < b.reach && Math.abs(dx * b.tz - dz * b.tx) < b.w; } b.o += ((hide ? 0.22 : 1) - b.o) * Math.min(1, 10 * dt); const t = b.o < 0.985; if (m.transparent !== t) { m.transparent = t; m.needsUpdate = true; } m.opacity = t ? b.o : 1; m.depthWrite = !t; } for (const b of bridges) { let hide = false; for (const p of p1 ? [p0, p1] : [p0]) for (let i = b.a; i <= b.b && !hide; i++) { const k = i % N, dy = tr.y[k] - p.y; if (dy < 1.6) continue; const dx = Math.abs(tr.x[k] - p.x), dz = tr.z[k] - p.z, w = tr.half[k] + tr.runoff + 1; if (dx < w + 1 && dz > -w && dz < w + dy * 0.9) { const e = Math.max(0, Math.min(dy * 0.9, dz)); hide = Math.hypot(dx, dz - e) < w; } } b.o += ((hide ? 0.2 : 1) - b.o) * Math.min(1, 9 * dt); for (const m of b.mats) { const t = b.o < 0.985; if (m.transparent !== t) { m.transparent = t; m.needsUpdate = true; } m.opacity = t ? b.o : 1; m.depthWrite = !t || b.o > 0.6; } } };
     const dispose = () => { root.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); for (const m of o.material ? [].concat(o.material) : []) { if (m.map) m.map.dispose(); m.dispose(); } }); if (root.parent) root.parent.remove(root); };
-    return { root, V, blades, bridges, heads: kit.heads || [], tick: (t, f) => tick.forEach(q => q(t, f)), fade, dispose, landY };
+    return { root, V, sounds, cues, blades, bridges, heads: kit.heads || [], tick: (t, f) => tick.forEach(q => q(t, f)), fade, dispose, landY };
   };
 })(window.GAME);
