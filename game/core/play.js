@@ -244,6 +244,8 @@
   // 音量：2本のゲームで共通（sound.js が覚える）
   const VOL = [[0, "なし"], [3, "小"], [7, "中"], [10, "大"]]; function volume() { for (const k of ["bgm", "se"]) { const v = G.sound.set.mute ? 0 : G.sound.set[k], best = VOL.reduce((a, b) => Math.abs(b[0] - v) < Math.abs(a[0] - v) ? b : a)[0]; for (const b of $("o_" + k).children) b.className = +b.dataset.v === best ? "on" : ""; } }
   for (const k of ["bgm", "se"]) { $("o_" + k).innerHTML = VOL.map(([v, t]) => `<button data-v="${v}">${t}</button>`).join(""); $("o_" + k).addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { G.sound.volume(k, +b.dataset.v); volume(); } }); } volume(); G.sound.onmute = volume;
+  // レースの効果音の味つけ
+  { const e = $("o_rs"), pt = () => { for (const b of e.children) b.className = b.dataset.v === G.raceSound.style ? "on" : ""; }; e.innerHTML = [["rc", "本物のRC風"], ["arcade", "ド派手"], ["soft", "ひかえめ"]].map(([v, t]) => `<button data-v="${v}">${t}</button>`).join(""); e.addEventListener("click", (ev) => { const b = ev.target.closest("button"); if (!b) return; G.raceSound.setStyle(b.dataset.v); pt(); setTimeout(() => G.sound.se("strike", 0.9), 250); }); pt(); }
   // ===== 画面の切り替え =====
   //   home=タイトル menu=クイックレース settings=設定 hub=キャリア pause=中断 res=結果 ""=走っている
   const SC = ["home", "menu", "duo", "settings", "hub", "pause", "res"]; let screen = "", back = "home";

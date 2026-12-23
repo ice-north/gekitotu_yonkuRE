@@ -10,10 +10,12 @@
   //   3つめは切り分け：at=始まり（秒） len=長さ（秒） r=高さ vary=鳴らすたびに高さを少し変える幅
   const SE = {
     count: ["3.2.1 Start", 0.55], cursor: ["cursor movement", 0.8], ok: ["score", 0.36], hit: ["collision1", 1], hurt: ["collision2", 1], wall: ["clash", 0.6], destroy: ["Object Destruction", 1], item: ["Item Obtained", 0.36], brake: ["brake", 0.75], score: ["score display", 0.5], fanfare: ["bonus stage clear", 0.4],
-    // レース
-    beep: ["3.2.1 Start", 0.55, { len: 0.3 }], go: ["3.2.1 Start", 0.55, { at: 2, len: 1.2 }], bump: ["collision1", 0.9, { vary: 0.12 }], strike: ["collision2", 1, { vary: 0.08 }], parry: ["clash", 1, { r: 1.12 }], boom: ["Object Destruction", 1, { r: 0.86 }], smash: ["Object Destruction", 0.42, { r: 1.35, vary: 0.12 }], lap: ["score", 0.36, { r: 1.12 }],
+    // レースで使うのは、合図・決定・カーソルだけ。ほかは game/core/raceKit.js が作る
+    beep: ["3.2.1 Start", 0.55, { len: 0.3 }], go: ["3.2.1 Start", 0.55, { at: 2, len: 1.2 }],
   };
   G.battleSong = (stage) => ["st1", "st2", "st3", "st4", "st2", "st3", "st4"][stage] || "st1";
+  // レースの曲：ここの名前で BGM/ に置く。会場の曲が無ければ race（全会場で共通）、それも無ければオリジナルの曲
+  const RACE_BGM = { hub: "race_menu", garden: "garden", gym: "gym", beach: "beach", snow: "snow", room: "room", site: "site", roof: "roof", festival: "festival", win: "win", goal: "goal" };
   const LOOP_AT = 168, CROSS = 2.5;                 // 手元の曲は3分で小さくなって終わるので、その前に頭と重ねてつなぐ
 
   // ===== 音量（0〜10）と消音。2本のゲームで共通 =====
@@ -38,7 +40,17 @@
   const url = (dir, f) => IN && dir === "SE" && IN[f] ? "data:audio/mpeg;base64," + IN[f] : (dir + "/" + f + ".mp3").split("/").map(p => p === ".." ? p : encodeURIComponent(p)).join("/"), gone = {}, box = {};
   // フォルダごと無いときに、1つずつ探しに行かないように、最初の1つで確かめる
   const probe = (dir, f) => box[dir] = box[dir] || new Promise(ok => { const a = new Audio(); a.preload = "metadata"; a.onloadedmetadata = () => ok(true); a.onerror = () => ok(false); a.src = url(dir, f); });
-  const hasBGM = () => probe("BGM", BGM.title[0]), hasSE = () => IN ? Promise.resolve(true) : probe("SE", SE.cursor[0]), hasTune = (f) => f[0].startsWith("../SE/") ? hasSE() : hasBGM(); let seOK = false;
+  const hasSE = () => IN ? Promise.resolve(true) : probe("SE", SE.cursor[0]); let seOK = false;
+  // 曲のファイルを探す：BGM/ に決まった名前（拡張子は mp3・m4a・ogg・wav）で置いてあれば、それを使う。レースの会場の曲が無いときは race を使う
+  //   自分用の1ファイル版（tools/bundle.cjs --bgm）では、window.GK_BGM に入っている { "garden.mp3": { d: base64, g: 音量 } }
+  const EXT = ["mp3", "m4a", "ogg", "wav"], MB = window.GK_BGM || null, found = {}, blobs = {}, try1 = (src) => new Promise(ok => { const a = new Audio(); a.preload = "metadata"; a.onloadedmetadata = () => ok(true); a.onerror = () => ok(false); a.src = src; });
+  const inBlob = (n) => blobs[n] = blobs[n] || (() => { const b = atob(MB[n].d), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return URL.createObjectURL(new Blob([u], { type: { mp3: "audio/mpeg", m4a: "audio/mp4", ogg: "audio/ogg", wav: "audio/wav" }[n.split(".").pop()] })); })();
+  function find(name) {
+    return found[name] = found[name] || (async () => {
+      const f = BGM[name], q = RACE_BGM[name], list = []; if (f) { if (f[0].startsWith("../SE/")) return await hasSE() ? { src: url("SE", f[0].slice(6)), g: f[1] } : null; list.push([f[0], f[1], LOOP_AT]); } if (q) { list.push([q, 0.32]); if (name !== "hub" && name !== "win" && name !== "goal") list.push(["race", 0.32]); }
+      for (const [n, g, at] of list) for (const x of EXT) { const k = n + "." + x; if (MB ? MB[k] : await try1("BGM/" + encodeURIComponent(k))) return { src: MB ? inBlob(k) : "BGM/" + encodeURIComponent(k), g: MB && MB[k].g || g, at }; } return null;
+    })();
+  }
 
   // ===== 曲 =====
   const made = new Map(), song = (n) => { if (!made.has(n)) { made.set(n, G.renderSong(n)); if (made.size > 5) made.delete(made.keys().next().value); } return made.get(n); };
@@ -47,12 +59,12 @@
   function Tune(name, once, then) { this.name = name; this.once = !!once; this.then = then; this.v = 0; this.to = 1; this.pos = 0; this.wait = true; this.els = []; this.dead = false; }
   Tune.prototype = {
     async start() {
-      if (!live || this.dead || this.busy) return; this.busy = true; this.wait = false; const f = BGM[this.name]; this.file = !!f && !gone[this.name] && await hasTune(f); if (this.dead) return;
-      if (this.file) { const a = this.els[0] = this.mk(); a.currentTime = this.pos; try { await a.play(); note("曲", this.name, "手元"); } catch (e) { this.els = []; this.busy = false; if (gone[this.name]) { return this.start(); } this.wait = true; return; } if (this.dead) { a.pause(); return; } }
+      if (!live || this.dead || this.busy) return; this.busy = true; this.wait = false; this.h = await find(this.name); this.file = !!this.h; if (this.dead) return;
+      if (this.file) { const a = this.els[0] = this.mk(); a.currentTime = this.pos; try { await a.play(); note("曲", this.name, "手元"); } catch (e) { this.els = []; this.busy = false; if (e.name !== "NotAllowedError" && e.name !== "AbortError") { found[this.name] = Promise.resolve(null); return this.start(); } this.wait = true; return; } if (this.dead) { a.pause(); return; } }
       else { const c = ctx(); if (!c) return; let b; try { b = await song(this.name); } catch (e) { note("曲を作れない", this.name, e.message); return; } if (this.dead) return; const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.loop = !this.once; s.playbackRate.value = rate; s.connect(g); g.connect(bgBus); g.gain.value = 0; this.src = s; this.g = g; this.at = c.currentTime; s.start(0, this.pos % b.duration); if (this.once) s.onended = () => this.end(); note("曲", this.name, "合成"); }
       this.busy = false; if (this.once) this.v = 1; if (this.held) this.hold();
     },
-    mk() { const f = BGM[this.name], a = new Audio(f[0].startsWith("../SE/") ? url("SE", f[0].slice(6)) : url("BGM", f[0])); a.preload = "auto"; a.volume = 0; a.onerror = () => { gone[this.name] = true; }; if (this.once) a.onended = () => this.end(); return a; },
+    mk() { const a = new Audio(this.h.src); a.preload = "auto"; a.volume = 0; if (this.once) a.onended = () => this.end(); return a; },
     end() { if (this.dead) return; this.kill(); if (now === this) now = null; if (this.then) this.then(); },
     // 途中で止める／続きから
     hold() { this.held = true; if (this.file && this.els[0]) { this.pos = this.els[0].currentTime; this.els.forEach(a => a.pause()); this.els.length = 1; } else if (this.src) { this.pos += (C.currentTime - this.at) * this.src.playbackRate.value; this.src.onended = null; this.src.stop(); this.src = null; } },
@@ -61,7 +73,7 @@
     tick(dt) {
       this.v += (this.to - this.v) * Math.min(1, dt * (this.to > this.v ? 9 : 6)); if (this.to === 0 && this.v < 0.02) { this.kill(); return; }
       const m = this.v * vol("bgm") * duck;
-      if (this.file) { const a = this.els[0]; if (!a) return; if (Math.abs(a.playbackRate - rate) > 0.01) a.playbackRate += (rate - a.playbackRate) * 0.2; if (!this.once && !this.els[1] && a.currentTime > LOOP_AT) { const b = this.els[1] = this.mk(); b.play().catch(() => {}); } let k = 1; if (this.els[1]) { k = Math.max(0, 1 - (a.currentTime - LOOP_AT) / CROSS); this.els[1].volume = Math.min(1, m * BGM[this.name][1] * Math.sqrt(1 - k)); } a.volume = Math.min(1, m * BGM[this.name][1] * Math.sqrt(k)); if (k <= 0) { a.pause(); this.els.shift(); } }
+      if (this.file) { const a = this.els[0]; if (!a) return; if (Math.abs(a.playbackRate - rate) > 0.01) a.playbackRate += (rate - a.playbackRate) * 0.2; const L = this.h.at && this.h.at < a.duration ? this.h.at : a.duration > 0 ? Math.max(1, a.duration - 0.45) : 1e9, X = this.h.at === L ? CROSS : 0.35; if (!this.once && !this.els[1] && a.currentTime > L) { const b = this.els[1] = this.mk(); b.play().catch(() => {}); } let k = 1; if (this.els[1]) { k = Math.max(0, 1 - (a.ended ? X : a.currentTime - L) / X); this.els[1].volume = Math.min(1, m * this.h.g * Math.sqrt(1 - k)); } a.volume = Math.min(1, m * this.h.g * Math.sqrt(k)); if (k <= 0) { a.pause(); this.els.shift(); } }
       else if (this.g) { this.g.gain.setTargetAtTime(m * 0.42, C.currentTime, 0.03); if (this.src && !this.once) this.src.playbackRate.setTargetAtTime(rate, C.currentTime, 0.2); }
     },
   };
@@ -101,8 +113,11 @@
   const UP = { count: 1.6, beep: 1.6, go: 1.4, cursor: 3.3, ok: 2.0, no: 1.5, hit: 4.2, hurt: 3.1, wall: 3.2, clang: 3.3, destroy: 1.9, item: 2.4, brake: 8.3, score: 2.0, dash: 3.1, fanfare: 2.2, warp: 2.5, warn: 2.4, burn: 5.0, bump: 6.8, tackle: 5.5, strike: 2.7, parry: 2.5, land: 2.0, jump: 3.0, pad: 3.0, boom: 1.8, spin: 2.2, charge: 4.0, lap: 2.2, use: 4.0, noise: 2.7, smash: 4.0, glass: 3, can: 3, paper: 3, wood: 1.7, pop: 3, snow: 3, soft: 3, whistle: 1.8, burst: 1.15, taiko: 1.1, rim: 6, backup: 2, tick: 12, repair: 2.5, door: 2.5, flare: 2, down: 2.0, respawn: 2.0 };
   // 同じ音が一度に重なりすぎないようにする間隔（秒）
   const GAP = { hit: 0.05, hurt: 0.08, wall: 0.12, destroy: 0.04, brake: 0.3, bump: 0.06, strike: 0.06, land: 0.1, smash: 0.05, burn: 0.3, clang: 0.2, boom: 0.06, door: 0.3, flare: 0.4, burst: 0.15 }, lastAt = {}, pool = {};
-  function se(name, v) {
+  let kit = null;      // レース用の音の作り手（raceKit.js）。入っていれば、そこにある音はそちらで鳴らす
+  const io = () => live && ctx() && C.state === "running" ? { C, bus: seBus, nbuf } : null;
+  function se(name, v, pan) {
     v = v == null ? 1 : Math.max(0, Math.min(1.5, v)); if (!live || v < 0.04 || !vol("se")) return; const t = performance.now() / 1000; if (t - (lastAt[name] || -9) < (GAP[name] || 0.02)) return; lastAt[name] = t;
+    if (kit && kit.has(name)) { const q = io(); if (q) { kit.play(q, name, v, pan || 0); note("音", name, kit.name); } return; }
     const f = SE[name], o = f && f[2] || {}, rt = (o.r || 1) * (1 + (Math.random() * 2 - 1) * (o.vary || 0));
     if (f && buf[f[0]] && C.state === "running") { const n = C.createBufferSource(), g = C.createGain(), t0 = C.currentTime; n.buffer = buf[f[0]]; n.playbackRate.value = rt; g.gain.value = f[1] * 1.6 * v; n.connect(g); g.connect(seBus); n.start(t0, o.at || 0); if (o.len) { g.gain.setValueAtTime(f[1] * 1.6 * v, t0 + o.len - 0.03); g.gain.linearRampToValueAtTime(0, t0 + o.len); n.stop(t0 + o.len + 0.02); } (held[name] = held[name] || []).push(n); n.onended = () => { held[name] = held[name].filter(q => q !== n); }; note("音", name, "手元"); return; }
     if (f && !IN && seOK && !gone["se" + name]) {
@@ -123,6 +138,7 @@
   }
   //  { v: 速さ, thr, boost, air, slip: 0〜1, grind: 0〜1, surf, near: { v: 速さ, k: 近さ0〜1 } }   null＝止める
   function engine(q) {
+    if (kit) { const i = q ? io() : null; engineT = i ? performance.now() : 0; if (i || !q) kit.engine(i, q); return; }
     if (!q) { engineT = 0; if (E) E.bus.gain.setTargetAtTime(0, C.currentTime, 0.05); return; } if (!live || !ctx() || C.state !== "running") return; E = E || mkEngine(); engineT = performance.now(); const t = C.currentTime, s = (p, v, k) => p.setTargetAtTime(v, t, k || 0.04), f = 62 + q.v * 13 * (q.air ? 1.16 : 1) * (q.boost ? 1.12 : 1);
     s(E.bus.gain, 1); s(E.o[0].frequency, f); s(E.o[1].frequency, f * 2.01); s(E.o[2].frequency, f * 4.03); s(E.lp.frequency, 500 + q.v * 75 + (q.thr ? 500 : 0) + (q.boost ? 1500 : 0)); const soft = { grass: 1.3, sand: 1.3, mud: 1.5, deep: 1.1, snow: 0.8, dirt: 1, wood: 0.7, carpet: 0.45, asphalt: 0.7, ice: 0.35, tatami: 0.5, concrete: 0.7, stone: 1.15, steel: 0.85 }[q.surf] || 1;
     s(E.road.v.gain, q.air ? 0 : Math.min(1, q.v / 20) * 0.22 * soft); s(E.road.b.frequency, 260 + q.v * 45); s(E.skid.v.gain, q.air ? 0 : q.slip * (/asphalt|wood|concrete|steel|stone/.test(q.surf) ? 0.3 : 0.17)); s(E.skid.b.frequency, /asphalt|wood|concrete|steel|stone/.test(q.surf) ? 1900 : 900); s(E.grind.v.gain, q.grind * 0.3 * (0.6 + Math.random() * 0.8), 0.02); s(E.rg.gain, q.near ? q.near.k * 0.05 : 0, 0.1); if (q.near) s(E.r.frequency, 66 + q.near.v * 12.2);
@@ -148,7 +164,7 @@
   G.sound = {
     close,
     bgm, over: overlay, se, stopSE, engine, amb, duck(k) { duck = k; }, rate(k) { rate = k; }, stop() { bgm(null); engine(null); amb(null); }, get set() { return set; }, log, get now() { return now && !now.dead ? now.name : null; }, playing: () => [now, over, ...old].filter(q => q && !q.dead && !q.held && !q.wait && q.to > 0).map(q => q.name),
-    volume(k, v) { set[k] = Math.max(0, Math.min(10, v)); set.mute = false; save(); }, mute() { set.mute = !set.mute; save(); if (G.sound.onmute) G.sound.onmute(set.mute); }, local: () => Promise.all([hasBGM(), hasSE()]), FX: Object.keys(FX), FILES: SE, wake,
+    volume(k, v) { set[k] = Math.max(0, Math.min(10, v)); set.mute = false; save(); }, mute() { set.mute = !set.mute; save(); if (G.sound.onmute) G.sound.onmute(set.mute); }, local: () => Promise.all([find("title").then(q => !!q), hasSE()]), find, FX: Object.keys(FX), FILES: SE, useKit(k) { if (kit) kit.engine(null); kit = k; engineT = 0; }, get kit() { return kit; }, wake,
   };
   addEventListener("keydown", (e) => { if (e.code === "KeyM" && !e.repeat && !/INPUT|TEXTAREA/.test((e.target || {}).tagName || "")) G.sound.mute(); });
 })(window.GAME = window.GAME || {});

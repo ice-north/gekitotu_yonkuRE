@@ -1,14 +1,23 @@
 // game/core/raceSound.js - レースの音。起きたこと（race.ev）と画面の切り替えを、sound.js の音につなぐ
 (function (G) {
   const S = G.sound; let grind = 0, count = 9, last = "", brk = false, beat = 0, bt = 0; const MAT = { ramune: "glass", marble: "glass", can: "can", cola: "can", helmet: "soft", cone: "soft", eraser: "soft", ball: "soft", cup: "paper", carton: "paper", pencil: "wood", block: "wood", barrier: "wood", balloon: "pop", snowman: "snow" };
-  // near(c) … 自分からの近さ 0〜1。遠くの出来事ほど小さく鳴らす
+  // near(c) … 自分からの近さ 0〜1。遠くの出来事ほど小さく鳴らす。gap＝同じ種類の音を続けて鳴らさない間隔（秒）
+  const at = {}, once = (k, gap, t) => { if (t - (at[k] == null ? -9 : at[k]) < gap && t >= at[k]) return false; at[k] = t; return true; };
   function event(e, race, me, near) {
-    const k = e[0], c = race.cars[e[1]], o = race.cars[e[2]], p2 = this.p2; if (p2 && (c === p2 || o === p2) && c !== me && o !== me) me = p2; const mine = c === me || o === me, far = c ? c === me ? 1 : near(c) * 0.6 : 0.4, two = mine ? 1 : far;
-    if (k === "car") { const q = e[2]; if (q === "takeoff") { if (c === me && c.speed > 6 && c.vy > 2) S.se("jump"); } else if (q === "pad") S.se("pad", far); else if (q === "drift") { if (c === me) S.se("brake"); } else if (q === "driftEnd") { if (c === me && c.driftLen > 9) S.se("charge"); } else if (q[0] === "land") { if (q[1] > 2.5) S.se("land", Math.min(1.2, q[1] / 8) * far); } else if (q[0] === "wall") { S.se("bump", Math.min(1, 0.25 + q[1] * 0.08) * far); if (c === me) grind = Math.max(grind, 0.12); } }
-    else if (k === "go") S.se("go"); else if (k === "launch") { if (c === me) S.se("pad"); } else if (k === "tackle") S.se("tackle", far); else if (k === "bump") S.se("bump", Math.min(1.2, 0.3 + e[3] * 0.12) * two); else if (k === "clash") S.se("bump", 0.7 * two); else if (k === "grind" || k === "rub") { if (mine) grind = 0.16; }
-    else if (k === "strike") S.se("strike", 0.7 * two); else if (k === "parry") S.se("parry", two); else if (k === "win") S.se("strike", 1.2 * two); else if (k === "ko") { S.se("boom", c === me ? 1.2 : Math.max(0.25, near(c))); if (o === me) S.se("lap"); } else if (k === "spin") S.se("spin", far); else if (k === "block") S.se("bump", far);
-    else if (k === "crate") { S.se("smash", far); if (c === me && e[2]) S.se("item"); } else if (k === "use") S.se(e[2] === "noise" ? "noise" : e[2] === "cell" ? "pad" : e[2] === "tape" ? "charge" : "use", far); else if (k === "jam") { if (c === me) S.se("noise"); } else if (k === "trap") S.se("down", far); else if (k === "prop") S.se(MAT[e[2].kind] || "smash", far * 0.8); else if (k === "pop") S.se("smash", 0.3); else if (k === "respawn") { if (c === me) S.se("respawn"); }
-    else if (k === "lap") { if (c === me && e[2] < race.laps) S.se("lap"); } else if (k === "finish") { if (c === me) { S.bgm(e[2] === 0 ? "win" : "goal", { once: true }); if (e[2] === 0) S.se("fanfare"); } }
+    const k = e[0], c = race.cars[e[1]], o = race.cars[e[2]], p2 = this.p2, T = race.t, H = S.kit ? S.kit.hit : 2.2; if (p2 && (c === p2 || o === p2) && c !== me && o !== me) me = p2;
+    const mine = c === me || o === me, far = c ? c === me ? 1 : near(c) * 0.45 : 0.3, two = mine ? 1 : far, src = c === me && o && o.x != null ? o : c, pan = src && src !== me && src.x != null ? (src.x - me.x) / 16 : 0, se = (n, v) => S.se(n, v == null ? 1 : v, pan);
+    if (k === "car") {
+      const q = e[2], my = c === me; if (q === "takeoff") { if (my && c.speed > 6 && c.vy > 2) se("jump", 0.9); } else if (q === "pad") se("pad", far); else if (q === "drift") { if (my) se("brake"); } else if (q === "driftEnd") { if (my && c.driftLen > 9) se("charge"); }
+      else if (q[0] === "land") { const p = Math.min(1.2, q[1] / 9); if (q[1] > 4.2 && (my || p * far > 0.3) && once(my ? "land" : "land2", my ? 0.3 : 0.7, T)) se("land", p * far); }
+      else if (q[0] === "wall") { if (q[1] > H + 0.6 && (my || q[1] * far > 2.5) && once(my ? "wall" : "wall2", my ? 0.4 : 0.9, T)) se("wall", Math.min(1.1, 0.25 + q[1] * 0.08) * far); if (my) grind = Math.max(grind, 0.12); }
+    }
+    else if (k === "go") S.se("go"); else if (k === "launch") { if (c === me) se("pad"); } else if (k === "tackle") se("tackle", far);
+    // 軽い当たりは鳴らさず、せり合いは続いて鳴るこすれ音（grind）にまかせる
+    else if (k === "bump") { if (mine) grind = Math.max(grind, 0.14); if (e[3] > (mine ? H : H + 1.5) && once(mine ? "bump" : "bump2", mine ? 0.45 : 1, T)) se("bump", Math.min(1.2, 0.35 + e[3] * 0.1) * two); }
+    else if (k === "clash" || k === "grind" || k === "rub") { if (mine) grind = 0.16; }
+    else if (k === "strike") { if (mine || once("st2", 0.6, T)) se("strike", 0.75 * two); } else if (k === "parry") se("parry", two); else if (k === "win") se("strike", 1.15 * two); else if (k === "ko") { se("boom", c === me ? 1.15 : Math.max(0.22, near(c))); if (o === me) S.se("lap"); } else if (k === "spin") se("spin", far); else if (k === "block") se("bump", far);
+    else if (k === "crate") { se("smash", far * 0.9); if (c === me && e[2]) S.se("item"); } else if (k === "use") se(e[2] === "noise" ? "noise" : e[2] === "cell" ? "pad" : e[2] === "tape" ? "charge" : "use", far); else if (k === "jam") { if (c === me) S.se("noise"); } else if (k === "trap") se("down", far); else if (k === "prop") se(MAT[e[2].kind] || "smash", far * 0.8); else if (k === "pop") S.se("smash", 0.3); else if (k === "respawn") { if (c === me) S.se("respawn"); }
+    else if (k === "lap") { if (c === me && e[2] < race.laps) S.se("lap"); } else if (k === "finish") { if (c === me) S.bgm(e[2] === 0 ? "win" : "goal", { once: true }); }
   }
   // 走っている間、毎コマ
   function frame(dt, race, me, world) {
@@ -32,5 +41,7 @@
   }
   // メニューのボタン
   document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("button")) S.se("ok"); }); let foc = null; document.addEventListener("focusin", (e) => { if (e.target.tagName === "BUTTON" && foc && foc !== e.target && document.body.classList.contains("inmenu")) S.se("cursor"); foc = e.target; });
-  G.raceSound = { event, frame, screen };
+  const KEY = "gekitotu.raceSound"; let style = "rc"; try { const q = localStorage.getItem(KEY); if (G.RACE_SOUND.includes(q)) style = q; } catch (e) { /* 既定 */ }
+  function setStyle(n, keep) { style = n; S.useKit(G.makeRaceKit(n)); if (!keep) try { localStorage.setItem(KEY, n); } catch (e) { /* 覚えられなくても鳴る */ } } setStyle(style, true);
+  G.raceSound = { event, frame, screen, setStyle, get style() { return style; } };
 })(window.GAME);
