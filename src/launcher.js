@@ -21,20 +21,48 @@
   }
 
   // ===== 画面 =====
-  const cards = [$("mBattle"), $("mRace")]; let screen = "title", sel = 0, idle = 0, mid = 50; const tall = () => innerWidth <= innerHeight;
+  const cards = [$("mBattle"), $("mRace")]; let screen = "title", sel = 0, seen = false; const tall = () => innerWidth <= innerHeight;
   function pick(i) { sel = i; cards.forEach((c, k) => c.classList.toggle("on", k === i)); $("back").classList.toggle("on", i === 2); (cards[i] || $("back")).focus({ preventScroll: false }); }
-  function show(n) { screen = n; idle = 0; $("title").hidden = n !== "title"; $("modes").hidden = n !== "modes"; if (n === "modes") { progress(); let l = "battle"; try { l = localStorage.getItem("gekitotu.last") || l; } catch (e) { /* 既定はバトル */ } pick(l === "race" ? 1 : 0); } else $("title").focus(); }
+  function show(n) { screen = n; $("flash").style.opacity = 0; $("bg").style.filter = ""; $("title").hidden = n !== "title"; $("modes").hidden = n !== "modes"; if (n === "modes") { progress(); let l = "battle"; try { l = localStorage.getItem("gekitotu.last") || l; } catch (e) { /* 既定はバトル */ } pick(l === "race" ? 1 : 0); } else { $("title").focus(); play(!seen); seen = true; } }
   function go(m) { if (gone || $("fade").className) return; $("fade").className = "on"; setTimeout(() => open(m), 240); }
   function act(k) {
-    idle = 0; if (screen === "title") { if (k === "ok") show("modes"); return; }
+    if (screen === "title") { if (k === "ok") show("modes"); return; }
     if (k === "back") return show("title"); if (k === "ok") { if (sel === 2) show("title"); else go(sel ? "race" : "battle"); return; }
     if (sel === 2) { if (k === "up") pick(tall() ? 1 : 0); else if (k === "left" || k === "right") pick(k === "right" ? 1 : 0); return; }
     if (tall() ? k === "down" : k === "right") { if (sel === 0) pick(1); else if (tall()) pick(2); } else if (tall() ? k === "up" : k === "left") pick(0); else if (k === "down") pick(2);
   }
   $("title").addEventListener("click", () => act("ok")); $("back").addEventListener("click", () => show("title")); cards.forEach((c, i) => c.addEventListener("click", () => { pick(i); go(c.dataset.go); }));
   const KEYS = { Enter: "ok", " ": "ok", z: "ok", Z: "ok", Escape: "back", Backspace: "back", x: "back", X: "back", ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" };
-  addEventListener("keydown", (e) => { const k = KEYS[e.key]; if (k) { e.preventDefault(); if (!e.repeat) act(k); } }); addEventListener("pointermove", () => { idle = 0; });
-  for (let i = 0; i < 14; i++) { const s = document.createElement("i"), a = i / 14 * 6.28 + 0.2, r = 90 + (i * 53) % 120; s.style.setProperty("--x", Math.cos(a) * r + "px"); s.style.setProperty("--y", Math.sin(a) * r + "px"); if (i % 3 === 0) s.style.background = "#fff"; $("spark").append(s); }
+  addEventListener("keydown", (e) => { const k = KEYS[e.key]; if (k) { e.preventDefault(); if (!e.repeat) act(k); } });
+
+  // ===== タイトルの絵：2台が飛び込んで激突 → ロゴが叩きつけられる。そのまま置いておくと、ときどきもう一度ぶつかる =====
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches, cx = $("fx").getContext("2d"), HIT = 0.42, SLAM = 0.78, AGAIN = 9; let T = 0, first = true, shake = 0, flash = 0, W = 0, H = 0, U = 1, IX = 0, IY = 0; const bits = [], lines = [];
+  function size() { const d = Math.min(1.5, devicePixelRatio || 1), c = $("fx"), q = getComputedStyle(document.documentElement), v = (n) => parseFloat(q.getPropertyValue(n)); W = innerWidth; H = innerHeight; c.width = W * d; c.height = H * d; cx.setTransform(d, 0, 0, d, 0, 0); U = tall() ? W / 100 : Math.min(W / 100, H * 0.0178); IX = W / 2 + v("--ix") * U; IY = H * (tall() ? 0.47 : 0.5) + v("--iy") * U; }
+  addEventListener("resize", size); size();
+  const COL = ["#fff6d0", "#ffd84a", "#ff9a28", "#ff5a1c"], rnd = Math.random;
+  function burst(n, pow) { for (let i = 0; i < n; i++) { const a = rnd() * 6.283, v = (0.25 + rnd() ** 2) * pow * U, k = rnd(); bits.push({ x: IX, y: IY, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.8 - 14 * U, t: 0, l: 0.45 + rnd() * 0.9, s: (k < 0.3 ? 0.7 + rnd() * 0.9 : 0.16 + rnd() * 0.22) * U, chip: k < 0.3, r: rnd() * 6, w: rnd() * 12 - 6, c: k < 0.3 ? (rnd() < 0.4 ? "#d5201a" : rnd() < 0.5 ? "#e9ecf4" : "#1c4fa8") : COL[rnd() * 4 | 0] }); } }
+  function play(all) { T = all ? 0 : -0.35; first = all; bits.length = 0; $("push").className = all ? "" : "on"; if (still) { T = 5; $("push").className = "on"; } }
+  const out = (x) => 1 - (1 - Math.min(1, Math.max(0, x))) ** 3, at = (e, x, y, r, s) => { e.style.transform = `translate(${x.toFixed(2)}px,${y.toFixed(2)}px) translate(-50%,-50%) rotate(${r.toFixed(3)}deg) scale(${s.toFixed(4)})`; };
+  function art(dt) {
+    const a = T; T += dt; const passed = (q) => a < q && T >= q; if (T > AGAIN && !still) play(false);
+    if (passed(HIT)) { burst(150, 62); shake = 1; flash = first ? 0.95 : 0.4; } if (first && passed(SLAM)) { shake = 0.8; burst(40, 46); } if (first && passed(1.35)) $("push").className = "on";
+    shake *= Math.exp(-5.5 * dt); flash *= Math.exp(-7 * dt); if (flash < 0.004) flash = 0; $("flash").style.opacity = flash.toFixed(3);
+    // 車：遠くから突っ込む（2回目からは少し下がって、もう一度）→ ぶつかって跳ね返り、押し合って小刻みに震える
+    const inn = Math.max(0, 1 - Math.max(0, T) / HIT) ** 1.6, far = first ? 95 : 9 * out((T + 0.35) / 0.3), back = T < HIT ? 0 : Math.exp(-(T - HIT) * 5) * Math.sin(Math.min(3.14, (T - HIT) * 11)) * 3.2, w = T * 6.283, tr = still || T < HIT ? 0 : 0.12, dx = still ? 0 : Math.sin(T * 0.9) * 0.45, sx = (Math.sin(w * 13.1) + Math.sin(w * 7.7)) * shake * 1.1, sy = Math.sin(w * 11.3 + 1) * shake * 1.3, far2 = T < 0 ? 9 * out((T + 0.35) / 0.35) : far * inn;
+    at($("hero"), (-far2 - back + dx + sx + Math.sin(w * 9) * tr) * U, (far2 * 0.12 + sy + Math.sin(w * 7.3) * tr) * U, -back * 0.7 + Math.sin(T * 1.3) * 0.25, 1 + back * 0.006);
+    at($("rival"), (far2 + back * 1.3 - dx + sx + Math.sin(w * 8.1 + 2) * tr) * U, (-far2 * 0.4 - back * 0.9 + sy + Math.sin(w * 6.7) * tr) * U, back * 1.1 + Math.sin(T * 1.1 + 1) * 0.3, 1);
+    const L = first ? (T - SLAM + 0.16) / 0.16 : 1, z = L < 1 ? 1 + (1 - Math.max(0, L)) * 2.4 : 1 + 0.035 * Math.exp(-(T - SLAM) * 9) * Math.cos((T - SLAM) * 40) * (first ? 1 : 0); $("logo").style.opacity = L <= 0 ? 0 : Math.min(1, L * 1.4); at($("logo"), sx * 0.7 * U, sy * 0.7 * U, 0, z);
+    $("bg").style.transform = `translate(${(-sx * 0.8 * U).toFixed(1)}px,${(-sy * 0.8 * U).toFixed(1)}px) scale(${(1.02 + shake * 0.05 + 0.012 * Math.sin(T * 0.7)).toFixed(4)})`; $("bg").style.filter = first && T < HIT ? "brightness(.28)" : "";
+    cx.clearRect(0, 0, W, H); if (still) return; const R = Math.hypot(W, H) * 0.62;
+    // 中心から流れる光のすじ
+    if (lines.length < 34) lines.push({ a: rnd() * 6.283, d: rnd() * 0.5 + 0.2, v: 0.7 + rnd() * 1.1, w: rnd() }); cx.lineCap = "butt";
+    for (const l of lines) { l.d += l.v * dt * (0.4 + l.d) * (1 + shake * 2); if (l.d > 1.15) { l.d = 0.22 + rnd() * 0.15; l.a = rnd() * 6.283; } const r0 = l.d * R, r1 = r0 + (0.06 + l.v * 0.09) * R * l.d, c = Math.cos(l.a), q = Math.sin(l.a); cx.globalAlpha = Math.min(1, (l.d - 0.2) * 1.8) * 0.34; cx.strokeStyle = c > 0.1 ? "#a9c8ff" : "#ffc58a"; cx.lineWidth = (0.08 + l.w * 0.2) * U; cx.beginPath(); cx.moveTo(IX + c * r0, IY + q * r0); cx.lineTo(IX + c * r1, IY + q * r1); cx.stroke(); }
+    // 衝撃の輪、火花、飛び散るボクセルのかけら
+    const k = (T - HIT) / 0.5; if (k > 0 && k < 1) { cx.globalAlpha = (1 - k) * 0.8; cx.strokeStyle = "#fff3c8"; cx.lineWidth = (1 - k) * 2.4 * U; cx.beginPath(); cx.ellipse(IX, IY, out(k) * 52 * U, out(k) * 30 * U, -0.12, 0, 6.29); cx.stroke(); }
+    if (T > HIT && rnd() < dt * 26) burst(2, 34);
+    for (let i = bits.length; i--;) { const b = bits[i]; b.t += dt; if (b.t > b.l) { bits.splice(i, 1); continue; } b.vy += 62 * U * dt; b.x += b.vx * dt; b.y += b.vy * dt; const f = 1 - b.t / b.l; cx.fillStyle = cx.strokeStyle = b.c; if (b.chip) { cx.globalAlpha = Math.min(1, f * 3); cx.save(); cx.translate(b.x, b.y); cx.rotate(b.r + b.w * b.t); cx.fillRect(-b.s / 2, -b.s / 2, b.s, b.s); cx.globalAlpha *= 0.35; cx.fillStyle = "#000"; cx.fillRect(-b.s / 2, b.s * 0.1, b.s, b.s * 0.4); cx.restore(); } else { cx.globalAlpha = f; cx.lineWidth = b.s; cx.beginPath(); cx.moveTo(b.x, b.y); cx.lineTo(b.x - b.vx * 0.035, b.y - b.vy * 0.035); cx.stroke(); } }
+    cx.globalAlpha = 1;
+  }
 
   // ===== パッド。ボタンを押した瞬間だけ拾う。入ってきた時に押されたままのボタンは、一度はなすまで無視する =====
   let was = null, last = 0;
@@ -42,9 +70,8 @@
     let n = {}; try { for (const p of navigator.getGamepads()) if (p) { const b = (i) => p.buttons[i] && p.buttons[i].pressed, x = p.axes[0] || 0, y = p.axes[1] || 0; if (b(0) || b(9)) n.ok = 1; if (b(1)) n.back = 1; if (b(14) || x < -0.6) n.left = 1; if (b(15) || x > 0.6) n.right = 1; if (b(12) || y < -0.6) n.up = 1; if (b(13) || y > 0.6) n.down = 1; } } catch (e) { /* パッドが使えない環境 */ }
     if (was) for (const k in n) if (!was[k]) act(k); was = n;
   }
-  // 何もしないでいると、境目が左右に動いて2本の画面を見せる
-  function loop(t) { if (gone) return; requestAnimationFrame(loop); const dt = Math.min(0.1, (t - last) / 1000 || 0); last = t; pad(); if (gone) return; idle += dt; const to = screen === "title" && idle > 8 ? 50 + 42 * Math.sin((idle - 8) * 0.55) : 50; mid += (to - mid) * Math.min(1, 3 * dt); document.documentElement.style.setProperty("--m", mid.toFixed(2) + "%"); }
-  document.documentElement.style.setProperty("--m", "50%"); show(location.hash === "#mode" ? "modes" : "title"); if (location.hash) history.replaceState(null, "", location.pathname + location.search.replace(/[?&](old|room)=[^&]*/g, "")); requestAnimationFrame(loop);
+  function loop(t) { if (gone) return; requestAnimationFrame(loop); const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t; pad(); if (!gone && screen === "title") art(dt); }
+  show(location.hash === "#mode" ? "modes" : "title"); if (location.hash) history.replaceState(null, "", location.pathname + location.search.replace(/[?&](old|room)=[^&]*/g, "")); requestAnimationFrame(loop);
   // 画面を戻るボタンで帰ってきたとき（ページが凍ったまま残っている場合）
   addEventListener("pageshow", (e) => { if (e.persisted) { gone = false; was = null; $("fade").className = ""; progress(); requestAnimationFrame(loop); } });
 })();
