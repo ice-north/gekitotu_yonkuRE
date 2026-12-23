@@ -39,6 +39,16 @@
     return { vt, err, tight, steer, thr, brk, boost: tight < 0.03 && Math.abs(err) < 0.16 };
   };
 
+  // 人の操作の手助け：道の向きに車の向きをそろえるだけで、横の位置は動かさない（手をはなしたら、向いている方へまっすぐ走る）
+  //   lv 1＝弱：カーブの中だけ少し曲げる。直線では、道とのずれが3度以内のときだけゆっくりそろえる
+  //   lv 2＝強：いつも道の向きにそろえ、柵や島に近いときだけ内側へ戻す
+  G.laneAssist = function (c, tr, lv) {
+    const v = Math.max(3, c.speed || 0), s = c.loc.s, d = 1.5 + v * 0.16, e = G.wrapPi(c.yaw - Math.atan2(tr.lerpAt(tr.tx, s + d), tr.lerpAt(tr.tz, s + d)));
+    if (lv === 2) { const ln = G.racingLine(tr, c.route), q = s + d * 2, lo = tr.lerpAt(ln.lo, q), hi = tr.lerpAt(ln.hi, q), out = c.loc.lat < lo ? lo - c.loc.lat : c.loc.lat > hi ? hi - c.loc.lat : 0; return cl(e * 2.4 + cl(out * 0.3, -0.45, 0.45), -1, 1) * 0.85; }
+    const bend = G.smooth01((Math.abs(tr.lerpAt(tr.curv, s + d)) - 0.012) / 0.02), near = 1 - G.smooth01((Math.abs(e) * 57.3 - 3) / 1.5);
+    return cl(e * 2.6, -1, 1) * Math.max(bend * 0.34, near * 0.8);
+  };
+
   //  risk … 近道を選ぶ割合
   const TYPES = {
     run: { boostAt: 24, avoid: 1.25, tack: 0.12, aim: 0, keep: 18, push: 0.25, hit: 0.012, parry: 0.1, risk: 0.7 }, hunt: { boostAt: 46, avoid: 0.8, tack: 0.4, aim: 0.35, keep: 20, push: 0.75, hit: 0.045, parry: 0.2, risk: 0.5 },

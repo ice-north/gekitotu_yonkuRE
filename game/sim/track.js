@@ -16,10 +16,10 @@
     }
     // 等間隔に並べ直す
     const cum = [0]; for (let i = 0; i < fine.length; i++) { const a = fine[i], b = fine[(i + 1) % fine.length]; cum.push(cum[i] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
-    const N = this.N = Math.max(8, Math.round(cum[fine.length])), len = this.len = cum[fine.length], ds = this.ds = len / N;
+    const N = this.N = Math.max(8, Math.round(cum[fine.length])), len = this.len = cum[fine.length], ds = this.ds = len / N, start = ((def.start || 0) % len + len) % len;      // start … スタート線を、最初の点からどれだけ先に置くか
     this.x = new Float64Array(N); this.z = new Float64Array(N); this.y = new Float64Array(N); this.half = new Float64Array(N); this.cp = new Float64Array(N);
     for (let i = 0, j = 0; i < N; i++) {
-      const s = i * ds; while (cum[j + 1] < s) j++;
+      const s = (i * ds + start) % len; if (s < cum[j]) j = 0; while (cum[j + 1] < s) j++;
       const t = (s - cum[j]) / (cum[j + 1] - cum[j] || 1), a = fine[j], b = fine[(j + 1) % fine.length], m = (k) => a[k] + (b[k] - a[k]) * t;
       this.x[i] = m(0); this.z[i] = m(1); this.y[i] = m(2); this.half[i] = Math.max(2.4, m(3) / 2); this.cp[i] = a[4] + (t > 0 && b[4] > a[4] ? (b[4] - a[4]) * t : 0);
     }

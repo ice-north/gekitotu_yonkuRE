@@ -21,7 +21,7 @@
       const s = -3 - i * 2.1; G.placeCar(c, tr, (s + tr.len) % tr.len, i % 2 ? 1.9 : -1.9); c.prog = s; c.battery = 35; return c;
     });
     this.order = this.cars.slice(); this.traps = []; this.shots = []; this.pair = {}; this.rest = {}; this.clashes = []; this.chipSum = 0;
-    this.props = props(tr); this.crates = []; for (const r of o.noItems ? [] : tr.def.crates || []) { const s = tr.sAt(r.at), h = tr.lerpAt(tr.half, s); for (let i = 0; i < r.n; i++) { const a = r.l0 == null ? -1 : r.l0, b = r.l1 == null ? 1 : r.l1, lat = (r.n > 1 ? a + (b - a) * i / (r.n - 1) : (a + b) / 2) * (h - 1.5), p = tr.at(s, lat); this.crates.push({ s, lat, x: p.x, y: p.y, z: p.z, t: 0 }); } }
+    this.props = props(tr); this.crates = []; for (const r of o.noItems ? [] : tr.def.crates || []) { const s = tr.sAt(r.at), h = tr.lerpAt(tr.half, s); for (let i = 0; i < r.n; i++) { const a = r.l0 == null ? -1 : r.l0, b = r.l1 == null ? 1 : r.l1, lat = (r.n > 1 ? a + (b - a) * i / (r.n - 1) : (a + b) / 2) * (h - 1.5), p = tr.at(s, lat); this.crates.push({ s, lat, x: p.x, y: p.y, z: p.z, t: s > tr.len - 17 || s < 4 ? 8 : 0 }); } }      // スタートの列に重なる箱は、全車が出たあとに現れる
   }
   // 壊せる小物（コーン・空き缶・雪だるまなど）：当たると飛んでいき、しばらくすると戻る
   const props = (tr) => { const o = []; for (const q of tr.def.props || []) for (let i = 0; i < (q.n || 1); i++) { const s = (tr.sAt(q.at) + i * (q.gap || 3)) % tr.len, lat = q.lat * tr.lerpAt(tr.half, s) * (q.zig && i % 2 ? -1 : 1), p = tr.at(s, lat); o.push({ kind: q.kind, s, lat, x: p.x, y: p.y, z: p.z, dir: p.dir, t: 0 }); } return o; };

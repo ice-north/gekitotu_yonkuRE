@@ -25,4 +25,14 @@ ok(a.laps.length === 5 && !a.stuck, "5周完走"); ok(JSON.stringify(a.end) === 
 { const flat = Object.assign({}, G.COURSES3D[0], { pts: Array.from({ length: 16 }, (_, i) => [Math.sin(i / 16 * 6.283) * 300, Math.cos(i / 16 * 6.283) * 300, 0, 400]), features: [] }), t2 = new G.Track3(flat);
   const go = (drift) => { const c = G.newCar(G.carSpec(mid)); G.placeCar(c, t2, 0, 0); c.surf = "dirt"; for (let k = 0; k < 400; k++) G.stepCar3(c, { thr: 1, brk: 0, steer: 0 }, t2, dt); c.battery = 0; const y0 = Math.atan2(c.vx, c.vz); let tt = 0, turned = 0, py = y0, dist = 0; while (Math.abs(turned) < Math.PI / 2 && tt < 6) { G.stepCar3(c, { thr: 1, brk: drift && tt < 0.12 ? 1 : 0, steer: 1 }, t2, dt); tt += dt; const y = Math.atan2(c.vx, c.vz); turned += G.wrapPi(y - py); py = y; dist += c.speed * dt; } return { r: dist / (Math.PI / 2), t: tt, v: c.speed, bat: c.battery }; };
   const g = go(false), d = go(true); console.log("  90度：グリップ 半径", g.r.toFixed(1), g.t.toFixed(2) + "秒 出口", g.v.toFixed(1), " ／ ドリフト 半径", d.r.toFixed(1), d.t.toFixed(2) + "秒 出口", d.v.toFixed(1), "充電", d.bat.toFixed(0)); ok(d.r < g.r * 0.92 && d.v < g.v && d.bat > 5, "ドリフトは小回り・減速・充電"); }
+// 5) ハンドルを触らなければ、まっすぐ走る（スタート直線・手助け なし／弱）
+for (const def of G.COURSES3D) {
+  const t3 = new G.Track3(def), hd = (s) => Math.atan2(t3.lerpAt(t3.tx, s), t3.lerpAt(t3.tz, s)); let turn = 0, side = 0, free = 0;
+  for (const lat of [-3, 0, 3]) for (const lv of [0, 1]) {
+    const c = G.newCar(G.carSpec(mid)); G.placeCar(c, t3, t3.len - 9, lat); const y0 = c.yaw; let my = 0, n = 0;
+    while (((c.loc.s + 9) % t3.len) < 27 && n++ < 1200) { G.stepCar3(c, { thr: 1, brk: 0, steer: lv && c.speed > 3 ? G.laneAssist(c, t3, lv) : 0 }, t3, dt); my = Math.max(my, Math.abs(G.wrapPi(c.yaw - y0)) * 57.3); }
+    if (lv) { turn = Math.max(turn, my); side = Math.max(side, Math.abs(c.loc.lat - lat)); } else free = Math.max(free, my);
+  }
+  const bend = Math.abs(G.wrapPi(hd(18) - hd(t3.len - 9))) * 57.3; ok(free < 0.1 && turn < bend + 2 && side < 1.3, `${def.name}：手をはなして直進。向きの変化 なし${free.toFixed(1)}度・弱${turn.toFixed(1)}度（道の曲がり${bend.toFixed(1)}度） 道の中での横ずれ ${side.toFixed(1)}`);
+}
 process.exit(bad ? 1 : 0);

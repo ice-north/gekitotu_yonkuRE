@@ -105,7 +105,7 @@
   function shape(inp) { if (job.demo) return inp;                                        // 操作の手助けと「行きたい方向へ倒す」の変換
     const A = cfg.ctrl === "dir" ? 0 : cfg.assist;
     if (cfg.ctrl === "dir" && inp.dx != null) { const m = Math.min(1, Math.hypot(inp.dx, inp.dy)); inp = Object.assign({}, inp, { steer: 0, thr: Math.max(inp.thr, m > 0.2 ? 1 : 0), brk: inp.brkOnly }); if (m > 0.2) { const c = camYaw, wx = Math.sin(c) * inp.dy - Math.cos(c) * inp.dx, wz = Math.cos(c) * inp.dy + Math.sin(c) * inp.dx; inp.steer = Math.max(-1, Math.min(1, (G.wrapPi(me.yaw - Math.atan2(wx, wz)) + (me.drift ? me.drift * me.B : 0)) * 2.4)); } }
-    if (A && me.ground && !me.drift && me.speed > 3) { const au = G.autoDrive(me, tr, 0.88), k = A === 2 ? 0.85 : 0.34; inp = Object.assign({}, inp, { tackSteer: inp.steer, steer: Math.max(-1, Math.min(1, inp.steer + au.steer * k * (1 - Math.min(1, Math.abs(inp.steer) * 1.15)))) }); if (A === 2 && me.speed > au.vt + 1) inp.thr = Math.min(inp.thr, 0.15); }
+    if (A && me.ground && !me.drift && me.speed > 3) { const vt = A === 2 ? G.autoDrive(me, tr, 0.88).vt : 99, as = G.laneAssist(me, tr, A); inp = Object.assign({}, inp, { tackSteer: inp.steer, steer: Math.max(-1, Math.min(1, inp.steer + as * (1 - Math.min(1, Math.abs(inp.steer) * 1.15)))) }); if (me.speed > vt + 1) inp.thr = Math.min(inp.thr, 0.15); }
     return inp;
   }
   function sim(raw) {
