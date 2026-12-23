@@ -74,10 +74,22 @@
     while (out.length < n && L.length) { let best = null, bs = -1; for (const q of L) { const s = Math.min(...out.map(o => Math.hypot(o[0] - q[0], o[1] - q[1])), 30 * T - q[2] * T * 0.35); if (s > bs) { bs = s; best = q; } } out.push(best); } return out.map(q => ({ x: q[0], y: q[1], wait: 0 }));
   }
 
+  // ===== 壊せる小物と、爆発ドラム缶。道をふさがない（車は減速もしない） =====
+  //   props … { x, y, kind, gone }  kind 0=木箱 1=コーン 2=樽 3=看板    kegs … { x, y, gone, fuse }    gone / fuse は残りのコマ数
+  const PROP_N = 60, PROP_BACK = 60 * 40, KEG = { n: [10, 10, 8, 10, 9, 8, 12], R: 104, hit: 46, back: 60 * 32 };
+  function placeProps(t, M, pits) {
+    let sd = 977 + M.id * 31; const r = () => (sd = sd * 16807 % 2147483647) / 2147483647, props = [], kegs = [], free = (x, y, m) => { for (const [a, b] of [[0, 0], [m, 0], [-m, 0], [0, m], [0, -m]]) if (t.isSolid(x + a, y + b) || t.lavaAt(x + a, y + b)) return false; return !t.belt({ x, y }) && !t.rocks.some(q => Math.hypot(q.x - x, q.y - y) < 38) && !pits.some(q => Math.hypot(q.x - x, q.y - y) < 48) && !M.gates.some(g => Math.hypot(px(g[0]) - x, px(g[1]) - y) < 60 || Math.hypot(px(g[2]) - x, px(g[3]) - y) < 60) && Math.hypot(px(M.start[0]) - x, px(M.start[1]) - y) > 95; };
+    // ドラム缶：1〜3本ずつの組で置き、連鎖しやすくする
+    for (let k = 0; k < 3000 && kegs.length < KEG.n[M.id]; k++) { const x = px(3 + r() * (W - 6)), y = px(3 + r() * (H - 6)); if (!free(x, y, 24) || kegs.some(q => Math.hypot(q.x - x, q.y - y) < 230)) continue; const n = 1 + (r() * 3 | 0), a = r() * 6.28; for (let i = 0; i < n && kegs.length < KEG.n[M.id]; i++) { const X = x + Math.cos(a) * i * 27, Y = y + Math.sin(a) * i * 27; if (free(X, Y, 16)) kegs.push({ x: X, y: Y, gone: 0, fuse: 0, by: null }); } }
+    // 小物：3〜7個のかたまり
+    for (let k = 0; k < 4000 && props.length < PROP_N; k++) { const x = px(2 + r() * (W - 4)), y = px(2 + r() * (H - 4)), kind = r() * 4 | 0, n = kind === 3 ? 1 : 3 + (r() * 5 | 0); for (let i = 0; i < n && props.length < PROP_N; i++) { const X = kind === 1 ? x + i * 25 : x + (r() - 0.5) * 66, Y = kind === 1 ? y : y + (r() - 0.5) * 54; if (free(X, Y, 15) && !kegs.some(q => Math.hypot(q.x - X, q.y - Y) < 44) && !props.some(q => Math.hypot(q.x - X, q.y - Y) < 19)) props.push({ x: X, y: Y, kind, gone: 0, rot: r() * 6.28 }); } }
+    return { props, kegs };
+  }
+
   function Arena(o) {
     const M = this.map0 = G.BATTLE_STAGES[o.stage || 0]; this.stage = M.id; this.track = makeTrack(M); this.time = 0; this.countdown = 120; this.hitStop = 0; this.hitCd = {}; this.oils = []; this.bombs = []; this.drops = []; this.boom = [];
     this.made = this.dead = o.from || 0; this.score = o.score || 0; this.startTime = o.time || 0; this.view = { w: G.W / A.ZOOM, h: G.H / A.ZOOM }; this.state = "play"; this.overT = 0; this.combo = 0; this.comboT = 0;
-    this.pitR = PITS[this.stage] || PITS[6]; this.pits = placePits(this.track, M, this.pitR[0]);
+    this.pitR = PITS[this.stage] || PITS[6]; this.pits = placePits(this.track, M, this.pitR[0]); Object.assign(this, placeProps(this.track, M, this.pits)); this.ev = [];      // ev … 見た目のための出来事（描画側が読んで空にする）
     const me = this.me = G.createCar(o.car, o.color, { human: true, player: 0 }); Object.assign(me, { x: px(M.start[0]), y: px(M.start[1]), angle: -Math.PI / 2, tough: 1, power: 1, special: 0, noTag: true, pad: { x: 0, y: 0 }, held: "" }); this.cars = [me]; this.map = flow(this.track, me.x, me.y, new Int16Array(W * H)); this.nextIn = 0; this.itemIn = 900;
   }
   const P = Arena.prototype;
@@ -156,7 +168,7 @@
   };
   P.down = function (v, by, why) {
     v.crashed = 46; if (v.human) { this.state = "lose"; this.overT = 0; return; }
-    this.dead++; if (this.inView(v, 60)) this.se("destroy"); const near = by && by.human; if (near || why === "bomb") { if (G.input) G.input.rumble(1, 260); this.combo = this.comboT > 0 ? this.combo + 1 : 1; this.comboT = 260; const p = (100 + Math.round(v.lv * 2) * 50) * (v.last ? 20 : v.boss ? 5 : v.type === "plain" ? 1 : 1.5) * this.combo; this.score += p; G.fx.text(v.x, v.y - 48, (this.combo > 1 ? this.combo + "れんぞく！ " : "") + "+" + p, G.FC.YELLOW); } else this.score += 50;
+    this.dead++; if (this.inView(v, 60)) this.se("destroy"); const near = by && by.human; if (near || why === "bomb") { if (G.input) G.input.rumble(1, 260); this.combo = this.comboT > 0 ? this.combo + 1 : 1; if (this.combo === 5 || this.combo === 10 || this.combo === 20) G.fx.banner(this.combo + "れんぞく！ " + (this.combo === 5 ? "ノッてきた！" : this.combo === 10 ? "とまらない！" : "はちゃめちゃ だ！！"), G.FC.YELLOW); this.comboT = 260; const p = (100 + Math.round(v.lv * 2) * 50) * (v.last ? 20 : v.boss ? 5 : v.type === "plain" ? 1 : 1.5) * this.combo; this.score += p; G.fx.text(v.x, v.y - 48, (this.combo > 1 ? this.combo + "れんぞく！ " : "") + "+" + p, G.FC.YELLOW); } else this.score += 50;
     if (v.boss) { this.drop(v.x, v.y, "sus"); this.drop(v.x + 26, v.y, "star"); this.me.hp = Math.min(R.maxHp, this.me.hp + 25); } else if (v.type === "runner") this.drop(v.x, v.y, Math.random() < 0.6 ? "star" : "bomb"); else if (Math.random() < 0.34) this.drop(v.x, v.y, ["sus", "sus", "turbo", "turbo", "star", "bomb"][Math.random() * 6 | 0]);
     if (this.dead >= A.TOTAL) { this.state = "win"; this.overT = 0; G.fx.screenFlash(0.8); } else if (this.left % 10 === 0) G.fx.banner(`のこり ${this.left}台！`, G.FC.CYAN); this.nextIn = Math.max(this.nextIn, 50);
   };
@@ -166,6 +178,27 @@
     const m = this.me, I = G.ITEMS[k]; G.fx.boxBreak(m.x, m.y, I.color); G.fx.text(m.x, m.y - 40, k === "bomb" ? "ぜんめつボム！" : I.jp + "！", I.color);
     if (k === "sus") m.hp = Math.min(R.maxHp, m.hp + 35); else if (k === "turbo") m.turbo = 330; else if (k === "star") m.star = 330;
     else if (k === "bomb") { G.fx.screenFlash(0.7); G.cam.shake(9); for (const e of this.enemies()) if (this.inView(e, 20)) { e.invincible = 0; this.hurt(e, e.boss ? 55 : 999, m, e.x, e.y, "bomb"); } }
+  };
+
+  // 見た目だけに使う出来事。だれも読まないとき（試験）は、ためすぎない
+  P.note = function (e) { if (this.ev.length > 200) this.ev.length = 0; this.ev.push(e); };
+  P.smash = function () {
+    for (const q of this.props) {
+      if (q.gone > 0) { q.gone--; if (!q.gone && this.cars.some(c => Math.hypot(c.x - q.x, c.y - q.y) < 60)) q.gone = 30; continue; }
+      for (const c of this.cars) if (c.crashed <= 0 && Math.abs(c.x - q.x) < 21 && Math.abs(c.y - q.y) < 21 && Math.hypot(c.x - q.x, c.y - q.y) < 21) { q.gone = PROP_BACK; this.note({ k: "prop", x: q.x, y: q.y, kind: q.kind, vx: c.vx + c.kbx, vy: c.vy + c.kby }); if (this.inView(q, 20)) this.se("smash", 0.8); if (c === this.me) this.score += 10; break; }
+    }
+    for (const q of this.kegs) {
+      if (q.gone > 0) { q.gone--; if (!q.gone && this.cars.some(c => Math.hypot(c.x - q.x, c.y - q.y) < 110)) q.gone = 60; continue; }
+      if (q.fuse > 0) { if (--q.fuse === 0) this.blast(q); continue; }
+      for (const c of this.cars) if (c.crashed <= 0 && Math.hypot(c.x - q.x, c.y - q.y) < 25) { q.by = c === this.me || (this.time - c.lastHitTime < 90 && c.lastHitBy === this.me) ? this.me : null; q.fuse = 1; break; }
+    }
+  };
+  // ドラム缶の爆発：まわりの敵だけにダメージ。自分は吹き飛ばされるだけ。近くの缶に連鎖する
+  P.blast = function (q) {
+    q.gone = KEG.back; q.fuse = 0; const seen = this.inView(q, 60); this.note({ k: "blast", x: q.x, y: q.y }); if (seen) { this.se("destroy", 1.3); G.cam.shake(8); } if (!G.stage3d || !G.stage3d.live) G.fx.explosion(q.x, q.y);
+    for (const c of this.cars) { if (c.crashed > 0) continue; const dx = c.x - q.x, dy = c.y - q.y, d = Math.hypot(dx, dy) || 1; if (d > KEG.R) continue; const k = 1 - d / KEG.R * 0.6, f = (c === this.me ? 3.4 : 5.2) * k; c.kbx += dx / d * f; c.kby += dy / d * f; if (c !== this.me) { c.invincible = 0; this.hurt(c, KEG.hit * k / Math.sqrt(c.tough), q.by, c.x, c.y, "keg"); } else if (G.input) G.input.rumble(0.8, 200); }
+    for (const o of this.kegs) if (o !== q && !o.gone && !o.fuse && Math.hypot(o.x - q.x, o.y - q.y) < KEG.R) { o.fuse = 7; o.by = q.by; }
+    for (const o of this.props) if (!o.gone && Math.hypot(o.x - q.x, o.y - q.y) < KEG.R * 0.9) { const d = Math.hypot(o.x - q.x, o.y - q.y) || 1; o.gone = PROP_BACK; this.note({ k: "prop", x: o.x, y: o.y, kind: o.kind, vx: (o.x - q.x) / d * 5, vy: (o.y - q.y) / d * 5 }); }
   };
 
   // ステージの仕掛け：ベルト・溶岩・ワープゲート・扉
@@ -191,7 +224,7 @@
     for (const c of this.cars) { if (c.crashed > 0) { c.crashed--; continue; } if (c.brain && this.countdown <= 0) this.think(c); if (c === me) { const d0 = c.dashTime, b0 = this.brk, v0 = c.speed; stepMe(c, this); if (c.dashTime > d0) this.se("dash"); this.brk = !!(c.pad && c.pad.brake); if (this.brk && !b0 && v0 > 1) this.se("brake"); if (c.wallHit > 1.2) this.se("wall", c.wallHit * 0.25); continue; } if (this.countdown <= 0) G.tryDash(c); G.stepCar(c, this);
       // はじかれて壁に当たると、追加のダメージ
       if (c.wallHit > 1.5 && this.time - c.lastHitTime < 45 && !(c.slamAt > this.time)) { c.slamAt = this.time + 40; this.hurt(c, Math.min(34, c.wallHit * 8) / c.tough, c.lastHitBy, c.x, c.y); if (c.crashed <= 0 && this.inView(c)) G.fx.text(c.x, c.y - 30, "ガン！", "#ffffff"); } }
-    this.gimmicks(); this.collide(); const iv = me.invincible; me.invincible = Math.max(1, iv); G.battle.hazards(this); me.invincible = iv; me.spin = 0;      // 岩に当たっても自分は減らない
+    this.gimmicks(); if (this.countdown <= 0) this.smash(); this.collide(); const iv = me.invincible; me.invincible = Math.max(1, iv); G.battle.hazards(this); me.invincible = iv; me.spin = 0;      // 岩に当たっても自分は減らない
     for (const c of this.cars) if (c.crashed > R.respawnDelay - 2) this.down(c, c.lastHitBy);   // 岩に当たってこわれた車
     for (const q of this.pits) { if (q.wait > 0) q.wait--; else if (me.crashed <= 0 && me.hp < R.maxHp - 1 && Math.hypot(q.x - me.x, q.y - me.y) < 27) { const h = Math.min(this.pitR[1], R.maxHp - me.hp); me.hp += h; q.wait = this.pitR[2] * 60; this.se("item"); G.fx.text(q.x, q.y - 40, "しゅうり！ +" + Math.round(h), "#5cf09a"); G.fx.sparkle(q.x, q.y, "#80ffb0"); G.fx.landRing(q.x, q.y, 1.4); } }
     if (me.crashed <= 0) for (const o of this.drops) if (Math.hypot(o.x - me.x, o.y - me.y) < 27) { o.t = 0; this.take(o.kind); } for (const o of this.drops) o.t--; this.drops = this.drops.filter(o => o.t > 0);

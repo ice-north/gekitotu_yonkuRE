@@ -1,6 +1,6 @@
 // game/view/post.js - 仕上げ：明るい所のにじみ（ブルーム）、画面の上下のぼかし（ミニチュア写真の見え方）、色の調整
 (function (G) {
-  G.makePost = function (R) {
+  G.makePost = function (R, look) {      // look="pixel" … ドット絵の色をそのまま残す仕上げ（バトルモード）
     const T = THREE, opt = { type: T.HalfFloatType, depthBuffer: false }, cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), scn = new T.Scene();
     const main = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: 4 }), a = new T.WebGLRenderTarget(4, 4, opt), b = new T.WebGLRenderTarget(4, 4, opt), c = new T.WebGLRenderTarget(4, 4, opt), d = new T.WebGLRenderTarget(4, 4, opt);
     const V = "varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }";
@@ -10,11 +10,11 @@
     const fin = mk(`uniform sampler2D soft, glow; uniform float tilt, focus, boost;
       vec3 aces(vec3 x){ x *= .82; return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }
       void main(){
-        float m = smoothstep(.3, .56, abs(v.y - focus)) * tilt; vec2 q = v - .5;
+        float m = smoothstep(${look === "pixel" ? ".2, .5" : ".3, .56"}, abs(v.y - focus)) * tilt; vec2 q = v - .5;
         vec3 c = texture2D(t, v).rgb;
         if (boost > .01) { c.r = mix(c.r, texture2D(t, v - q * .012 * boost).r, .8); c.b = mix(c.b, texture2D(t, v + q * .012 * boost).b, .8); }
-        c = mix(c, texture2D(soft, v).rgb, m) + texture2D(glow, v).rgb * .55;
-        c = aces(c); float l = dot(c, vec3(.3, .59, .11)); c = mix(vec3(l), c, 1.02);
+        c = mix(c, texture2D(soft, v).rgb, m) + texture2D(glow, v).rgb * ${look === "pixel" ? ".42" : ".55"};
+        ${look === "pixel" ? "c = c / (1. + max(c - .8, 0.) * .55); c = clamp(c, 0., 1.);" : "c = aces(c);"} float l = dot(c, vec3(.3, .59, .11)); c = mix(vec3(l), c, ${look === "pixel" ? "1.14" : "1.02"});
         c = mix(c * vec3(.97, .99, 1.05) + .012, c * vec3(1.02, 1.005, .97), smoothstep(.1, .8, l));
         c *= 1. - dot(q, q) * .55;
         gl_FragColor = vec4(pow(max(c, 0.), vec3(1. / 2.2)), 1.);

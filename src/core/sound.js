@@ -56,7 +56,7 @@
     tick(dt) {
       this.v += (this.to - this.v) * Math.min(1, dt * (this.to > this.v ? 9 : 6)); if (this.to === 0 && this.v < 0.02) { this.kill(); return; }
       const m = this.v * vol("bgm") * duck;
-      if (this.file) { const a = this.els[0]; if (!a) return; if (!this.once && !this.els[1] && a.currentTime > LOOP_AT) { const b = this.els[1] = this.mk(); b.play().catch(() => {}); } let k = 1; if (this.els[1]) { k = Math.max(0, 1 - (a.currentTime - LOOP_AT) / CROSS); this.els[1].volume = Math.min(1, m * BGM[this.name][1] * Math.sqrt(1 - k)); } a.volume = Math.min(1, m * BGM[this.name][1] * Math.sqrt(k)); if (k <= 0) { a.pause(); this.els.shift(); } }
+      if (this.file) { const a = this.els[0]; if (!a) return; if (Math.abs(a.playbackRate - rate) > 0.01) a.playbackRate += (rate - a.playbackRate) * 0.2; if (!this.once && !this.els[1] && a.currentTime > LOOP_AT) { const b = this.els[1] = this.mk(); b.play().catch(() => {}); } let k = 1; if (this.els[1]) { k = Math.max(0, 1 - (a.currentTime - LOOP_AT) / CROSS); this.els[1].volume = Math.min(1, m * BGM[this.name][1] * Math.sqrt(1 - k)); } a.volume = Math.min(1, m * BGM[this.name][1] * Math.sqrt(k)); if (k <= 0) { a.pause(); this.els.shift(); } }
       else if (this.g) { this.g.gain.setTargetAtTime(m * 0.42, C.currentTime, 0.03); if (this.src && !this.once) this.src.playbackRate.setTargetAtTime(rate, C.currentTime, 0.2); }
     },
   };

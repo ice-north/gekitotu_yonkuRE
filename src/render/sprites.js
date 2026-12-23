@@ -119,6 +119,11 @@
       if (overlay.flash > 0) overlay.flash = Math.max(0, overlay.flash - 0.05);
       if (overlay.banner && ++overlay.banner.t > 110) overlay.banner = null;
     },
+    // 文字と数字だけを、立体の画面の上に描く。at … 計算側の位置を画面の位置に直す
+    drawTexts(ctx, at) {
+      for (const p of parts) { if (!p.text && p.num == null && !p.big) continue; const t = p.life / p.max, age = p.max - p.life, [x, y] = at(p.x, p.y); ctx.globalAlpha = Math.min(1, t * 1.5); if (p.text) G.ui.shadowText(ctx, p.text, x, y - 30, p.color, 30, "center"); else if (p.big) G.ui.shadowText(ctx, p.big, x, y, p.color, 60 * (age < 10 ? 1 + (10 - age) / 10 * 1.5 : 1), "center"); else G.ui.shadowText(ctx, String(p.num), x, y, p.num >= 15 ? "#ff3030" : p.num >= 8 ? "#ff9020" : "#ffe040", Math.min(62, 26 + p.num * 1.2) * (age < 6 ? 1 + (6 - age) / 6 * 0.9 : 1), "center"); }
+      ctx.globalAlpha = 1;
+    },
     draw(ctx) {
       for (const p of parts) {
         const t = p.life / p.max, age = p.max - p.life;

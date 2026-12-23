@@ -55,7 +55,7 @@
       for (let i = 0; i < n; i++) { if (!(occ[i] >> l & 1)) continue; const q = color(i, l), x = i % W * ART, y = (i / W | 0) * ART; for (let a = 0; a < ART; a++) for (let b = 0; b < ART; b++) { const j = ((y + a) * W * ART + x + b) * 4; o[j] = q[0]; o[j + 1] = q[1]; o[j + 2] = q[2]; o[j + 3] = 255; } }
       c.putImageData(im, 0, 0); slices.push(cv);
     }
-    slices.meta = { occ, color, op };
+    slices.meta = { occ, color, op, tyre, W, H, TYRES };
     return slices;
   }
 
