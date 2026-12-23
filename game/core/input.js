@@ -14,7 +14,7 @@
     touch, keys, once,
     // 押した瞬間だけ true
     pressed(code) { const v = hit[code]; hit[code] = false; return !!v; },
-    flush() { for (const k in hit) hit[k] = false; once.tackle = once.item = false; },
+    flush() { for (const k in hit) hit[k] = false; once.tackle = once.item = false; for (const s of this.two) s.tackle = s.item = false; },
     pad() { try { return Array.from(navigator.getGamepads()).find(Boolean) || null; } catch (e) { return null; } },
     hat() { return hat(this.pad()); },
     // 毎コマ1回呼ぶ。走っている途中でパッドが抜けたら true
@@ -22,6 +22,15 @@
     get device() { return used; }, setRumble(v) { rumbleOn = !!v; },
     rumble(k, ms) { const t = Date.now(); if (!rumbleOn || used !== "pad" || (t < busy && k < 0.9)) return; busy = t + ms * 0.6; const p = this.pad(), v = p && p.vibrationActuator; if (v && v.playEffect) try { const r = v.playEffect("dual-rumble", { duration: ms, strongMagnitude: Math.min(1, k), weakMagnitude: Math.min(1, k * 0.7) }); if (r && r.catch) r.catch(() => {}); } catch (e) { /* 振動のないパッド */ } },
     padPressed(i) { const p = this.pad(), v = !!(p && p.buttons[i] && p.buttons[i].pressed), r = v && !prevPad[i]; prevPad[i] = v; return r; },
+    // 2人対戦：i=0 は WASD・左Shift・Q・E、i=1 は 矢印・右Shift（/）・,・. 。パッドは2つなら1つずつ、1つなら2人目が使う
+    duoPad(i) { let l = []; try { l = Array.from(navigator.getGamepads()).filter(Boolean); } catch (e) { /* パッドが使えない環境 */ } return l.length > 1 ? l[i] : i === 1 ? l[0] || null : null; },
+    duo(i, dt, autoThr) {
+      const s = this.two[i], K = i ? { u: ["ArrowUp"], l: ["ArrowLeft"], r: ["ArrowRight"], b: ["ArrowDown"], x: ["ShiftRight", "Slash"], t: "Comma", i: "Period" } : { u: ["KeyW"], l: ["KeyA"], r: ["KeyD"], b: ["KeyS"], x: ["ShiftLeft"], t: "KeyQ", i: "KeyE" }, h = (n) => K[n].some(k => keys[k]) ? 1 : 0, go = (v, to, up, dn) => { const r = (Math.abs(to) > Math.abs(v) && Math.sign(to) === Math.sign(v || to) ? up : dn) * dt; return v + Math.max(-r, Math.min(r, to - v)); };
+      const t = h("r") - h("l"); s.steer = go(s.steer, t, 6, 11); s.thr = go(s.thr, h("u"), 12, 12); s.brk = go(s.brk, h("b"), 14, 14); const o = { steer: s.steer, thr: s.thr, brk: s.brk, boost: !!h("x"), dx: t, dy: h("u") - h("b"), brkOnly: 0 }; if (this.pressed(K.t)) s.tackle = true; if (this.pressed(K.i)) s.item = true;
+      const p = this.duoPad(i); if (p) { const b = (n) => p.buttons[n] ? p.buttons[n].value : 0, ht = hat(p), a = dead(p.axes[0] || 0) + (b(15) > 0.5 ? 1 : 0) - (b(14) > 0.5 ? 1 : 0) + (ht ? ht[0] : 0), ay = -dead(p.axes[1] || 0) + (b(12) > 0.5 ? 1 : 0) - (b(13) > 0.5 ? 1 : 0); if (Math.hypot(a, ay) > 0.1) { o.dx = a; o.dy = ay; } if (Math.abs(a) > Math.abs(o.steer)) o.steer = Math.max(-1, Math.min(1, Math.sign(a) * Math.abs(a) ** 1.25)); o.thr = Math.max(o.thr, b(7), b(0)); o.brk = Math.max(o.brk, b(6)); o.brkOnly = b(6); o.boost = o.boost || b(2) > 0.5 || b(5) > 0.5; const now = [b(1) > 0.5 || b(4) > 0.5, b(3) > 0.5]; if (now[0] && !s.p[0]) s.tackle = true; if (now[1] && !s.p[1]) s.item = true; s.p = now; }
+      if (autoThr && (o.brk < 0.3 || Math.abs(o.steer) > 0.35)) o.thr = 1; return o;
+    },
+    two: [0, 1].map(() => ({ steer: 0, thr: 0, brk: 0, tackle: false, item: false, p: [false, false] })),
     read(dt, autoThr) {
       const t = (held("right") ? 1 : 0) - (held("left") ? 1 : 0), go = (v, to, up, dn) => { const r = (Math.abs(to) > Math.abs(v) && Math.sign(to) === Math.sign(v || to) ? up : dn) * dt; return v + Math.max(-r, Math.min(r, to - v)); };
       st.steer = go(st.steer, t, 6, 11); st.thr = go(st.thr, held("up") ? 1 : 0, 12, 12); st.brk = go(st.brk, held("brake") ? 1 : 0, 14, 14);
