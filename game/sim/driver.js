@@ -55,9 +55,11 @@
     smash: { boostAt: 58, avoid: 0.15, tack: 1, aim: 1, keep: 16, push: 1, hit: 0.05, parry: 0.22, risk: 0.45 }, solid: { boostAt: 38, avoid: 1.4, tack: 0.06, aim: 0, keep: 40, push: 0.6, hit: 0.018, parry: 0.3, risk: 0.2 },
   };
   G.AI_TYPES = TYPES;
+  // その選手のクセ：もとの性格に、選手ごとの上書きを重ねる（data/drivers.js）
+  const mix = {}; G.aiTraits = (A) => { const D = A.drv && G.DRIVERS && G.DRIVERS[A.drv]; return D ? mix[A.drv] || (mix[A.drv] = Object.assign({}, TYPES[D.type], D.T)) : TYPES[A.type]; };
   // 1台ぶんの判断。race から周りの車・置き物を見て、操作を返す
   G.aiThink = function (c, race) {
-    const tr = race.tr, A = c.ai, T = TYPES[A.type], L = c.loc;
+    const tr = race.tr, A = c.ai, T = A.T || (A.T = G.aiTraits(A)), L = c.loc, end = race.ko ? race.t > race.ko - 28 : c.prog > (race.laps - 1) * tr.len;      // end＝最終周
     // 分岐の手前で、どちらへ行くか決める
     if (tr.isles.length) { const q = tr.isleAt(L.s, 34); if (q && q.d < -10 && A.isle !== q.f) { A.isle = q.f; c.route = race.rnd() < T.risk ? 1 : 0; } else if (!q) A.isle = null; }
     const ln = G.racingLine(tr, c.route), line = tr.lerpAt(ln.lat, L.s + 5), nearIsle = tr.isles.length && tr.isleAt(L.s, 10);
@@ -68,29 +70,40 @@
       let hit = T.hit * m * (adv > 0.12 ? 1.7 : adv > -0.2 ? 0.6 : 0.2) * (pin ? 2.4 : 1) * (A.type === "hunt" && o.battery < 16 ? 2.5 : 1) * (k.t < 0.45 ? 0 : 1); if (os > 0 && race.t - os < 0.12) hit = T.parry * m * 0.55;
       return { steer: a.steer, thr: 1, brk: c.speed > a.vt + 3 ? 0.5 : 0, boost: c.battery > 45 && a.tight < 0.05 && T.push > 0.7, tackle: rich && race.rnd() < hit, tackSteer: 0, push: flee ? -1 : T.push * m * (Math.sign(o.loc.lat - L0.lat) * o.loc.lat > 0 ? 1.15 : 0.75) * (0.8 + 0.4 * Math.sin(c.clock * 2.1 + c.id)), item: false };
     }
-    let off = 0, target = null, tackle = 0;
+    let off = 0, target = null, tackle = 0, tail = null, slip = null;
+    // 仕返し：強く当てた相手を、しばらくねらう
+    if (T.grudge) { if (c.hp < (A.hp || 100) - 4 && c.hitBy >= 0) { A.foe = c.hitBy; A.foeT = race.t + 16; } A.hp = c.hp; } const foe = T.grudge && race.t < A.foeT ? A.foe : -1;
     for (const o of race.cars) {
       if (o === c || o.dead > 0 || Math.abs(o.y - c.y) > 2.2) continue; let d = o.prog - c.prog; d -= Math.round(d / tr.len) * tr.len; if (Math.abs(d) > 11) continue;
-      const side = o.loc.lat - L.lat, rel = c.speed - o.speed;
+      const side = o.loc.lat - L.lat, rel = c.speed - o.speed, mark = foe === o.id || T.focus && o.human, aim = mark ? 1 : T.focus ? 0.15 : T.aim, tk = mark ? 1.1 : T.focus ? 0.15 : T.tack;
+      if (T.shy && Math.abs(d) < 2.6 && Math.abs(side) < 3.2) off -= (Math.sign(side) || 1) * T.shy * (3.2 - Math.abs(side)) * 0.75;                  // 並ばれたら離れる
+      if (T.block && d < -0.8 && d > -10 && Math.abs(side) < 5.5 && (!tail || d > tail.d)) tail = { d, o };
+      if (T.draft && !end && d > 1.6 && d < 10 && Math.abs(side) < 4 && (!slip || d < slip.d)) slip = { d, o };
       if (d > 0.6 && d < 3 + Math.max(0, rel) * 1.1 + 2.5 && Math.abs(side) < 1.5) off += (side > 0 || (side === 0 && c.id % 2) ? -1 : 1) * (1.7 - Math.abs(side)) * T.avoid * (1 - d / 14);      // 前の車をよけて抜く
       if (Math.abs(d) < 1.3 && Math.abs(side) < 3.4 && c.battery > T.keep + 16 && o.inv <= 0 && !nearIsle) {                         // 並んだら横タックル
         const good = d > -0.2 && d < 1.2 ? 1 : 0.45, wall = Math.abs(o.loc.lat) > o.loc.half - 1.6 && Math.sign(o.loc.lat) === Math.sign(side) ? 1.5 : 1;
-        if (race.rnd() < T.tack * good * wall * 0.12 * A.mood) tackle = Math.sign(side);
-        if (T.aim && Math.abs(side) > 0.8) off += Math.sign(side) * 1.5 * T.aim;                                                // 並んだら自分から寄せていく
+        if (race.rnd() < tk * good * wall * 0.12 * A.mood) tackle = Math.sign(side);
+        if (aim && Math.abs(side) > 0.8) off += Math.sign(side) * 1.5 * aim;                                                // 並んだら自分から寄せていく
       }
-      if (T.aim && d > -2.5 && d < 7 && Math.abs(side) < 5 && (!target || Math.abs(d) < target.d)) target = { d: Math.abs(d), o, dd: d };
+      if (aim && d > -2.5 && d < 7 && Math.abs(side) < 5 && (!target || Math.abs(d) < target.d || mark)) target = { d: mark ? 0 : Math.abs(d), o, dd: d, aim };
     }
-    if (target && c.battery > 28 && !nearIsle && Math.abs(tr.lerpAt(tr.curv, L.s + 6)) < 0.06) off += cl(target.o.loc.lat - line, -3, 3) * T.aim * (target.dd > 2 ? 0.8 : 0.45);
+    if (target && c.battery > 28 && !nearIsle && Math.abs(tr.lerpAt(tr.curv, L.s + 6)) < 0.06) off += cl(target.o.loc.lat - line, -3, 3) * target.aim * (target.dd > 2 ? 0.8 : 0.45);
+    const bend = tr.lerpAt(tr.curv, L.s + 6), half = L.half;
+    if (tail && !nearIsle && Math.abs(bend) < 0.07) off = cl(tail.o.loc.lat - line, -3.4, 3.4) * T.block;                                     // 後ろの車の前に入る
+    if (slip && !nearIsle) off = cl(slip.o.loc.lat - line, -3, 3) * T.draft;                                                                // 前の車の真後ろにつく
+    if (T.wob && !nearIsle) off += Math.sin(c.clock * 1.5 + c.id * 2) * T.wob;
+    if (T.wide && !nearIsle && Math.abs(bend) > 0.018) off += cl(-Math.sign(bend) * half * (tr.tilts.length && tr.tiltAt(L.s + 6) > 0.1 ? 0.62 : 0.3) - line, -5, 5) * T.wide * 0.8;
     for (const h of race.traps) { let d = h.prog0 - (c.prog % tr.len + tr.len) % tr.len; if (d < 0) d += tr.len; if (d < 12 && Math.abs(h.lat - (line + off)) < 1.6 && h.lat !== undefined) off += h.lat > line + off ? -1.8 : 1.8; }
-    if (!c.item) for (const b of race.crates) { if (b.t > 0) continue; let d = b.s - L.s; if (d < 0) d += tr.len; if (d < 15 && d > 1 && Math.abs(b.lat - L.lat) < 2.6) { off += cl(b.lat - (line + off), -2, 2) * 0.9; break; } }
+    if (!c.item) for (const b of race.crates) { if (b.t > 0) continue; let d = b.s - L.s; if (d < 0) d += tr.len; if (d < 15 && d > 1 && Math.abs(b.lat - L.lat) < (T.crate ? 5 : 2.6)) { off += cl(b.lat - (line + off), -2, 2) * 0.9; break; } }
     A.off += (cl(off, -4, 4) - A.off) * 0.16;
     const a = G.autoDrive(c, tr, A.skill, A.off), gapAhead = c.rank > 0 ? race.order[c.rank - 1].prog - c.prog : 99;
-    const use = c.battery > (T === TYPES.hunt && gapAhead < 9 ? 14 : T.boostAt) || (c.boosting && c.battery > T.keep * 0.6);
+    const at = T.last ? end ? 9 : T.last : T.first ? c.prog < tr.len ? 7 : T.boostAt : A.type === "hunt" && gapAhead < 9 ? 14 : T.boostAt;
+    const use = c.battery > at || (c.boosting && c.battery > (T.last && !end ? T.last - 22 : T.first && c.prog > tr.len ? 34 : T.keep * 0.6));
     let item = false;
     if (c.item) {
       A.hold += 1 / 30; const n = (lo, hi, w) => race.cars.some(o => { if (o === c || o.dead > 0) return false; const d = o.prog - c.prog; return d > lo && d < hi && Math.abs(o.loc.lat - L.lat) < w; });
       item = A.hold > 0.7 && (c.item === "screws" ? n(-7, -1, 2.2) : c.item === "band" ? n(2, 13, 1.6) && a.tight < 0.05 : c.item === "shield" ? n(-4, 4, 3) : c.item === "cell" ? c.battery < 45 && a.tight < 0.03 : c.item === "noise" ? n(0, 12, 9) : c.hp < 62);
-      if (A.hold > 9) item = true; if (item) A.hold = 0;
+      if (A.hold > (T.quick ? 0.9 : 9)) item = true; if (item) A.hold = 0;
     }
     return { steer: a.steer, thr: a.thr, brk: a.brk, boost: a.boost && use && c.speed < a.vt - 1, tackle: tackle !== 0, tackSteer: tackle, item };
   };

@@ -16,8 +16,8 @@
     let sd = (o.seed || 1) % 2147483647 || 1; this.rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647;
     const tr = this.tr; G.racingLine(tr);
     this.cars = o.cars.map((d, i) => {
-      const c = G.newCar(d.spec); Object.assign(c, { id: i, model: d.id, color: d.color, name: d.name, human: !d.ai, item: null, kos: 0, outs: 0, rank: i, fin: 0, best: 0, lapT: 0, laps: [], stuck: 0, cl: null, push: 0, scar: 0, hitBy: -1, hitAt: -9, ctl: { steer: 0, thr: 0, brk: 0 } });
-      if (d.ai) c.ai = Object.assign({ off: 0, hold: 0, mood: 1 }, d.ai);
+      const c = G.newCar(d.spec); Object.assign(c, { id: i, model: d.id, color: d.color, name: d.name, drv: d.drv || null, human: !d.ai, item: null, kos: 0, outs: 0, rank: i, fin: 0, best: 0, lapT: 0, laps: [], stuck: 0, cl: null, push: 0, scar: 0, hitBy: -1, hitAt: -9, ctl: { steer: 0, thr: 0, brk: 0 } });
+      if (d.ai) c.ai = Object.assign({ off: 0, hold: 0, mood: 1, foe: -1, foeT: -9 }, d.ai, { T: null });
       const s = -3 - i * 2.1; G.placeCar(c, tr, (s + tr.len) % tr.len, i % 2 ? 1.9 : -1.9); c.prog = s; c.battery = 35; return c;
     });
     this.order = this.cars.slice(); this.traps = []; this.shots = []; this.pair = {}; this.rest = {}; this.clashes = []; this.chipSum = 0;
@@ -31,7 +31,7 @@
   // inputs[i]：人間の操作 { steer, thr, brk, boost, tackle, item }（tackle と item は押した瞬間だけ true）
   P.step = function (inputs, dt) {
     const tr = this.tr; this.t += dt; this.tick++;
-    const go = this.t >= 0; if (go && this.t - dt < 0) { send(this, "go"); for (const c of this.cars) { const early = c.ai ? this.rnd() < 0.3 : c.thrAt > -0.5 && c.thrAt < -0.02; if (early) { c.free = 0.75; send(this, "launch", c.id); } } }
+    const go = this.t >= 0; if (go && this.t - dt < 0) { send(this, "go"); for (const c of this.cars) { const early = c.ai ? this.rnd() < (G.aiTraits(c.ai).first ? 1 : 0.3) : c.thrAt > -0.5 && c.thrAt < -0.02; if (early) { c.free = 0.75; send(this, "launch", c.id); } } }
     if (this.tick % 30 === 1) this.rubber();
     for (const c of this.cars) {
       if (c.dead > 0) { c.dead -= dt; if (c.dead <= 0) this.respawn(c); continue; }
@@ -193,13 +193,13 @@
     }
     this.shots = this.shots.filter(q => q.t > 0);
   };
-  P.results = function () { return this.order.map((c, i) => ({ id: c.id, name: c.name, model: c.model, human: c.human, rank: i, time: c.fin, best: c.best, kos: c.kos, outs: c.outs })); };
+  P.results = function () { return this.order.map((c, i) => ({ id: c.id, name: c.name, drv: c.drv, model: c.model, human: c.human, rank: i, time: c.fin, best: c.best, kos: c.kos, outs: c.outs })); };
   G.Race3 = Race3; G.RACE_START = START;
 
   // CPUの顔ぶれ：性格と車を散らす。level 0〜2（やさしい・ふつう・つよい）
   G.makeRivals = function (n, level, seed, exclude) {
     let sd = (seed || 1) * 7919 % 2147483647 || 1; const r = () => (sd = sd * 16807 % 2147483647) / 2147483647, T = ["run", "hunt", "smash", "solid"], used = [exclude], out = [], base = [0.77, 0.9, 0.98][level];
-    for (let i = 0; i < n; i++) { let m; do { m = r() * G.CARS.length | 0; } while (used.includes(m)); used.push(m); const t = T[(i + (seed || 0)) % 4]; out.push({ id: m, spec: G.specOf ? G.specOf(m) : G.carSpec(G.CARS[m]), ai: { type: t, skill: base + (r() - 0.5) * 0.05 + (t === "run" ? 0.015 : t === "solid" ? -0.015 : 0), mood: [0.6, 1, 1.35][level] } }); }
+    for (let i = 0; i < n; i++) { let m; do { m = r() * G.CARS.length | 0; } while (used.includes(m) || G.DRIVER_OF && out.some(o => o.drv === G.DRIVER_OF[m])); used.push(m); const drv = G.DRIVER_OF ? G.DRIVER_OF[m] : null, t = drv ? G.DRIVERS[drv].type : T[(i + (seed || 0)) % 4]; out.push({ id: m, drv, name: drv ? G.DRIVERS[drv].jp : G.CAR_JP ? G.CAR_JP[m] : "", spec: G.specOf ? G.specOf(m) : G.carSpec(G.CARS[m]), ai: { type: t, drv, skill: base + (r() - 0.5) * 0.05 + (drv ? G.DRIVERS[drv].sk || 0 : t === "run" ? 0.015 : t === "solid" ? -0.015 : 0), mood: [0.6, 1, 1.35][level] } }); }
     return out;
   };
 })(typeof window !== "undefined" ? (window.GAME = window.GAME || {}) : globalThis.GAME);

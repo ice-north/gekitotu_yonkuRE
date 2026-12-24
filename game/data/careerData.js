@@ -113,6 +113,7 @@
     himuro: { jp: "ヒムロ", car: 23, color: "#f2f2ef", type: "run", hi: "ここまで来た者は久しぶりだ。全員で相手をしよう", lose: "…負けた。今日から君がチャンピオンだ", win: "氷の上では、焦った方が負ける" },
     hayate: { jp: "ハヤテ", car: 10, color: "#d8322c", type: "run", hi: "坂も川もバンクも、全部おれの庭さ。追いつけるかな？", lose: "まいった！ 銀のボディは、あんたにこそ似合うよ", win: "風が見えてないね。もっと高い所を走ってみな" },
   };
+  for (const k in G.RIVALS) G.RIVALS[k].key = k;
 
   // ===== リーグ =====
   //   race=通常レース time=タイムアタック ko=撃破数勝負 duel=一騎打ち final=決勝

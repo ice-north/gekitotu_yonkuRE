@@ -1,6 +1,6 @@
 // キャリアの試験：腕前の違う「人の代わり」が最初から決勝まで進む。node tools/test/career.cjs [腕前…]（省略すると3人を並列で）
 const cp = require("child_process"), R = __dirname + "/../../"; globalThis.GAME = {}; const G = globalThis.GAME;
-require("vm").runInThisContext(require("fs").readFileSync(R + "src/data/cars.js", "utf8")); for (const f of ["data/carInfo.js", "data/courses.js", "data/careerData.js", "sim/track.js", "sim/car.js", "sim/setup.js", "sim/driver.js", "sim/race.js", "core/career.js"]) require(R + "game/" + f);
+require("vm").runInThisContext(require("fs").readFileSync(R + "src/data/cars.js", "utf8")); for (const f of ["data/carInfo.js", "data/courses.js", "data/careerData.js", "data/drivers.js", "sim/track.js", "sim/car.js", "sim/setup.js", "sim/driver.js", "sim/race.js", "core/career.js"]) require(R + "game/" + f);
 const P = { "初心者": [0.8, 0], "ふつう": [0.88, 0.02], "上手い": [0.97, 0.06], "強化なし": [0.88, 0.02] }, C = G.career, who = process.argv[2];
 if (!who) { let n = 0; for (const k in P) { n++; cp.execFile("node", [__filename, k], (e, o) => { process.stdout.write(o); if (e) process.exitCode = 1; }); } return; }
 const trs = {}, tr = (id) => trs[id] || (trs[id] = new G.Track3(G.courseOf(id))), [sk, tk] = P[who]; let bad = 0; const ng = (c, m) => { if (!c) { bad++; console.log("NG", m); } };

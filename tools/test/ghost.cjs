@@ -1,6 +1,6 @@
 // ゴーストの試験：node tools/test/ghost.cjs （描画なし）
 globalThis.GAME = {}; globalThis.window = globalThis; const G = GAME, R = __dirname + "/../../", mem = {}; globalThis.localStorage = { getItem: (k) => mem[k] || null, setItem: (k, v) => { mem[k] = v; } };
-require("vm").runInThisContext(require("fs").readFileSync(R + "src/data/cars.js", "utf8")); for (const f of ["data/courses.js", "data/careerData.js", "sim/track.js", "sim/car.js", "sim/setup.js", "sim/driver.js", "sim/race.js", "core/ghost.js"]) require(R + "game/" + f);
+require("vm").runInThisContext(require("fs").readFileSync(R + "src/data/cars.js", "utf8")); for (const f of ["data/courses.js", "data/careerData.js", "data/drivers.js", "sim/track.js", "sim/car.js", "sim/setup.js", "sim/driver.js", "sim/race.js", "core/ghost.js"]) require(R + "game/" + f);
 let bad = 0; const ok = (c, m) => { console.log((c ? "OK  " : "NG  ") + m); if (!c) bad++; };
 for (const d of G.COURSES3D) {
   const tr = new G.Track3(d), g = G.ghost.sample(tr, 3), g2 = G.ghost.sample(tr, 3); G.ghost.put(d.id, g); const q = G.ghost.get(d.id), kb = (JSON.stringify(mem).length / 1024).toFixed(0); let e = 0; for (let i = 0; i < g.data.length; i++) e = Math.max(e, Math.abs(g.data[i] - q.data[i]));

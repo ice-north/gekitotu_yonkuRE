@@ -1,6 +1,6 @@
 // 記録の試験：壊れた記録・おかしな値・買い物の決まり。node tools/test/save.cjs
 const R = __dirname + "/../../"; globalThis.GAME = {}; const G = globalThis.GAME, M = {}; globalThis.localStorage = { getItem: (k) => k in M ? M[k] : null, setItem: (k, v) => { M[k] = v; } };
-require("vm").runInThisContext(require("fs").readFileSync(R + "src/data/cars.js", "utf8")); for (const f of ["data/carInfo.js", "data/courses.js", "data/careerData.js", "sim/track.js", "sim/car.js", "sim/setup.js", "sim/driver.js", "sim/race.js", "core/career.js"]) require(R + "game/" + f);
+require("vm").runInThisContext(require("fs").readFileSync(R + "src/data/cars.js", "utf8")); for (const f of ["data/carInfo.js", "data/courses.js", "data/careerData.js", "data/drivers.js", "sim/track.js", "sim/car.js", "sim/setup.js", "sim/driver.js", "sim/race.js", "core/career.js"]) require(R + "game/" + f);
 const C = G.career, K = "gekitotu_re2_v1"; let bad = 0; const ok = (c, m) => { console.log(c ? "OK " : "NG ", m); if (!c) bad++; };
 for (const q of ["", "{", "null", "[]", "{\"v\":9}", "{\"v\":1,\"cars\":[]}", "{\"v\":1,\"cars\":[{\"id\":99}]}", "{\"v\":1,\"cars\":\"x\"}"]) { M[K] = q; if (C.load() !== null) ok(false, "壊れた記録を読んだ " + q); } ok(true, "壊れた記録は使わず、はじめからになる");
 M[K] = JSON.stringify({ v: 1, money: 1e99, active: 7, cars: [{ id: 18, color: "red;}", parts: { motor: "t1", tyre: "t1", susp: "s1" }, tune: { gear: 99, bal: "x" } }, { id: 18 }], parts: ["t1", "zzz", "t1"], medals: { "0-0": 9, "0-1": 2 }, best: { "0-0": -4 } }); const D = C.load();
