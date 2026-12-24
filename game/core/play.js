@@ -253,7 +253,7 @@
   function show(n) {
     if (n === "settings") back = screen; const was = screen; screen = n; paused = !!n; for (const k of SC) $(k).hidden = k !== n; $("gear").hidden = !!n; $("p_msg").hidden = true; document.body.classList.toggle("inmenu", !!n && n !== "res" && n !== "pause"); G.input3.flush(); lastPad = null;
     if (n === "home") { $("tocar").textContent = G.career.has() ? "キャリアの続き" : "キャリアを始める"; begin("demo"); } else if (n === "menu" || n === "duo") { paint(); if (was !== "settings") again(); } else if (n === "settings") paint(); else if (n === "hub") { document.body.classList.remove("demo"); G.hub.open(); }
-    G.raceSound.screen(n, tr.def.venue, !race.t || race.t < -3.3); if (!n) $("gl").focus(); else { const f = $(n).querySelector("[data-first]:not([hidden])") || $(n).querySelector("button:not([hidden])"); if (f && n !== "hub") f.focus({ preventScroll: true }); $(n).scrollTop = 0; }
+    G.raceSound.screen(n, tr.def.venue, race); if (!n) $("gl").focus(); else { const f = $(n).querySelector("[data-first]:not([hidden])") || $(n).querySelector("button:not([hidden])"); if (f && n !== "hub") f.focus({ preventScroll: true }); $(n).scrollTop = 0; }
   }
   const play = (m) => { begin(m); show(""); }, run = (o) => { start(o); show(""); }, redo = () => { if (job.l != null) run(G.career.event(job.l, job.e, seedN++)); else play(mode); }, quit = () => show(job.l != null ? "hub" : mode === "duo" ? "duo" : mode === "tut" ? "home" : "menu");
   $("ta").onclick = () => play("ta"); $("h_tut").onclick = () => play("tut"); $("duo_b").onclick = () => show("duo"); $("d_go").onclick = () => play("duo"); $("d_back").onclick = () => show("menu");

@@ -79,6 +79,8 @@
   };
   const old = [];
   function bgm(name, o) { o = o || {}; if (now && now.name === name && !o.again && !now.dead) return; unover(true); if (now) { now.to = 0; if (now.held || now.wait) now.kill(); else old.push(now); } rate = 1; now = name ? new Tune(name, o.once, o.then) : null; if (now) now.start(); }
+  // 曲を鳴らさずに用意だけしておく（スタートの合図のあいだに作り、合図が終わったらすぐ始められるように）
+  function prep(name) { find(name).then(h => { if (!h) song(name).catch(() => {}); }).catch(() => {}); }
   // いまの曲を止めて別の曲をかぶせ（むてき）、終わったら続きへ戻す
   function overlay(name) { if (name) { if (over && over.name === name) return; unover(true); if (now) now.hold(); over = new Tune(name); over.start(); } else unover(); }
   function unover(quiet) { if (!over) return; over.to = 0; if (over.wait) over.kill(); else old.push(over); over = null; if (!quiet && now) { now.v = 0; now.back(); } }
@@ -164,7 +166,7 @@
 
   G.sound = {
     close,
-    bgm, over: overlay, se, stopSE, engine, amb, duck(k) { duck = k; }, rate(k) { rate = k; }, stop() { bgm(null); engine(null); amb(null); }, get set() { return set; }, log, get now() { return now && !now.dead ? now.name : null; }, playing: () => [now, over, ...old].filter(q => q && !q.dead && !q.held && !q.wait && q.to > 0).map(q => q.name),
+    bgm, prep, over: overlay, se, stopSE, engine, amb, duck(k) { duck = k; }, rate(k) { rate = k; }, stop() { bgm(null); engine(null); amb(null); }, get set() { return set; }, log, get now() { return now && !now.dead ? now.name : null; }, playing: () => [now, over, ...old].filter(q => q && !q.dead && !q.held && !q.wait && q.to > 0).map(q => q.name),
     volume(k, v) { set[k] = Math.max(0, Math.min(10, v)); set.mute = false; save(); }, mute() { set.mute = !set.mute; save(); if (G.sound.onmute) G.sound.onmute(set.mute); }, local: () => Promise.all([find("title").then(q => !!q), hasSE()]), find, FX: Object.keys(FX), FILES: SE, useKit(k) { if (kit) kit.engine(null); kit = k; engineT = 0; }, get kit() { return kit; }, wake,
   };
   addEventListener("keydown", (e) => { if (e.code === "KeyM" && !e.repeat && !/INPUT|TEXTAREA/.test((e.target || {}).tagName || "")) G.sound.mute(); });
