@@ -279,6 +279,8 @@
     }
     return skies[full] = o;
   };
+  // 操縦台カメラの場所 [x, 高さ, z]。コースの9割以上が、木や建物に隠れずに見える所を選んである（コースや飾りを変えたら選び直す）
+  G.STAND = { garden1: [20, 32, 64], garden2: [-3, 54, 72], gym1: [-26, 32, 90], gym2: [-2, 42, 73], beach1: [-3, 32, 88], beach2: [-3, 32, 74], snow1: [5, 32, 65], snow2: [15, 42, 64], room1: [-13, 32, 72], room2: [5, 32, 75], site1: [-23, 42, 74], site2: [-3, 32, 75], roof1: [-9, 42, 72], roof2: [4, 42, 66], fest1: [-33, 42, 69], fest2: [-6, 44, 64], hill1: [-2, 42, 91], river1: [9, 32, 67], oval1: [0, 32, 94], oval2: [22, 42, 57] };
   G.courseOf = (id, rev) => { const [a, ...m] = String(id).split("~"), b = a.replace(/_r$/, ""), d = G.COURSES3D.find(c => c.id === b) || G.COURSES3D[0], e = rev || b !== a ? G.reverseCourse(d) : d; return m.length ? G.withSky(e, m.includes("snow") ? "rain" : m.find(x => G.WX_JP[x]), m.find(x => G.TM_JP[x])) : e; };
   // ぬれた路面・吹雪の路面：いつもの路面に掛ける [最高速, 加速, 曲がる力]。砂はしまって走りやすくなる
   const WET = { dirt: [0.96, 0.93, 0.87], mud: [0.95, 0.94, 0.92], grass: [0.96, 0.92, 0.86], sand: [1.05, 1.06, 1.08], asphalt: [0.99, 0.94, 0.86], concrete: [0.99, 0.94, 0.86], stone: [0.985, 0.92, 0.82], steel: [0.985, 0.88, 0.76], wood: [0.985, 0.9, 0.78] }, BLIZ = { snow: [0.965, 0.94, 0.94], deep: [0.95, 0.93, 0.95], ice: [1, 1.05, 1.1] };

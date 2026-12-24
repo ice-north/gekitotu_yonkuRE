@@ -52,7 +52,22 @@
 
   // ===== カメラ：向きは固定のまま、遠くから車を追う（コースに合わせて回る形も選べる） =====
   let camYaw = Math.PI, shake = 0, zoom = 0, near1 = 0, fly = 0, kick = 0, focus = new T.Vector3(), look = new T.Vector3(), focusOK = false;
+  // 操縦台カメラ：高台の1点から動かず、首をふって車を追い、遠いほど寄る（実際の大会で、操縦台から見る形）。場所は G.STAND（なければコースの手前の中央）
+  let vpH = 720; const lens = (f, n, r) => { if (cam.fov !== f || cam.near !== n) { cam.fov = f; cam.near = n; cam.far = r; cam.updateProjectionMatrix(); } fx.U.px.value = vpH / 2 / Math.tan(f * Math.PI / 360); };
+  const standAt = () => { const id = String(tr.def.id).split("~")[0].replace(/_r$/, ""), q = G.STAND && G.STAND[id]; if (q) return q; let a = 1e9, b = -1e9, z = -1e9; for (let i = 0; i < tr.N; i++) { a = Math.min(a, tr.x[i]); b = Math.max(b, tr.x[i]); z = Math.max(z, tr.z[i]); } return [(a + b) / 2, 38, z + 28]; };
+  function standCam(dt) {
+    const v = me.speed || 0, p = view.root.position, O = standAt(), k = (n) => Math.min(1, n * dt), s = me.loc.s, go = Math.max(0, me.vx * tr.lerpAt(tr.tx, s) + me.vz * tr.lerpAt(tr.tz, s)), q = tr.at(s + Math.min(24, go * 0.95), me.loc.lat * 0.4), on = (me.dead > 0 ? 0 : me.fin ? 0.4 : 1) * Math.min(1, go / 5) * 0.42 * Math.min(1, 0.35 + cam.aspect * 0.45);
+    near1 += ((me.cl ? 1 : 0) - near1) * k(2.6); fly += ((!me.ground && me.air > 0.12 && me.dead <= 0 ? 1 : 0) - fly) * k(4); kick *= Math.exp(-9 * dt); shake *= Math.exp(-7 * dt); if (me.cl) shake = Math.max(shake, 0.055 + Math.abs(me.cl.p) * 0.05);
+    let pack = 0; for (const o of race.cars) if (o !== me && o.dead <= 0 && Math.hypot(o.x - me.x, o.z - me.z) < 13) pack++;      // せり合っている相手も画面に入れる
+    const far = Math.hypot(p.x - O[0], p.y - O[1], p.z - O[2]), open = race.t < 0 ? 1 + 1.5 * G.smooth01(Math.min(1, (-race.t - 0.4) / 2)) : me.fin ? 1.35 : 1;      // スタート前は引いて全体、合図に合わせて寄る
+    const want = Math.max((12 + v * 0.17 + (me.boosting ? 1.2 : 0) + Math.min(3, pack * 1.1) + fly * 1.5 - near1 * 1.2) * Math.pow(far / 85, 0.2), 17 / cam.aspect) * cfg.dist * open;
+    const tx = (q.x - p.x) * on, tz = (q.z - p.z) * on, ty = p.y + 0.6; if (!focusOK) { look.set(tx, 0, tz); look.vx = look.vz = 0; focus.y = ty; zoom = want; focusOK = true; }
+    zoom += (want - zoom) * k(1.9); focus.y += (ty - focus.y) * k(5); for (const [a, v2, t] of [["x", "vx", tx], ["z", "vz", tz]]) { look[v2] = (look[v2] || 0) + ((t - look[a]) * 9 - 6 * (look[v2] || 0)) * Math.min(dt, 0.1); look[a] += look[v2] * Math.min(dt, 0.1); } focus.x = p.x + look.x; focus.z = p.z + look.z;
+    const j = () => (Math.random() - 0.5) * shake, d = Math.hypot(focus.x - O[0], focus.y - O[1], focus.z - O[2]), f = Math.max(4, Math.min(62, Math.atan(zoom / 2 / d) * 360 / Math.PI)); camYaw = Math.atan2(focus.x - O[0], focus.z - O[2]);
+    cam.position.set(O[0], O[1], O[2]); cam.lookAt(focus.x + j(), focus.y + j() - kick * 0.6, focus.z + j()); lens(f, 6, 460); return d;
+  }
   function camera(dt) {
+    if (cfg.cam === "stand" && !job.demo) { const d = standCam(dt); return around(d, [Math.sin(camYaw), Math.cos(camYaw)]); } if (cam.fov !== cam.userData.fov) { zoom = 0; lens(cam.userData.fov, 1, 220); }
     const v = me.speed || 0, s = me.loc.s, fixed = cfg.cam !== "course";
     if (!fixed) { const a = tr.lerpAt(tr.tx, s + 4) + tr.lerpAt(tr.tx, s + 9), b = tr.lerpAt(tr.tz, s + 4) + tr.lerpAt(tr.tz, s + 9); camYaw += G.wrapPi(Math.atan2(a, b) - camYaw) * Math.min(1, (1.7 + v * 0.07) * dt); } else camYaw = Math.PI;
     zoom += ((v * 0.24 + (me.boosting ? 1.6 : 0)) - zoom) * Math.min(1, 2 * dt);
@@ -67,8 +82,12 @@
     const th = Math.tan(cam.fov * Math.PI / 360), edge = (n) => { const a = el - Math.atan(th * n); return Math.sin(el) * d / Math.tan(a) - Math.cos(el) * d; }, F = f < 0 ? edge(0.56) : -edge(-0.56), W = d * th * cam.aspect * 0.52, u = Math.hypot(f / F, sd / W), m = 1 / Math.pow(1 + u ** 4, 0.25); f *= m; sd *= m;
     const lx = c[0] * f + c[1] * sd, lz = c[1] * f - c[0] * sd, w = fixed ? 2.7 : 4.5;      // なめらかに追う（行きすぎないばね）
     if (!focusOK) { look.set(lx, 0, lz); look.vx = look.vz = 0; focusOK = true; } for (const [a, v2, t] of [["x", "vx", lx], ["z", "vz", lz]]) { look[v2] = (look[v2] || 0) + ((t - look[a]) * w * w - 2 * w * (look[v2] || 0)) * Math.min(dt, 0.1); look[a] += look[v2] * Math.min(dt, 0.1); } focus.x = p.x + look.x; focus.z = p.z + look.z;
-    { const q = V.mist || V.blizzard ? me.spec.fogsight || (me.spec.sight < 1 ? 0.9 : 1) : V.lights ? 0.5 + 0.5 * (me.spec.sight || 1) : 1; scene.fog.near = V.fog[0] * q + Math.max(0, d - 30); scene.fog.far = V.fog[1] * q + Math.max(0, d - 30); }      /* ライトで見通しが変わる */
     cam.position.set(focus.x - c[0] * Math.cos(el) * d + j(), focus.y + Math.sin(el) * d + j() - kick, focus.z - c[1] * Math.cos(el) * d + j()); cam.lookAt(focus.x, focus.y, focus.z);
+    around(d, c);
+  }
+  // 霧の見通しと、影の落ちる範囲を、見ている所に合わせる
+  function around(d, c) {
+    { const q = V.mist || V.blizzard ? me.spec.fogsight || (me.spec.sight < 1 ? 0.9 : 1) : V.lights ? 0.5 + 0.5 * (me.spec.sight || 1) : 1; scene.fog.near = V.fog[0] * q + Math.max(0, d - 30); scene.fog.far = V.fog[1] * q + Math.max(0, d - 30); }      /* ライトで見通しが変わる */
     const L = V.dir, g = 80 / 2048 * 4, qx = Math.round((focus.x + c[0] * 3) / g) * g, qz = Math.round((focus.z + c[1] * 3) / g) * g; sun.position.set(qx + L[0] * 46, focus.y + L[1] * 46, qz + L[2] * 46); sun.target.position.set(qx, focus.y, qz);
   }
 
@@ -181,7 +200,7 @@
   const LV = { high: { pr: 2, sh: 2048, grass: 1, post: true, dens: 1 }, mid: { pr: 1.25, sh: 2048, grass: 0.55, post: true, dens: 0.7 }, low: { pr: 0.85, sh: 1024, grass: 0.22, post: false, dens: 0.38 } }; const grass = () => { if (world.blades) world.blades.count = world.blades.userData.full * Q.grass | 0; };
   function setQuality(n) { lvName = n; Q = LV[n]; fx.dens = Q.dens; R.setPixelRatio(Math.min(devicePixelRatio || 1, Q.pr)); grass(); if (sun.shadow.mapSize.x !== Q.sh) { sun.shadow.mapSize.set(Q.sh, Q.sh); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } size(); }
   const ov = $("ov"), oc = ov.getContext("2d"); let OW = 1, OH = 1;
-  function size() { const w = innerWidth, h = innerHeight, k = Math.min(2, devicePixelRatio || 1); R.setSize(w, h, false); const b = new T.Vector2(); R.getDrawingBufferSize(b); const vp = duo ? panes()[0] : [0, 0, w, h], kx = vp[2] / w, ky = vp[3] / h; R.setScissorTest(false); R.setViewport(0, 0, w, h); post.size(Math.round(b.x * kx), Math.round(b.y * ky)); for (const c of [camA, camB]) { c.aspect = vp[2] / vp[3]; c.fov = w < h ? duo ? 38 : 52 : duo ? 46 : 35; c.updateProjectionMatrix(); } fx.U.px.value = b.y * ky / 2 / Math.tan(cam.fov * Math.PI / 360); ov.width = w * k; ov.height = h * k; oc.setTransform(k, 0, 0, k, 0, 0); OW = w; OH = h; }
+  function size() { const w = innerWidth, h = innerHeight, k = Math.min(2, devicePixelRatio || 1); R.setSize(w, h, false); const b = new T.Vector2(); R.getDrawingBufferSize(b); const vp = duo ? panes()[0] : [0, 0, w, h], kx = vp[2] / w, ky = vp[3] / h; R.setScissorTest(false); R.setViewport(0, 0, w, h); post.size(Math.round(b.x * kx), Math.round(b.y * ky)); for (const c of [camA, camB]) { c.aspect = vp[2] / vp[3]; c.fov = c.userData.fov = w < h ? duo ? 38 : 52 : duo ? 46 : 35; c.updateProjectionMatrix(); } vpH = b.y * ky; fx.U.px.value = vpH / 2 / Math.tan(cam.fov * Math.PI / 360); ov.width = w * k; ov.height = h * k; oc.setTransform(k, 0, 0, k, 0, 0); OW = w; OH = h; }
   addEventListener("resize", () => { size(); if (paused && race && screen !== "hub") draw(1, 0); });
 
   // ===== 表示 =====
@@ -245,7 +264,7 @@
   }
 
   // ===== 設定 =====
-  const OPT = { rev: [[0, "順走"], [1, "逆走"]], wx: [["", "晴れ"], ["rain", "雨"], ["fog", "霧"]], tm: [["", "いつもの"], ["day", "昼"], ["dusk", "夕方"], ["night", "夜"]], level: [[0, "やさしい"], [1, "ふつう"], [2, "つよい"]], cam: [["fixed", "向き固定で追う"], ["course", "コースに合わせて回る"]], ctrl: [["rc", "ラジコン式（左右に切る）"], ["dir", "行きたい方向へ倒す"]], assist: [[0, "なし"], [1, "弱"], [2, "強"]], auto: [[0, "手動"], [1, "自動"]], quality: [["auto", "自動"], ["high", "高"], ["mid", "中"], ["low", "低"]], dist: [[0.7, "近い"], [1, "標準"], [1.35, "遠い"]], rumble: [[1, "あり"], [0, "なし"]] };
+  const OPT = { rev: [[0, "順走"], [1, "逆走"]], wx: [["", "晴れ"], ["rain", "雨"], ["fog", "霧"]], tm: [["", "いつもの"], ["day", "昼"], ["dusk", "夕方"], ["night", "夜"]], level: [[0, "やさしい"], [1, "ふつう"], [2, "つよい"]], cam: [["fixed", "向き固定で追う"], ["course", "コースに合わせて回る"], ["stand", "操縦台から見る（定点ズーム）"]], ctrl: [["rc", "ラジコン式（左右に切る）"], ["dir", "行きたい方向へ倒す"]], assist: [[0, "なし"], [1, "弱"], [2, "強"]], auto: [[0, "手動"], [1, "自動"]], quality: [["auto", "自動"], ["high", "高"], ["mid", "中"], ["low", "低"]], dist: [[0.7, "近い"], [1, "標準"], [1.35, "遠い"]], rumble: [[1, "あり"], [0, "なし"]] };
   const again = () => { begin("race"); draw(1, 0); }, turnCar = (d) => { cfg.car = (cfg.car + d + 26) % 26; cfg.color = ""; save(); paint(); again(); }; $("carp").onclick = () => turnCar(-1); $("carn").onclick = () => turnCar(1);
   // 会場ごとに2コースずつまとめて並べる
   $("courses").innerHTML = [...new Set(G.COURSES3D.map(c => c.venue))].map(v => `<section class="v-${v}"><h2>${G.VENUES[v].jp}</h2>${G.COURSES3D.filter(c => c.venue === v).map(c => `<button data-id="${c.id}"><canvas width="216" height="128"></canvas><b>${c.name}</b></button>`).join("")}</section>`).join("");
@@ -325,7 +344,7 @@
     if (screen === "hub") { garage.update(dt, OW, OH); paintTo(garage.scene, garage.cam); return; }
     if (job.demo) { acc = Math.min(acc + dt, 0.1); while (acc >= 2 * DT) { acc -= 2 * DT; sim({ steer: 0, thr: 1, brk: 0 }); } draw(1, dt); if (race.t > 40) begin("demo"); return; }
     if (paused) return;
-    if ((I.pressed("KeyR") || I.padPressed(8)) && me.dead <= 0 && race.t > 0) race.respawn(me, true); if (I.pressed("KeyV")) { cfg.cam = cfg.cam === "course" ? "fixed" : "course"; focusOK = false; save(); }
+    if ((I.pressed("KeyR") || I.padPressed(8)) && me.dead <= 0 && race.t > 0) race.respawn(me, true); if (I.pressed("KeyV")) { const l = OPT.cam.map(q => q[0]); cfg.cam = l[(l.indexOf(cfg.cam) + 1) % l.length]; focusOK = false; save(); }
     if (duo) { const a = [0, 1].map(i => I.duo(i, dt, cfg.auto)); if (freeze > 0) freeze -= dt; else { acc += dt; let first = true; while (acc >= 2 * DT) { acc -= 2 * DT; const q = a.map((o, i) => { const s = I.two[i], r = Object.assign({}, o, { tackle: first && s.tackle, item: first && s.item }); if (first) s.tackle = s.item = false; return r; }); sim(q[0], q[1]); first = false; if (screen) break; } } if (!screen) draw(Math.min(1, acc / (2 * DT)), dt); return; }
     const inp = I.read(dt, cfg.auto); if (freeze > 0) freeze -= dt; else { acc += dt; let first = true; while (acc >= 2 * DT) { acc -= 2 * DT; sim(Object.assign({}, inp, { tackle: first && I.once.tackle, item: first && I.once.item })); if (first) I.once.tackle = I.once.item = false; first = false; } } draw(Math.min(1, acc / (2 * DT)), dt);
   }
