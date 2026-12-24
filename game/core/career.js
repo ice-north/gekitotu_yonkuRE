@@ -1,6 +1,7 @@
 // game/core/career.js - キャリアの進行：記録・お金・メダル・レースの組み立て（画面には触らない）
 (function (G) {
-  const KEY = "gekitotu_re2_v1", N = 6; let D = null;
+  const KEY = "gekitotu_re2_v1", N = 6, MAX = 9999999; let D = null;
+  G.TEST = true;      // ガレージのテスト用ボタン（お金最大・データリセット）。公開するときは false にする
   const store = () => { try { return localStorage; } catch (e) { return null; } };
   const evId = (l, e) => l + "-" + e, num = (v, a, b, d) => typeof v === "number" && isFinite(v) ? Math.max(a, Math.min(b, v)) : d;
   // 読み込んだ記録を確かめる。おかしい所は捨てて、続けられる形に直す
@@ -9,7 +10,7 @@
     const parts = (Array.isArray(q.parts) ? q.parts : []).filter((p, i, a) => G.part(p) && a.indexOf(p) === i);
     for (const c of q.cars) { if (!c || !Number.isInteger(c.id) || !G.CARS[c.id] || seen[c.id]) continue; seen[c.id] = 1; const s = G.newSetup(); for (const k of G.SLOTS) { const p = c.parts && c.parts[k.id]; if (parts.includes(p) && G.part(p).slot === k.id) s.parts[k.id] = p; } for (const t of G.TUNES) s.tune[t.id] = Math.round(num(c.tune && c.tune[t.id], -2, 2, 0)); own.push({ id: c.id, color: /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : "", parts: s.parts, tune: s.tune }); }
     if (!own.length) return null; const medals = {}, best = {}; G.LEAGUES.forEach((L, l) => L.ev.forEach((_, e) => { const k = evId(l, e), m = q.medals && q.medals[k], b = q.best && q.best[k]; if ([1, 2, 3].includes(m)) medals[k] = m; if (typeof b === "number" && b > 5 && b < 9999) best[k] = b; }));
-    const st = q.stat || {}; return { v: 1, money: Math.round(num(q.money, 0, 9999999, 0)), active: Math.round(num(q.active, 0, own.length - 1, 0)), cars: own, parts, medals, best, stat: { races: num(st.races, 0, 1e6, 0), kos: num(st.kos, 0, 1e6, 0), earned: num(st.earned, 0, 1e9, 0) }, champ: !!q.champ, sold: Number.isInteger(q.sold) ? q.sold : -1, lost: (() => { const o = {}; G.LEAGUES.forEach((L, l) => { L.ev.forEach((_, e) => { const k = evId(l, e), v = q.lost && q.lost[k]; if (Number.isInteger(v) && v > 0) o[k] = Math.min(10, v); }); }); return o; })(), sets: [0, 1, 2].map(i => { const s = Array.isArray(q.sets) && q.sets[i]; if (!s || typeof s !== "object") return null; const o = G.newSetup(); for (const k of G.SLOTS) { const p = s.parts && s.parts[k.id]; if (parts.includes(p) && G.part(p).slot === k.id) o.parts[k.id] = p; } for (const t of G.TUNES) o.tune[t.id] = Math.round(num(s.tune && s.tune[t.id], -2, 2, 0)); return o; }) };
+    const st = q.stat || {}; return { v: 1, money: Math.round(num(q.money, 0, MAX, 0)), active: Math.round(num(q.active, 0, own.length - 1, 0)), cars: own, parts, medals, best, stat: { races: num(st.races, 0, 1e6, 0), kos: num(st.kos, 0, 1e6, 0), earned: num(st.earned, 0, 1e9, 0) }, champ: !!q.champ, sold: Number.isInteger(q.sold) ? q.sold : -1, lost: (() => { const o = {}; G.LEAGUES.forEach((L, l) => { L.ev.forEach((_, e) => { const k = evId(l, e), v = q.lost && q.lost[k]; if (Number.isInteger(v) && v > 0) o[k] = Math.min(10, v); }); }); return o; })(), sets: [0, 1, 2].map(i => { const s = Array.isArray(q.sets) && q.sets[i]; if (!s || typeof s !== "object") return null; const o = G.newSetup(); for (const k of G.SLOTS) { const p = s.parts && s.parts[k.id]; if (parts.includes(p) && G.part(p).slot === k.id) o.parts[k.id] = p; } for (const t of G.TUNES) o.tune[t.id] = Math.round(num(s.tune && s.tune[t.id], -2, 2, 0)); return o; }) };
   }
   const C = G.career = {
     get data() { return D; }, evId,
@@ -18,6 +19,8 @@
     save() { const s = store(); try { if (s) s.setItem(KEY, JSON.stringify(D)); return true; } catch (e) { return false; } },
     set(q) { D = clean(q); return D; },
     fresh(id) { D = { v: 1, money: 500, active: 0, cars: [Object.assign({ id, color: "" }, G.newSetup())], parts: [], medals: {}, best: {}, stat: { races: 0, kos: 0, earned: 0 }, champ: false, sold: -1, lost: {}, sets: [null, null, null] }; C.save(); return D; },
+    // テスト用。wipe はキャリアの記録だけを消す（設定やほかのモードの記録は残す）
+    rich() { D.money = MAX; C.save(); }, wipe() { D = null; const s = store(); try { if (s) s.removeItem(KEY); return true; } catch (e) { return false; } },
     car() { return D.cars[D.active]; }, spec(c) { c = c || C.car(); return G.specOf(c.id, c); },
     // ===== 進みぐあい =====
     medal: (l, e) => D.medals[evId(l, e)] || 0,                    // 3=金 2=銀 1=銅

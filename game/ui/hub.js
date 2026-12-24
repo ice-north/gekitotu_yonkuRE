@@ -93,7 +93,7 @@
       $("htop").innerHTML = `<h1>${D.champ ? "チャンピオン" : G.LEAGUES[C.league()].jp}</h1><p class="money">${yen(D.money)}</p>`; $("tabs").innerHTML = TABS.map(([k, n]) => btn("tab", k, n, k === tab ? "on" : "", `aria-pressed="${k === tab}"`)).join("");
       ({ race: races, shop, car: cars, part: parts, tune, color: colors })[tab]();
     }
-    $("look").hidden = !C.data; fillIcons(); $("hnote").textContent = note; $("body").scrollTop = top0 ? 0 : sy; top0 = false; if (seek) { seek = false; const b = $("body").querySelector(".it.on"); if (b) b.scrollIntoView({ block: "center" }); } if (keep) { const f = [...$("hub").querySelectorAll("button")].find(b => b.dataset.a === keep[0] && b.dataset.v === keep[1] && !b.disabled) || $("foot").querySelector("button:not([disabled])") || $("tabs").firstChild; if (f) f.focus({ preventScroll: true }); } P.redraw();
+    $("look").hidden = !C.data; $("test").innerHTML = G.TEST && C.data ? `<small>テスト用</small>${btn("rich", "", "お金最大")}${btn("wipe", "", sure ? "本当に消す？" : "データリセット", sure ? "sure" : "")}` : ""; fillIcons(); $("hnote").textContent = note; $("body").scrollTop = top0 ? 0 : sy; top0 = false; if (seek) { seek = false; const b = $("body").querySelector(".it.on"); if (b) b.scrollIntoView({ block: "center" }); } if (keep) { const f = [...$("hub").querySelectorAll("button")].find(b => b.dataset.a === keep[0] && b.dataset.v === keep[1] && !b.disabled) || $("foot").querySelector("button:not([disabled])") || $("tabs").firstChild; if (f) f.focus({ preventScroll: true }); } P.redraw();
   }
   const ACT = {
     st: v => { carPick = +v; }, begin: v => { C.fresh(+v); carPick = null; tab = "race"; lg = ev = 0; },
@@ -101,6 +101,8 @@
     goto: v => { const p = G.part(v); aisle = slot = G.SLOTS.findIndex(s => s.id === p.slot); pick = v; seek = true; }, spart: v => { pick = v; P.garage.turn(3); }, scar: v => { carPick = +v; P.garage.turn(3); },
     sbuy: v => { const m = C.data.money, p = G.part(v); if (!C.buyPart(v, true)) return; SH.cheer(v, p.jp, m, "さっそく付ける", "あとで付ける", y => { if (y) { C.fit(v); SV.badge(P.icon(v)); note = p.jp + " を付けた！"; P.garage.turn(9); } else note = p.jp + " を手に入れた！ パーツ画面で付けられます"; pick = null; draw(); }); },
     sbuyc: v => { const m = C.data.money, old = C.car().id; if (!C.buyCar(+v)) return; SH.cheer("#" + v, G.CAR_JP[v], m, "乗って帰る", "いまのマシンで帰る", y => { if (!y) C.use(old); note = G.CAR_JP[v] + (y ? " に乗りかえた！" : " を手に入れた！"); carPick = null; P.garage.turn(9); draw(); const r = G.garageRank(C.data.cars.length); if (r > G.garageRank(C.data.cars.length - 1)) wide(true, "up"); }); },
+    rich: () => { C.rich(); note = "お金を最大にした（テスト用）"; },
+    wipe: () => { if (!sure) { sure = true; note = "もう一度押すと、キャリアの記録がすべて消えます"; return; } sure = false; C.wipe(); tab = "race"; lg = ev = slot = aisle = 0; pick = carPick = null; G.hub.jump = null; top0 = true; P.garage.room({ cars: [], n: 1, parts: [], cups: [] }); },
     wide: () => { wide(true); return true; }, unwide: () => { wide(false); draw(); $("look").focus({ preventScroll: true }); return true; }, mount: v => { C.use(+v); eye = null; draw(); P.garage.glow(-1); room(); P.garage.turn(9); return true; },
     ride: v => { const l = C.data.cars.map(c => c.id), i = l.indexOf(eye == null ? C.car().id : eye); eye = l[(i + +v + l.length) % l.length]; P.garage.glow(eye); room(); const b = $("rmf").querySelector(`[data-a=ride][data-v="${v}"]`); if (b) b.focus({ preventScroll: true }); return true; }, lg: v => { if (!C.can(+v)) { note = G.LEAGUES[v].extra ? "4つのリーグを制覇すると出られます" : `${G.LEAGUES[v - 1].jp}の一騎打ちに勝つと出られます`; return; } lg = +v; ev = next(lg); }, ev: v => { ev = +v; },
     swap: v => { C.use(+v); note = G.CAR_JP[v] + " に乗りかえた"; P.garage.turn(6); }, run: () => { if (C.open(lg, ev) && !C.unfit(lg, ev)) { P.run(C.event(lg, ev, P.seed())); return true; } },
@@ -109,11 +111,11 @@
     tn: v => { const [k, n] = v.split(","); C.tune(k, +n); }, recall: v => { if (C.recall(+v)) { note = `組み合わせ${+v + 1}に付け替えた`; pick = null; P.garage.turn(6); } }, keep: v => { C.keep(+v); note = `いまの組み合わせを${+v + 1}に保存した`; }, col: v => { C.car().color = v; C.save(); }, home: () => { P.show("home"); return true; }, set: () => { P.show("settings"); return true; }, x: () => {},
   };
   const next = (l) => { const n = G.LEAGUES[l].ev.length; for (let e = 0; e < n; e++) if (!C.medal(l, e)) return e; return 0; };
-  $("hub").addEventListener("click", (e) => { const b = e.target.closest("button[data-a]"); if (!b || b.disabled) return; note = ""; if (!ACT[b.dataset.a](b.dataset.v)) draw(); });
+  $("hub").addEventListener("click", (e) => { const b = e.target.closest("button[data-a]"); if (!b || b.disabled) return; note = ""; if (b.dataset.a !== "wipe") sure = false; if (!ACT[b.dataset.a](b.dataset.v)) draw(); });
   P.garage.bind($("turn"));
   G.hub = {
-    open() { if (P.garage.wide) wide(false); if (!C.data) C.load(); note = ""; pick = null; carPick = null; if (C.data) { if (!C.can(lg)) lg = C.league(); if (this.jump != null) { lg = this.jump; this.jump = null; ev = next(lg); } else if (!this.seen) { lg = C.league(); ev = next(lg); } this.seen = true; } draw(); const f = $("foot").querySelector("button:not([disabled])"); if (f) f.focus({ preventScroll: true }); },
-    back() { if (SH.open) { SH.end(""); return true; } if (P.garage.wide) { wide(false); draw(); return true; } if (!C.data || tab === "race") return false; tab = "race"; pick = carPick = null; draw(); return true; }, draw,
+    open() { if (P.garage.wide) wide(false); if (!C.data) C.load(); note = ""; sure = false; pick = null; carPick = null; if (C.data) { if (!C.can(lg)) lg = C.league(); if (this.jump != null) { lg = this.jump; this.jump = null; ev = next(lg); } else if (!this.seen) { lg = C.league(); ev = next(lg); } this.seen = true; } draw(); const f = $("foot").querySelector("button:not([disabled])"); if (f) f.focus({ preventScroll: true }); },
+    back() { if (SH.open) { SH.end(""); return true; } if (P.garage.wide) { wide(false); draw(); return true; } if (sure) { sure = false; note = ""; draw(); return true; } if (!C.data || tab === "race") return false; tab = "race"; pick = carPick = null; draw(); return true; }, draw,
     // 結果の画面に、メダルと賞金を出す
     reward(o, r) {
       const q = C.finish(o, r), W = o.who; $("rh").innerHTML = q.champ ? "チャンピオン！" : o.type === "time" ? (q.medal ? MED[q.medal] + "メダル！" : "目標にとどかず") : (o.type === "duel" ? (q.medal ? o.who.jp + "に勝った！" : o.who.jp + "に負けた") : r.rank === 0 ? "優勝！" : `${r.rank + 1}位`);

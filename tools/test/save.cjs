@@ -1,5 +1,5 @@
 // 記録の試験：壊れた記録・おかしな値・買い物の決まり。node tools/test/save.cjs
-const R = __dirname + "/../../"; globalThis.GAME = {}; const G = globalThis.GAME, M = {}; globalThis.localStorage = { getItem: (k) => k in M ? M[k] : null, setItem: (k, v) => { M[k] = v; } };
+const R = __dirname + "/../../"; globalThis.GAME = {}; const G = globalThis.GAME, M = {}; globalThis.localStorage = { getItem: (k) => k in M ? M[k] : null, setItem: (k, v) => { M[k] = v; }, removeItem: (k) => { delete M[k]; } };
 require("vm").runInThisContext(require("fs").readFileSync(R + "src/data/cars.js", "utf8")); for (const f of ["data/carInfo.js", "data/courses.js", "data/careerData.js", "data/drivers.js", "sim/track.js", "sim/car.js", "sim/setup.js", "sim/driver.js", "sim/race.js", "core/career.js"]) require(R + "game/" + f);
 const C = G.career, K = "gekitotu_re2_v1"; let bad = 0; const ok = (c, m) => { console.log(c ? "OK " : "NG ", m); if (!c) bad++; };
 for (const q of ["", "{", "null", "[]", "{\"v\":9}", "{\"v\":1,\"cars\":[]}", "{\"v\":1,\"cars\":[{\"id\":99}]}", "{\"v\":1,\"cars\":\"x\"}"]) { M[K] = q; if (C.load() !== null) ok(false, "壊れた記録を読んだ " + q); } ok(true, "壊れた記録は使わず、はじめからになる");
@@ -44,5 +44,8 @@ for (const p of G.PARTS) { const a = G.statsOf(G.specOf(18)), b = G.statsOf(G.sp
 { // ショップ：特売は1日（1レース）1品。買うだけで付けないこともできる
   C.fresh(18); const id = C.sale(), p = G.part(id); ok(p && p.lg === 0 && C.price(id) < p.price && C.price(id) >= p.price * 0.7 && G.PARTS.filter(q => C.price(q.id) !== q.price).length === 1, "特売は、売っている品から1つだけ"); C.data.money = C.price(id) - 1; ok(!C.buyPart(id, true), "1G足りなければ買えない"); C.data.money = 5000; const c = C.price(id); ok(C.buyPart(id, true) && C.data.money === 5000 - c && !C.car().parts[p.slot] && C.data.parts.includes(id), "特売の値段で買え、まだ付いていない"); ok(!C.sale(), "買った日は、次の特売が出ない"); C.save(); C.load(); ok(!C.sale(), "読み直しても出ない");
   C.finish(C.event(0, 0, 1), { rank: 3, best: 40, kos: 0 }); const s = C.sale(); ok(s === null || s !== id, "1レース走ると、特売が替わる"); let n = 0; const seen = new Set(); for (let i = 0; i < 40; i++) { C.data.stat.races++; const q = C.sale(); if (q) { n++; seen.add(q); if (C.data.parts.includes(q) || G.part(q).lg > C.league()) n = -99; } } ok(n > 25 && seen.size > 8, "いろいろな品が特売になる（" + seen.size + "種類）"); const old = JSON.parse(JSON.stringify(C.data)); delete old.sold; C.set(old); ok(C.data && C.data.sold === -1, "前の記録も読める");
+}
+{ // テスト用のボタン：お金最大・データリセット
+  C.fresh(18); C.rich(); C.load(); ok(C.data.money === 9999999, "お金最大は、読み直しても残る"); ok(!C.buyPart("m4") && C.buyPart("m1"), "お金最大でも、入荷待ちの品は買えない"); M.other = "x"; C.wipe(); ok(!(K in M) && M.other === "x" && !C.data && !C.has() && C.load() === null, "リセットは、キャリアの記録だけを消す"); C.fresh(19); ok(C.data.money === 500 && C.data.cars.length === 1 && C.has(), "リセットのあと、新しく始められる");
 }
 process.exit(bad ? 1 : 0);
