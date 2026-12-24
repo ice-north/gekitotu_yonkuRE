@@ -15,7 +15,7 @@
     let car = null, now = "", yaw = 0.6, vel = 0, drag = null, pop = 0, t = 0;
     const g = {
       scene, cam,
-      set(id, color) { const k = id + color; if (k === now) return; const same = now && now.split("#")[0] === String(id); now = k; if (car) table.remove(car); car = G.carMesh.create(id, color || null); car.scale.setScalar(0.01); table.add(car); if (!same) pop = 1; },
+      set(id, color, parts) { const k = id + (color || "#") + JSON.stringify(parts || {}); if (k === now) return; const same = now && now.split("#")[0] === String(id); now = k; if (car) { table.remove(car); car.userData.off(); } car = G.carMesh.create(id, color || null, 0, parts); car.scale.setScalar(0.01); table.add(car); if (!same) pop = 1; },
       turn(d) { vel = d * 0.6; },
       // 左（縦長の画面では上）の空いている所の真ん中に車が来るよう、画角をずらす
       update(dt, w, h) { t += dt; if (!drag) { yaw += (0.35 + vel) * dt; vel *= Math.exp(-2 * dt); } pop = Math.max(0, pop - dt * 3.2); table.rotation.y = yaw; if (car) car.position.y = Math.sin(pop * Math.PI) * 0.16; const tall = w < h * 1.05 || w < 760, p = document.getElementById("panel"), r = p ? p.getBoundingClientRect() : { width: 0, height: 0 }, fw = tall ? w : Math.max(200, w - r.width), cb = document.getElementById("cbox"), fh = Math.max(110, cb && cb.offsetParent ? cb.getBoundingClientRect().top + 14 : h); cam.aspect = w / h; cam.fov = 30; const half = Math.tan(15 * Math.PI / 180), d = Math.max(1.5 / (half * fw / h), 1.15 / (half * fh / h)); scene.fog.near = d + 4; scene.fog.far = d + 21; cam.position.set(0, 0.34 + d * 0.36, d * 0.93); cam.lookAt(0, 0.2, 0); cam.setViewOffset(w, h, (w - fw) / 2, (h - fh) / 2, w, h); cam.updateProjectionMatrix(); },

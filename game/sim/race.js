@@ -16,7 +16,7 @@
     let sd = (o.seed || 1) % 2147483647 || 1; this.rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647;
     const tr = this.tr; G.racingLine(tr);
     this.cars = o.cars.map((d, i) => {
-      const c = G.newCar(d.spec); Object.assign(c, { id: i, model: d.id, color: d.color, name: d.name, drv: d.drv || null, human: !d.ai, item: null, kos: 0, outs: 0, rank: i, fin: 0, best: 0, lapT: 0, laps: [], stuck: 0, cl: null, push: 0, scar: 0, hitBy: -1, hitAt: -9, ctl: { steer: 0, thr: 0, brk: 0 } });
+      const c = G.newCar(d.spec); Object.assign(c, { id: i, model: d.id, color: d.color, name: d.name, drv: d.drv || null, parts: d.parts || null, human: !d.ai, item: null, kos: 0, outs: 0, rank: i, fin: 0, best: 0, lapT: 0, laps: [], stuck: 0, cl: null, push: 0, scar: 0, hitBy: -1, hitAt: -9, ctl: { steer: 0, thr: 0, brk: 0 } });
       if (d.ai) c.ai = Object.assign({ off: 0, hold: 0, mood: 1, foe: -1, foeT: -9 }, d.ai, { T: null });
       const s = -3 - i * 2.1; G.placeCar(c, tr, (s + tr.len) % tr.len, i % 2 ? 1.9 : -1.9); c.prog = s; c.battery = 35; return c;
     });

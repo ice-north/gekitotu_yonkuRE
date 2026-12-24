@@ -49,7 +49,7 @@
     // ===== レースの組み立て =====
     times(l, course, sl) { return G.TT[l].map((k, i) => Math.round(G.PAR[course] * k * (i === 2 ? 1 + (sl || 0) * 0.02 : 1) * 10) / 10); },      // 再挑戦でゆるむのは、銅の目標だけ
     event(l, e, seed) {
-      const lv = C.level(l, e), L = G.LEAGUES[lv], [type, course, who] = G.LEAGUES[l].ev[e], me = C.car(), RU = C.rule(l, e), raw = RU && RU.parts === 0, sl = Math.min(10, C.slack(l, e) * (lv === 0 ? 2.5 : 1)),      /* いちばんやさしい強さの種目は、2.5倍の速さでゆるむ */ W = who && G.RIVALS[who], o = { type, course, l, e, laps: 3, seed, me: { id: me.id, spec: raw ? G.specOf(me.id, { parts: {}, tune: me.tune }) : C.spec(), color: me.color || null, name: "あなた" }, rivals: [], who: W };
+      const lv = C.level(l, e), L = G.LEAGUES[lv], [type, course, who] = G.LEAGUES[l].ev[e], me = C.car(), RU = C.rule(l, e), raw = RU && RU.parts === 0, sl = Math.min(10, C.slack(l, e) * (lv === 0 ? 2.5 : 1)),      /* いちばんやさしい強さの種目は、2.5倍の速さでゆるむ */ W = who && G.RIVALS[who], o = { type, course, l, e, laps: 3, seed, me: { id: me.id, spec: raw ? G.specOf(me.id, { parts: {}, tune: me.tune }) : C.spec(), color: me.color || null, name: "あなた", parts: raw ? null : Object.assign({}, me.parts) }, rivals: [], who: W };
       const ease = G.LEAGUES[l].side ? G.SIDE_EASE : 0, boss = (r, add) => ({ id: r.car, color: r.color, name: r.jp, drv: r.key, spec: G.specOf(r.car, null, L.car + 0.012 + add + ease - sl * 0.022), ai: { type: r.type, drv: r.key, err: sl * 0.09, skill: Math.min(0.99, L.skill + 0.045 + add + ease), mood: L.mood * Math.max(0.2, 1 - sl * 0.1) } });
       if (type === "time") return Object.assign(o, { noItems: true, times: C.times(lv, course, sl) });
       if (type === "duel") return Object.assign(o, { rivals: [boss(W, 0)] });

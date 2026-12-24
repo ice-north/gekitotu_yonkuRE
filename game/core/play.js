@@ -42,7 +42,7 @@
   function start(o) {
     if (duo) swap(0); duo = null; if (gview) gview.dispose(); ghost = gview = rec = tut = null; job = o; mode = o.type; load(courseDef(o.course)); for (const v of views) v.dispose();
     const riv = o.rivals, cars = riv.slice(0, 3).concat([o.me], o.p2 ? [o.p2] : [], riv.slice(3)), at = Math.min(3, riv.length); race = new G.Race3({ track: tr, laps: o.laps, seed: o.seed || seedN++, cars, ko: o.ko, dmg: o.dmg, noItems: o.noItems }); if (o.demo) seedN++; if (mode === "solo") race.t = -1.4;
-    views = race.cars.map(c => { const v = G.makeCarView(scene, c.model, c.color); v.snap(c); return v; }); me = race.cars[at]; view = views[me.id]; rv.set(race);
+    views = race.cars.map(c => { const v = G.makeCarView(scene, c.model, c.color, c.parts); v.snap(c); return v; }); me = race.cars[at]; view = views[me.id]; rv.set(race);
     if (o.p2) { duo = race.cars[at + 1]; duoT = 0; toast[0] = toast[1] = null; slot[1] = { me: duo, view: views[duo.id], cam: camB, camYaw: Math.PI, shake: 0, zoom: 0, near1: 0, fly: 0, kick: 0, focus: new T.Vector3(), look: new T.Vector3(), focusOK: false, bst: 0 }; } G.raceSound.p2 = duo;
     if (mode === "ta") { ghost = G.ghost.get(tr.def.id); if (ghost && ghost.start !== (tr.def.start || 0)) ghost = null; ghost = ghost || samples[tr.def.id] || (samples[tr.def.id] = G.ghost.sample(tr, o.laps)); gview = G.ghost.view(scene, ghost.car, ghost.color); rec = G.ghost.recorder(); }
     if (mode === "tut") { race.cars.find(c => c !== me).dead = 1e9; tut = G.tutorial.make($("tut"), tr, say); } $("tut").hidden = !tut; document.body.classList.toggle("split", !!duo); document.body.classList.toggle("lesson", !!tut); document.body.classList.toggle("alone", mode === "ta" || mode === "tut"); if (Q) size();

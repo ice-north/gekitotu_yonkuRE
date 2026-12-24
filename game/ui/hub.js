@@ -39,7 +39,7 @@
   const surf = (d) => [...new Set([d.surf, ...d.features.filter(f => f.type === "surf").map(f => f.to)])].map(s => G.SURFACES[s].jp).join("・");
   // ----- マシン -----
   function cars() {
-    const D = C.data, now = C.car().id, id = carPick == null ? now : carPick, own = C.owned(id) >= 0, I = G.CAR_INFO[id], lock = I.lg > C.league(); if (id !== now) { P.garage.set(id, own ? D.cars[C.owned(id)].color : ""); const st = own ? D.cars[C.owned(id)] : C.car(); bars(now, mine(), st, id); head(id); }
+    const D = C.data, now = C.car().id, id = carPick == null ? now : carPick, own = C.owned(id) >= 0, I = G.CAR_INFO[id], lock = I.lg > C.league(); if (id !== now) { P.garage.set(id, own ? D.cars[C.owned(id)].color : "", (own ? D.cars[C.owned(id)] : C.car()).parts); const st = own ? D.cars[C.owned(id)] : C.car(); bars(now, mine(), st, id); head(id); }
     const list = G.CARS.map((_, i) => i).sort((a, b) => (C.owned(b) >= 0) - (C.owned(a) >= 0) || G.CAR_INFO[a].lg - G.CAR_INFO[b].lg || a - b);
     $("body").innerHTML = `<p class="fit soul">${G.CAR_JP[id]}<small>${soul(id)}</small></p><div class="cars">${list.map(i => { const q = G.CAR_INFO[i], ow = C.owned(i) >= 0; return btn("car", i, `<b>${G.CAR_JP[i]}</b><small>${i === now ? "使用中" : ow ? "所有" : q.lg > C.league() ? G.LEAGUES[q.lg].jp + "から" : yen(q.price)}</small><small class="chips">${carChips(i)}</small>`, (i === id ? "on " : "") + (ow ? "own " : "") + (q.lg > C.league() && !ow ? "lock" : "")); }).join("")}</div><p class="say">パーツは一度買えば、どのマシンにも付けられます。</p>`;
     $("foot").innerHTML = id === now ? btn("tab", "race", "レースを選ぶ", "go") : own ? btn("use", id, "このマシンに乗る", "go") : lock ? btn("x", 0, G.LEAGUES[I.lg].jp + "に進むと買えます", "go", "disabled") : btn("buyc", id, D.money < I.price ? `お金が足りません（あと ${yen(I.price - D.money)}）` : `${yen(I.price)} で買う`, "go", D.money < I.price ? "disabled" : "");
@@ -65,6 +65,8 @@
   const tip = () => "調整はいつでもタダです。直線の長いコースはギア比を最高速へ。土や雪が多いコースはサスを悪路へ。カーブで滑らせて充電したいなら、バランスをドリフトへ。";
   function colors() { const c = C.car(); $("body").innerHTML = `<div class="pal">${P.COL.concat(C.gold() ? [G.GOLD] : [], C.silver() ? [G.SILVER] : [], C.chrome() ? [G.CHROME] : []).map(k => btn("col", k, "", k === c.color ? "on" : "", `aria-label="${k === G.GOLD ? "金の車体色" : k === G.SILVER ? "銀の車体色" : k === G.CHROME ? "黒いメッキの車体色" : k ? "色 " + k : "実車の色"}" style="background:${k === G.GOLD ? "linear-gradient(135deg,#8a5a10,#ffe9a0 45%,#d8a21c 60%,#7a4c0c)" : k === G.SILVER ? "linear-gradient(135deg,#6a727c,#ffffff 45%,#c2c9d1 60%,#58606a)" : k === G.CHROME ? "linear-gradient(135deg,#14161b,#9aa2b0 45%,#3a3f49 60%,#0c0d10)" : k || "linear-gradient(135deg,#d33,#eee 50%,#36c)"}"`)).join("")}</div><p class="say">左上は実車の色です。色はいつでもタダで替えられます。</p>`; $("foot").innerHTML = btn("tab", "race", "レースを選ぶ", "go"); }
 
+  // ガレージに出す姿：部品を選んでいる間は、付ける前でも、付けた姿を見せる
+  const look = () => { const o = Object.assign({}, C.car().parts); if (tab === "part" && pick != null) { const s = G.SLOTS[slot].id; if (pick) o[s] = pick; else delete o[s]; } return o; };
   const soul = (id) => `<i class="gd">○ ${G.CAR_SOUL[id].good}</i><i class="bd">× ${G.CAR_SOUL[id].bad}</i>`;
   // 26台の平均と比べて、目立つ能力の札（上から2つと、いちばん低いもの）
   const carChips = (id) => { const A = carChips.a = carChips.a || G.CARS.map((_, i) => G.statsOf(G.specOf(i))), d = A[id].map((v, k) => v - A.reduce((s, q) => s + q[k], 0) / A.length), o = d.map((v, k) => [v, k]).sort((a, b) => b[0] - a[0]), keep = new Set([o[0][1], o[1][1], o[7][1]]); return G.statChips(d.map((v, k) => keep.has(k) && Math.abs(v) > 3 ? v : 0)); };
@@ -72,7 +74,7 @@
   function draw() {
     const a = document.activeElement, keep = a && a.dataset && a.dataset.a ? [a.dataset.a, a.dataset.v] : null, sy = $("body").scrollTop;
     if (!C.data) starter(); else {
-      const c = C.car(), D = C.data; P.garage.set(c.id, c.color); head(c.id); if (!(tab === "car" && carPick != null && carPick !== c.id)) bars(c.id, mine());
+      const c = C.car(), D = C.data; P.garage.set(c.id, c.color, look()); head(c.id); if (!(tab === "car" && carPick != null && carPick !== c.id)) bars(c.id, mine());
       $("htop").innerHTML = `<h1>${D.champ ? "チャンピオン" : G.LEAGUES[C.league()].jp}</h1><p class="money">${yen(D.money)}</p>`; $("tabs").innerHTML = TABS.map(([k, n]) => btn("tab", k, n, k === tab ? "on" : "", `aria-pressed="${k === tab}"`)).join("");
       ({ race: races, car: cars, part: parts, tune, color: colors })[tab]();
     }

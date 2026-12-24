@@ -289,7 +289,10 @@ window.GAME = window.GAME || {};
       return p;
     },
     // THREE のオブジェクト。userData.wheels = [左前, 右前, 左後, 右後]（回す・切る）
-    create(id, main, vx) {
+    // 後ろのウイングを外した形（壊れたとき・ウイングの部品を付けたとき）
+    noWing(g) { if (!g.userData.cut) { const p = g.attributes.position, ix = g.index.array, out = []; for (let i = 0; i < ix.length; i += 3) { const z = (p.getZ(ix[i]) + p.getZ(ix[i + 1]) + p.getZ(ix[i + 2])) / 3, y = (p.getY(ix[i]) + p.getY(ix[i + 1]) + p.getY(ix[i + 2])) / 3; if (!(z < -40.9 && y > 38.2)) out.push(ix[i], ix[i + 1], ix[i + 2]); } const c = new THREE.BufferGeometry(); for (const k in g.attributes) c.setAttribute(k, g.attributes[k]); c.setIndex(out); g.userData.cut = c; } return g.userData.cut; },
+    // parts … 付けている部品（場所 → 部品の id）。なければ標準の姿
+    create(id, main, vx, parts) {
       const T = window.THREE, M = G.CAR_MODELS[id], key = id + (main || "") + "@" + (vx || VX0);
       if (!cache[key]) {
         const pal = this.palette(id, main), geo = (k, layerOf) => {
@@ -314,13 +317,14 @@ window.GAME = window.GAME || {};
       const sk = "s" + id + "@" + (vx || VX0), sheet = new T.Mesh(cache[sk] || (cache[sk] = G.carDecal.sheets(this.kit(id, vx), M)), cache["d" + key] || (cache["d" + key] = G.carDecal.sheetMaterial(mat.map)));
       sheet.receiveShadow = true; body.add(sheet);
       for (const [h, geo] of [[HUB.front, g.front], [HUB.rear, g.rear]]) for (const s of [1, -1]) {
-        const steer = new T.Group(), spin = new T.Mesh(geo, rub);
+        const steer = new T.Group(), tyre = parts && G.partMesh.wheel(parts.tyre, h, h.z > 0 ? "f" : "r"), spin = new T.Mesh(tyre || geo, tyre ? G.partMesh.material("tyre") : rub);
         steer.position.set(s * (h.x - h.w), h.r + 1, h.z);
         if (s < 0) steer.rotation.y = Math.PI;                // 右側は裏返して外側を向ける
         spin.castShadow = spin.receiveShadow = true;
         steer.add(spin); car.add(steer); wheels.push({ steer, spin, side: s });
       }
-      car.userData = { body, wheels };
+      car.userData = { body, wheels, ride: 0, off() {} };
+      if (parts && Object.keys(parts).length) { if (parts.wing && !M.tail) for (const m of [body, sheet]) m.geometry = this.noWing(m.geometry); car.userData.off = G.partMesh.dress(car, id, parts); }
       return car;
     },
   };
