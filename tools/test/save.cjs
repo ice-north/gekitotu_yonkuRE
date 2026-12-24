@@ -32,4 +32,13 @@ for (const p of G.PARTS) { const a = G.statsOf(G.specOf(18)), b = G.statsOf(G.sp
   C.data.medals = { "0-3": 1, "1-4": 1, "2-4": 1, "3-4": 1 }; for (const p of ["m4", "b4", "s4"]) C.buyPart(p); ok(C.unfit(S, cost) === "cost", "合計額をこえると出られない"); C.data.medals = {};
   let q; for (let e = 0; e < n - 1; e++) q = win(e); ok(q.bossOpen, "9戦のメダルで決勝が開く"); const f = C.event(S, n - 1, 1); ok(f.rivals.every(x => x.id === C.car().id && JSON.stringify(x.spec) === JSON.stringify(f.me.spec)), "決勝は、全員が同じ車・同じ性能"); q = win(n - 1); ok(q.chrome && !q.champ && !q.silver && C.chrome() && C.league() === 0, "勝つと黒いメッキ"); C.save(); C.load(); ok(C.chrome(), "記録が残る");
 }
+{ // 再挑戦：同じ種目で負けるたびに、相手が少しゆるむ
+  C.fresh(18); C.data.medals = { "0-3": 1 }; const J = JSON.stringify, lose = (l, e, n) => { for (let i = 0; i < n; i++) C.finish(C.event(l, e, 1), { rank: 5, best: 200, kos: 0 }); }, first = [[0, 0], [0, 3], [5, 0]].map(([l, e]) => J(C.event(l, e, 4))), L = G.LEAGUES[0], a = C.event(0, 0, 4), b = C.event(0, 3, 4);
+  ok(a.rivals.every(r => J(r.spec) === J(G.specOf(r.id, null, L.car)) && !r.ai.err) && J(b.rivals[0].spec) === J(G.specOf(12, null, L.car + 0.012)), "1回目の相手は、もとの強さのまま");
+  lose(0, 0, 1); ok(C.slack(0, 0) === 1 && C.slack(0, 1) === 0 && C.event(0, 0, 4).rivals[0].spec.vmax < a.rivals[0].spec.vmax, "負けた種目だけ、1つゆるむ"); lose(0, 0, 12); ok(C.slack(0, 0) === 10, "10回まで"); C.save(); C.load(); ok(C.slack(0, 0) === 10, "回数が残る");
+  C.finish(C.event(0, 0, 1), { rank: 2, best: 30, kos: 0 }); ok(C.slack(0, 0) === 0 && J(C.event(0, 0, 4)) === first[0], "メダルを取ると、元の強さにもどる");
+  lose(0, 3, 2); const d = C.event(0, 3, 4).rivals[0]; ok(d.spec.vmax < b.rivals[0].spec.vmax && d.ai.err > 0, "一騎打ちのライバルもゆるむ"); const f0 = C.event(3, 4, 1); C.data.lost["3-4"] = 3; const f1 = C.event(3, 4, 1); ok(f1.rivals.every((r, i) => r.spec.vmax < f0.rivals[i].spec.vmax), "決勝の相手も全員ゆるむ");
+  const t0 = C.event(0, 2, 1).times; lose(0, 2, 3); const t1 = C.event(0, 2, 1).times; ok(t0[0] === t1[0] && t0[1] === t1[1] && t1[2] > t0[2], "タイムアタックは、銅の目標だけがゆるむ");
+  const old = JSON.parse(J(C.data)); delete old.lost; C.set(old); ok(C.data && C.slack(0, 2) === 0, "回数のない前の記録も読める"); C.set(Object.assign(old, { lost: { "0-0": -3, "0-1": "x", "9-9": 4, "0-2": 99 } })); ok(C.slack(0, 0) === 0 && C.slack(0, 1) === 0 && C.slack(0, 2) === 10, "おかしな回数は直す");
+}
 process.exit(bad ? 1 : 0);
