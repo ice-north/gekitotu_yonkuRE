@@ -111,6 +111,7 @@
     tetsu: { jp: "テツ", car: 11, color: "#1a1b20", type: "smash", hi: "きれいに走る気はねえ。ぶつけてこい！", lose: "いい当たりだったぜ。先へ行きな", win: "軽い軽い！ 足まわりから鍛え直してこい" },
     nagisa: { jp: "ナギサ", car: 22, color: "#1f86bd", type: "hunt", hi: "最後の直線まで、ずっと後ろにいるわ", lose: "振り切られるなんて…見事ね", win: "後ろががら空きだったわよ" },
     himuro: { jp: "ヒムロ", car: 23, color: "#f2f2ef", type: "run", hi: "ここまで来た者は久しぶりだ。全員で相手をしよう", lose: "…負けた。今日から君がチャンピオンだ", win: "氷の上では、焦った方が負ける" },
+    hayate: { jp: "ハヤテ", car: 10, color: "#d8322c", type: "run", hi: "坂も川もバンクも、全部おれの庭さ。追いつけるかな？", lose: "まいった！ 銀のボディは、あんたにこそ似合うよ", win: "風が見えてないね。もっと高い所を走ってみな" },
   };
 
   // ===== リーグ =====
@@ -122,11 +123,14 @@
     { jp: "スノーグランプリ", c: "#50779c", mul: 2.8, skill: 0.95, car: 0.993, mood: 1.3, ev: [["race", "snow2~night"], ["ko", "snow1~snow"], ["time", "snow2"], ["race", "gym1"], ["final", "snow1", "himuro"]] },
     // 4つのリーグを制覇したあとに開く。最後まで勝つと、金の車体色がもらえる
     { jp: "エクストラカップ", c: "#6a3f8c", extra: true, mul: 3.4, skill: 0.95, car: 0.977, mood: 1.35, ev: [["race", "room1~night"], ["ko", "site2~rain"], ["time", "fest1"], ["race", "roof1_r~rain"], ["race", "fest2"], ["time", "room2_r"], ["ko", "roof2~fog"], ["race", "site1_r~rain~night"], ["final", "fest2", "himuro"]] },
+    // はじめから出られる、本編とは別の大会。4つめの数字は相手の強さ（0〜3＝上の4つのリーグ）。必ず末尾に置く（記録は番号で残している）。最後まで勝つと、銀の車体色がもらえる
+    { jp: "チャレンジカップ", c: "#3f6f6a", side: true, ev: [["race", "oval1", null, 0], ["race", "river1", null, 0], ["time", "hill1", null, 1], ["ko", "oval2", null, 1], ["race", "hill1_r", null, 2], ["time", "river1_r", null, 2], ["race", "oval2_r", null, 3], ["race", "river1~rain", null, 3], ["final", "oval1~night", "hayate", 3]] },
   ];
   G.GOLD = "#d8a21c";                               // エクストラカップのごほうび：金の車体色
+  G.SILVER = "#c9d0d8";                             // チャレンジカップのごほうび：銀の車体色
   G.EVENT_JP = { race: "レース", time: "タイムアタック", ko: "撃破数勝負", duel: "一騎打ち", final: "決勝" };
   G.PRIZE = [1200, 800, 500, 200];                 // 金・銀・銅・メダルなし
   // 標準のマシンが1周にかかる秒数（タイムアタックの目標のもと）
-  G.PAR = { garden1: 35.8, garden2: 35.5, gym1: 36.2, gym2: 36.0, beach1: 38.1, beach2: 35.0, snow1: 37.7, snow2: 36.4, fest1: 36.5, room2_r: 39.2 };
+  G.PAR = { garden1: 35.8, garden2: 35.5, gym1: 36.2, gym2: 36.0, beach1: 38.1, beach2: 35.0, snow1: 37.7, snow2: 36.4, fest1: 36.5, room2_r: 39.2, hill1: 44.8, river1_r: 37.5 };
   G.TT = [[1.02, 1.08, 1.17], [0.98, 1.04, 1.11], [0.945, 0.99, 1.06], [0.915, 0.96, 1.03], [0.905, 0.95, 1.02]];     // リーグごとの 金・銀・銅
 })(typeof window !== "undefined" ? (window.GAME = window.GAME || {}) : globalThis.GAME);

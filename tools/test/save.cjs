@@ -18,4 +18,10 @@ for (const p of G.PARTS) { const a = G.statsOf(G.specOf(18)), b = G.statsOf(G.sp
   const q = C.finish(C.event(4, 8, 1), { rank: 0, best: 30, kos: 0 }); ok(q.gold && !q.champ && C.gold(), "最終戦に勝つと金の車体色"); C.car().color = G.GOLD; C.save(); C.load(); ok(C.car().color === G.GOLD && C.gold() && !C.finish(C.event(4, 8, 1), { rank: 0, best: 30, kos: 0 }).gold, "金の色と記録が残る");
   delete old.medals["3-4"]; old.champ = false; C.set(old); ok(C.league() === 3 && !C.open(4, 0), "優勝する前は閉じている"); for (const L of G.LEAGUES) for (const e of L.ev) ok((G.courseOf(e[1]).full || G.courseOf(e[1]).id) === e[1] && (e[0] !== "time" || G.PAR[e[1]] > 0) || false, "種目のコースと目標 " + e[1]);
 }
+{ // チャレンジカップ：はじめから出られて、本編の進みぐあいには影響しない
+  const S = C.SIDE, win = (e, rank) => C.finish(C.event(S, e, 1), { rank: rank || 0, best: 20, kos: 0 }); C.fresh(18); ok(S === G.LEAGUES.length - 1 && C.can(S) && C.open(S, 0) && !C.open(S, 8) && !C.open(1, 0), "始めたばかりで出られる。決勝は閉じている");
+  ok(C.event(S, 0, 1).rivals.length === 5 && C.event(S, 2, 1).times.length === 3 && C.event(S, 0, 1).rivals[0].ai.skill < C.event(S, 7, 1).rivals[0].ai.skill, "後の種目ほど相手が強い");
+  let q; for (let e = 0; e < 8; e++) { ok(!C.open(S, 8), "そろうまで決勝は開かない"); q = win(e); } ok(q.bossOpen && C.open(S, 8), "8戦のメダルで決勝が開く"); q = win(8, 1); ok(!q.medal && !C.silver(), "決勝は優勝だけ"); q = win(8);
+  ok(q.silver && !q.champ && !C.data.champ && C.silver() && !C.gold() && q.up < 0 && C.league() === 0, "勝つと銀。チャンピオンにも、次のリーグにもならない"); ok(!C.buyPart(G.PARTS.find(p => p.lg === 1).id), "パーツの発売時期は変わらない"); C.save(); C.load(); ok(C.silver() && !win(8).silver, "記録が残り、知らせは1回だけ");
+}
 process.exit(bad ? 1 : 0);
