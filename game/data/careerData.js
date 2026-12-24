@@ -15,7 +15,7 @@
   const tyre = (o) => { const [soil, pave, ice] = o, t = {}; for (const k of ["dirt", "mud", "grass", "sand"]) t[k] = soil; for (const k of ["asphalt", "carpet", "wood", "tatami", "concrete", "stone", "steel"]) t[k] = pave; for (const k of ["snow", "deep", "ice"]) t[k] = ice; return Object.assign(t, o[3]); };
   G.PARTS = [
     // ----- モーター -----
-    { id: "m1", slot: "motor", lg: 0, price: 900, jp: "トルクモーター", good: "立ち上がりが鋭い", bad: "直線でのびない", m: { acc: 1.17, vmax: 0.982 } },
+    { id: "m1", slot: "motor", lg: 0, price: 900, jp: "トルクモーター", good: "立ち上がりが鋭い", bad: "直線でのびない", m: { acc: 1.19, vmax: 0.983 } },
     { id: "m5", slot: "motor", lg: 0, price: 900, jp: "省エネモーター", good: "電池が長もち、よくたまる", bad: "速さも加速もおとなしい", m: { use: 0.72, charge: 1.2, vmax: 0.987, acc: 0.96 } },
     { id: "m2", slot: "motor", lg: 1, price: 1600, jp: "高回転モーター", good: "最高速がいちばん高い", bad: "一度止まると、なかなか伸びない", m: { vmax: 1.032, acc: 0.8 } },
     { id: "m6", slot: "motor", lg: 1, price: 1800, jp: "ターボモーター", good: "ブースト中は別の車になる", bad: "ふだんは遅い", m: { bst: 1.55, vmax: 0.978, acc: 0.97 } },
@@ -46,10 +46,10 @@
     // ----- ボディ -----
     { id: "d1", slot: "body", lg: 0, price: 800, jp: "軽量ボディ", good: "加速がよい", bad: "軽くて押し負ける", m: { acc: 1.09, weight: 0.92, tough: 0.95 } },
     { id: "d2", slot: "body", lg: 0, price: 900, jp: "強化ボディ", good: "こわれにくい", bad: "加速が落ちる", m: { tough: 1.18, acc: 0.95 } },
-    { id: "d5", slot: "body", lg: 1, price: 1600, jp: "空力ボディ", good: "最高速がのびる", bad: "せり合いで押される", m: { vmax: 1.015, push: 0.85, weight: 0.97, acc: 0.97 } },
+    { id: "d5", slot: "body", lg: 1, price: 1600, jp: "空力ボディ", good: "最高速がのびる", bad: "せり合いで押される", m: { vmax: 1.011, push: 0.85, weight: 0.97, acc: 0.97 } },
     { id: "d6", slot: "body", lg: 1, price: 1600, jp: "トゲつきボディ", good: "ぶつけるほど相手が傷つく", bad: "空気の抵抗が大きい", m: { power: 1.26, vmax: 0.991 } },
-    { id: "d3", f: { sk: 0.2 }, slot: "body", lg: 2, price: 2600, jp: "重装甲ボディ", good: "重くて頑丈、当たり負けしない", bad: "加速が鈍く、最高速ものびない", m: { weight: 1.12, tough: 1.21, acc: 0.91, vmax: 0.991 } },
-    { id: "d4", slot: "body", lg: 3, price: 4000, jp: "カーボンボディ", good: "軽くて加速がよく、よく曲がる", bad: "紙のようにもろい", m: { acc: 1.07, grip: 1.02, weight: 0.95, tough: 0.85, vmax: 0.999 } },
+    { id: "d3", f: { sk: 0.2 }, slot: "body", lg: 2, price: 2600, jp: "重装甲ボディ", good: "重くて頑丈、当たり負けしない", bad: "加速が鈍く、最高速ものびない", m: { weight: 1.12, tough: 1.21, acc: 0.93, vmax: 0.993 } },
+    { id: "d4", slot: "body", lg: 3, price: 4000, jp: "カーボンボディ", good: "軽くて加速がよく、よく曲がる", bad: "紙のようにもろい", m: { acc: 1.08, grip: 1.02, weight: 0.95, tough: 0.85, vmax: 0.999 } },
     // ----- バンパー -----
     { id: "p1", f: { wh: -0.05 }, slot: "bumper", lg: 0, price: 800, jp: "スチールバンパー", good: "タックルが痛い", bad: "前が重く、曲がりにくい", m: { power: 1.2, weight: 1.03, grip: 0.98, acc: 0.98 } },
     { id: "p5", f: { wh: 0.15 }, slot: "bumper", lg: 0, price: 700, jp: "ショートノーズ", good: "鼻先が軽く、よく曲がる", bad: "ぶつかると弱い", m: { grip: 1.025, acc: 1.03, tough: 0.92, power: 0.85 } },
@@ -97,7 +97,7 @@
   // 調整：いつでもタダで -2〜+2 に動かせる。どれも、片方を上げると片方が下がる
   G.TUNES = [
     { id: "gear", jp: "ギア比", lo: "加速", hi: "最高速" }, { id: "susp", jp: "サスの硬さ", lo: "悪路", hi: "カーブ" }, { id: "bal", jp: "前後バランス", lo: "グリップ", hi: "ドリフト" },
-    { id: "mass", jp: "おもり", lo: "軽くして加速", hi: "重くして押す" }, { id: "amp", jp: "電池の出力", lo: "長もち", hi: "一気に使う" },
+    { id: "mass", jp: "おもり", lo: "軽くして、きびきび", hi: "重くして、押し切る" }, { id: "amp", jp: "電池の出力", lo: "長もち", hi: "一気に使う" },
   ];
 
   // ===== マシン：値段と、買えるようになるリーグ、駆動（2＝後輪駆動） =====

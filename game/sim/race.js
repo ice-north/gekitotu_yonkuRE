@@ -179,7 +179,7 @@
   };
   P.things = function (dt) {
     const tr = this.tr;
-    for (const o of this.props) { if (o.t > 0) { o.t -= dt; continue; } for (const c of this.cars) if (c.dead <= 0 && Math.abs(c.y - o.y) < 0.8 && (c.x - o.x) ** 2 + (c.z - o.z) ** 2 < 0.62) { o.t = 12; c.vx *= 0.96; c.vz *= 0.96; c.battery = Math.min(100, c.battery + 1.5); send(this, "prop", c.id, o); break; } }
+    for (const o of this.props) { if (o.t > 0) { o.t -= dt; continue; } for (const c of this.cars) if (c.dead <= 0 && Math.abs(c.y - o.y) < 0.8 && (c.x - o.x) ** 2 + (c.z - o.z) ** 2 < 0.62) { o.t = 12; const k = 1 - 0.04 * G.heft(c.spec).wind; c.vx *= k; c.vz *= k; c.battery = Math.min(100, c.battery + 1.5); send(this, "prop", c.id, o); break; } }
     for (const b of this.crates) { if (b.t > 0) { b.t -= dt; continue; } for (const c of this.cars) if (c.dead <= 0 && !c.fin && Math.abs(c.y - b.y) < 1 && (c.x - b.x) ** 2 + (c.z - b.z) ** 2 < 1.15) {
       b.t = 6; if (c.item) { c.battery = Math.min(100, c.battery + 12); send(this, "crate", c.id, null, b); break; }
       let k = KEYS[this.rnd() * KEYS.length | 0]; if (k === "tape" && c.hp > 75) k = KEYS[this.rnd() * KEYS.length | 0]; if (k === c.lastItem) k = KEYS[this.rnd() * KEYS.length | 0]; if (c.spec.radar) k = wish(this, c, k); c.item = c.lastItem = k; send(this, "crate", c.id, k, b); break; } }

@@ -35,4 +35,10 @@ for (const def of G.COURSES3D) {
   }
   const bend = Math.abs(G.wrapPi(hd(18) - hd(t3.len - 9))) * 57.3; ok(free < 0.1 && turn < bend + 2 && side < 1.3, `${def.name}：手をはなして直進。向きの変化 なし${free.toFixed(1)}度・弱${turn.toFixed(1)}度（道の曲がり${bend.toFixed(1)}度） 道の中での横ずれ ${side.toFixed(1)}`);
 }
+// 重さ：同じ車で重さだけを変えて、止まる距離・曲がり始め・ジャンプ・横風の差を見る
+{ const mk = (w) => { const s = G.carSpec(mid); s.weight = w; return s; }, on = (id, f) => [0.98, 1.1, 1.29].map(w => f(mk(w), new G.Track3(G.COURSES3D.find(c => c.id === id)))), go = (S, tr, v) => { const c = G.newCar(S); G.placeCar(c, tr, 4, 0); c.vx = c.loc.tx * v; c.vz = c.loc.tz * v; c.speed = v; return c; }, up = (a, m) => ok(a[0] < a[1] && a[1] < a[2], m + a.map(x => x.toFixed(2)).join(" / "));
+  const stop = (brk) => (S, tr) => { const c = go(S, tr, 16), s = c.loc.s; for (let k = 0; k < 1500 && c.speed > 3; k++) { G.stepCar3(c, { steer: 0, thr: 0, brk }, tr, dt); c.ev.length = 0; } return c.loc.s - s; }; const b = on("oval1", stop(1)), r = on("oval1", stop(0)); up(b, "軽・中・重の止まる距離 "); up(r, "惰性で進む距離 "); ok(b[2] / b[0] > 1.18 && b[2] / b[0] < 1.4, "止まる距離の差は2〜4割");
+  up(on("gym2", (S, tr) => { const c = go(S, tr, 14), y = c.yaw; let t = 0; while (Math.abs(G.wrapPi(c.yaw - y)) < 0.35 && t < 2) { G.stepCar3(c, { steer: 1, thr: 0.6, brk: 0 }, tr, dt); c.ev.length = 0; t += dt; } return t; }), "20度向きを変える時間 ");
+  up(on("garden1", (S, tr) => { const c = G.newCar(S); G.placeCar(c, tr, 2, 0); c.prog = 0; let p = 0, m = 0; for (let k = 0; k < 120 * 45; k++) { const a = G.autoDrive(c, tr, 1); a.boost = false; G.stepCar3(c, a, tr, dt); for (const e of c.ev) if (e === "takeoff") p = c.prog; else if (e[0] === "land") m = Math.max(m, c.prog - p); c.ev.length = 0; } return -m; }), "ジャンプ（重いほど短い） ");
+  const H = G.heft(mk(1.1)); ok([H.stop, H.turn, H.jump, H.air, H.wind].every(v => v === 1) && H.slip === 0 && H.rough === 0 && H.lag === 0, "基準の重さでは、何も変わらない"); const X = G.heft(mk(9)), Y = G.heft(mk(0.1)); ok(X.h === 1.4 && Y.h === 0.8, "重すぎ・軽すぎは、決めた所で止まる"); }
 process.exit(bad ? 1 : 0);

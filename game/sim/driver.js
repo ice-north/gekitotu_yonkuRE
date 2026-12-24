@@ -26,13 +26,13 @@
   };
   // skill＝速さの余裕（1で限界近く）  off＝ラインからずらす量（よける・狙う）
   G.autoDrive = function (c, tr, skill, off) {
-    const v = Math.max(3, c.speed || 0), S = c.spec, k = skill || 1, L = c.loc;
+    const v = Math.max(3, c.speed || 0), S = c.spec, k = skill || 1, L = c.loc, H = G.heft(S), lag = v * H.lag;      /* 重い車ほど、早めに曲がり、早めに止める */
     if (tr.isles.length) { const q = tr.isleAt(L.s, 9); if (q && (!c.ai || q.w > 0.3)) c.route = Math.sign(L.lat - q.c) === (q.f.short || 1) ? 1 : 0; }         // 島の横まで来たら、いまいる側を走る
-    const ln = G.racingLine(tr, c.route), ahead = 2.6 + v * 0.3, sA = L.s + ahead;
+    const ln = G.racingLine(tr, c.route), ahead = 2.6 + v * 0.3 + lag, sA = L.s + ahead;
     const p = tr.at(sA, cl(tr.lerpAt(ln.lat, sA) + (off || 0), tr.lerpAt(ln.lo, sA) - 0.4, tr.lerpAt(ln.hi, sA) + 0.4));
     const err = G.wrapPi(c.yaw - Math.atan2(p.x - c.x, p.z - c.z)) + (c.drift ? c.drift * c.B : 0), rg = (g) => g >= 1 ? g : g + (1 - g) * (S.rough - 0.35) * 0.9;
     let vt = 99, tight = 0;
-    for (let d = 1; d < 30; d += 1.5) { const kk = Math.abs(tr.lerpAt(ln.curv, L.s + d)); if (d < 9) tight = Math.max(tight, kk); if (kk < 0.015) continue; const g = rg(tr.lerpAt(ln.g, L.s + d)) * (S.tyre ? S.tyre[ln.sf[Math.floor((L.s + d) / tr.ds) % tr.N]] || 1 : 1) * (tr.wet ? S.wet || 1 : 1), q0 = S.grip * g * 0.97 / kk * (tr.tilts.length ? 1 + tr.tiltAt(L.s + d) * 1.05 : 1), vc = Math.sqrt(S.df ? Math.min(q0 * (1 + S.df * 1.5), q0 / Math.max(0.4, 1 - q0 * S.df / 324)) : q0) * k; vt = Math.min(vt, Math.sqrt(vc * vc + 2 * 15 * (S.airbrk || 1) * Math.min(1, g + 0.1) * Math.max(0, d - 2))); }
+    for (let d = 1; d < 30; d += 1.5) { const kk = Math.abs(tr.lerpAt(ln.curv, L.s + d)); if (d < 9) tight = Math.max(tight, kk); if (kk < 0.015) continue; const g = rg(tr.lerpAt(ln.g, L.s + d)) * (S.tyre ? S.tyre[ln.sf[Math.floor((L.s + d) / tr.ds) % tr.N]] || 1 : 1) * (tr.wet ? S.wet || 1 : 1), q0 = S.grip * g * 0.97 / kk * (tr.tilts.length ? 1 + tr.tiltAt(L.s + d) * 1.05 : 1), vc = Math.sqrt(S.df ? Math.min(q0 * (1 + S.df * 1.5), q0 / Math.max(0.4, 1 - q0 * S.df / 324)) : q0) * k; vt = Math.min(vt, Math.sqrt(vc * vc + 2 * 15 * H.stop * (S.airbrk || 1) * Math.min(1, g + 0.1) * Math.max(0, d - 2 - lag))); }
     const now = tr.lerpAt(ln.curv, L.s + 3.5); let steer = cl(err * 2.6, -1, 1), brk = v > vt + 1.3 ? 1 : 0, thr = v < vt ? 1 : 0;
     if (c.drift) { steer = cl(c.drift * 0.12 + err * 1.6, -1, 1); thr = 1; brk = v > vt + 5 ? 1 : 0; }
     else if (k > 0.9 && Math.abs(now) > 0.078 && v > 10.5 && v < 17.5 && Math.sign(err) === Math.sign(now) && Math.abs(err) > 0.1 && c.battery < 92 && !(tr.isles.length && tr.isleAt(L.s, 6))) { steer = Math.sign(now); brk = 1; thr = 1; }     // きついカーブはドリフトで充電

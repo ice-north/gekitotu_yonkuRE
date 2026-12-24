@@ -11,6 +11,12 @@
     tackCost: 16, tackTime: 0.24, tackSide: 8.6, tackPush: 5.5, tackWait: 0.55, spinTime: 0.85,
   };
   // 性能（1〜9）→ 走りの数値
+// 重さが走りに効く分。中量級（重さ1.1）はすべて1で、軽いと左右の反対側へ動く。部品とおもりで変わった重さも効く
+  //   stop=ブレーキと惰性の効き turn=曲がり始めの速さ slip=曲がるときに外へ流れる分 jump=飛び出し air=空中の向き変え wind=横風 rough=悪路の押し切り lag=曲がり始めの遅れ（秒）
+  const HF = new WeakMap(), HREF = 1.1; G.heft = function (S) {
+    let q = HF.get(S); if (q && q.w === S.weight) return q; const h = Math.max(0.8, Math.min(1.4, (S.weight || HREF) / HREF)), turn = h ** -2.4;
+    q = { w: S.weight, h, stop: h ** -0.8, turn, slip: Math.max(0, h - 1) * 1.2, jump: h ** -0.55, air: 1 / h, wind: h ** -1.2, rough: (h - 1) * 0.35, lag: (1 / turn - 1) / T.yawResponse }; HF.set(S, q); return q;
+  };
   G.carSpec = function (d) {
     return { vmax: 15.2 + d.speed * 0.26, acc: 9.2 + d.accel * 0.62, brake: 0.8 + d.brake * 0.04, rough: 0.35 + d.offroad * 0.065, grip: 17.5 + d.handling * 0.85, drift: 21.5 + d.handling * 0.7, weight: 0.8 + d.durability * 0.05, power: 0.8 + d.attack * 0.035,
       charge: 1, use: 1, bst: 1, tough: 1, push: 1, tyre: null, hop: 0, hopBy: 1, bog: 0, skid: 0, iceSkid: 0, whee: 0 };   // たまりやすさ・ブーストの減り・ブーストの強さ・頑丈さ・押す力・タイヤ（路面ごとの食いつき）
@@ -46,7 +52,7 @@
     c.clock += dt; for (const k of ["inv", "shove", "spinT", "jam", "flat", "tackT", "tackCd", "free", "shield", "soft", "skidT", "skidCd", "whT"]) if (c[k] > 0) c[k] = Math.max(0, c[k] - dt);
     if (c.jam > 0) inp = Object.assign({}, inp, { steer: Math.max(-1, Math.min(1, inp.steer * 0.5 + Math.sin(c.clock * 11) * 0.3)) });
     if (c.spinT > 0) inp = { thr: 0, brk: 0, steer: 0, boost: false };
-    const S = c.spec, sf = tr.surf(c.surf), rough = (k) => k >= 1 ? k : k + (1 - k) * (S.rough - 0.35) * 0.9;   // 悪路に強い車は落ち込みが小さい
+    const S = c.spec, H = G.heft(S), sf = tr.surf(c.surf), rough = (k) => k >= 1 ? k : k + (1 - k) * (S.rough - 0.35) * 0.9, press = (k) => k >= 1 ? k : Math.min(1, k + (1 - k) * (S.rough + H.rough - 0.35) * 0.9);   // 悪路に強い車は落ち込みが小さい
     // 前輪が浮いているあいだは、ほとんど曲がれない
     if (c.whT > 0) inp = Object.assign({}, inp, { steer: inp.steer * 0.3 });
     c.steer += Math.max(-T.steerRate * dt, Math.min(T.steerRate * dt, inp.steer - c.steer));
@@ -62,7 +68,7 @@
     const icy = c.surf === "ice", sl = c.ground ? Math.max(tr.wet ? S.skid + (c.surf === "puddle" ? 0.25 : 0) : 0, icy ? S.iceSkid : 0) : 0;
     if (sl > 0.2 && !c.drift && c.skidCd <= 0 && c.shove <= 0 && Math.abs(c.steer) > 0.5 && v > 19.5 * (1.12 - 0.5 * sl)) { c.load += dt; if (c.load > 0.22) { c.load = 0; c.skidT = 0.35 + 0.4 * sl; c.skidCd = c.skidT + 1.3; c.skidDir = Math.sign(c.steer); c.ev.push(["skid", sl]); } } else c.load = Math.max(0, c.load - dt * 2);
     const bogK = 1 - S.bog * 0.55 * c.sunk, skK = c.skidT > 0 ? 0.55 : 1;
-    const vmax = S.vmax * bogK * c.rubber * (1 + 0.055 * c.draft * (S.slip || 1)) * (c.flat > 0 ? 0.72 : 1) * rough(sf.v) * (c.boosting ? 1 + (T.boostTop - 1) * S.bst : 1), ty = (S.tyre && S.tyre[c.surf] || 1) * (tr.wet ? S.wet || 1 : 1), acc = S.acc * (1 + 0.2 * c.draft * (S.slip || 1)) * rough(sf.a) * bogK * skK * (c.boosting ? 1 + (T.boostAcc - 1) * S.bst : 1) * ty, grip = ty * rough(sf.g) * (1 + c.bank * 0.35) * (1 + c.tilt * 1.15) * (S.df ? 1 + S.df * Math.min(1.6, (v / 18) ** 2) : 1) * skK * (c.flat > 0 ? 0.6 : 1);
+    const vmax = S.vmax * bogK * c.rubber * (1 + 0.055 * c.draft * (S.slip || 1)) * (c.flat > 0 ? 0.72 : 1) * press(sf.v) * (c.boosting ? 1 + (T.boostTop - 1) * S.bst : 1), ty = (S.tyre && S.tyre[c.surf] || 1) * (tr.wet ? S.wet || 1 : 1), acc = S.acc * (1 + 0.2 * c.draft * (S.slip || 1)) * press(sf.a) * bogK * skK * (c.boosting ? 1 + (T.boostAcc - 1) * S.bst : 1) * ty, grip = ty * rough(sf.g) * (1 + c.bank * 0.35) * (1 + c.tilt * 1.15) * (S.df ? 1 + S.df * Math.min(1.6, (v / 18) ** 2) : 1) * skK * (c.flat > 0 ? 0.6 : 1);
     const push = (sp) => sp < vmax ? inp.thr * acc * (1 - (Math.max(0, sp) / vmax) ** 2) : -Math.min(9, (sp - vmax) * 2.4);
 
     if (c.ground && c.spinT > 0) {                               // スピン：くるっと1回転しながらすべる
@@ -88,23 +94,23 @@
         if (nv < 5.5 || c.shove > 0.05 || c.rel > 0.2 || (st < -0.35 && c.driftT > 0.12)) { c.drift = 0; c.ev.push("driftEnd"); }
       } else {
         let a = push(u);
-        if (inp.thr < 0.05 && Math.abs(u) > 0.05) a = -Math.sign(u) * Math.min(Math.abs(u) / dt, T.coast * sf.drag);
-        if (inp.brk > 0.05) a = u > 0.4 ? -inp.brk * T.brake * S.brake * grip : (u > -4.5 ? -inp.brk * 7 : 0);
+        if (inp.thr < 0.05 && Math.abs(u) > 0.05) a = -Math.sign(u) * Math.min(Math.abs(u) / dt, T.coast * H.stop * sf.drag);
+        if (inp.brk > 0.05) a = u > 0.4 ? -inp.brk * T.brake * S.brake * H.stop * grip : (u > -4.5 ? -inp.brk * 7 : 0);
         a -= Math.sign(u) * T.cornerScrub * c.steer * c.steer * Math.min(1, Math.abs(u) / 10);
         a -= T.gravity * c.slope * 0.55 * (tr.def.steep ? tr.def.steep * Math.max(0.85, Math.min(1.25, S.weight / 1.1)) : 1);      // 急坂のコースでは、坂がきつく効く。重い車は登りで苦しく、下りで速い
         u += a * dt;
         const A = S.grip * grip, lim = Math.min(Math.abs(u) / T.minRadius, A / Math.max(1, Math.abs(u))), want = c.steer * lim * Math.sign(u || 1);
-        c.om += (want - c.om) * Math.min(1, T.yawResponse * dt);
+        c.om += (want - c.om) * Math.min(1, T.yawResponse * H.turn * dt);
         if (c.tackT > 0 && c.tackDir) w = c.tackDir * T.tackSide * (0.45 + 0.55 * c.tackT / T.tackTime);                    // 横タックル中
         else w -= Math.sign(w) * Math.min(Math.abs(w), Math.min(Math.abs(w) * T.latDamp, A * 2.2) * (c.shove > 0 ? 0.13 : 1) * dt);   // 押された直後は横へすべる
         if (c.skidT > 0 && c.tackT <= 0) { const q = Math.min(1, c.skidT * 4); w += (-c.skidDir * v * 0.24 * q - w) * Math.min(1, 7 * dt); c.om += c.skidDir * 1.5 * q * dt * 6; }      /* 後ろが外へ流れる */
         // 車が回った分、速度の向きも一緒に回る（グリップしている間）
-        c.yaw -= c.om * dt; sy = Math.sin(c.yaw); cy = Math.cos(c.yaw);
+        c.yaw -= c.om * dt; const vy = c.yaw + c.om * dt * H.slip; sy = Math.sin(vy); cy = Math.cos(vy);      // 重い車は、向きを変えても速度の向きが少し遅れる
         c.vx = sy * u - cy * w; c.vz = cy * u + sy * w;
       }
     } else {
       c.air += dt; c.vy -= T.gravity * dt;
-      c.om += (c.steer * T.airYaw - c.om) * Math.min(1, 3 * dt); c.yaw -= c.om * dt;
+      c.om += (c.steer * T.airYaw * H.air - c.om) * Math.min(1, 3 * dt); c.yaw -= c.om * dt;
       if (c.drift) c.drift = 0;
     }
     c.x += c.vx * dt; c.z += c.vz * dt;
@@ -143,7 +149,7 @@
     if (c.ground && tr.pads.length) { const q = tr.padAt(L.s, L.lat); if (q) { if (c.free < 0.2) c.ev.push("pad"); c.free = Math.max(c.free, q.t || 0.7); } }
     // 傾いたカーブの高い所（外側）を速く走ると、バッテリーがたまる
     c.high = 0; if (c.tilt > 0.12 && c.ground && c.speed > 12) { const q = tr.tilts.find(f => tr.into(f, L.s) >= 0); if (q && -q.sd * L.lat / L.half > 0.36) { c.high = 1; c.battery = Math.min(100, c.battery + 26 * dt); } }
-    if (tr.winds.length) { const q = tr.windAt(L.s); if (q) { const k = q[2] * (c.ground ? 0.55 : 1) * dt; c.vx += q[0] * k; c.vz += q[1] * k; if (c.ground) { c.x += q[0] * k * 0.12; c.z += q[1] * k * 0.12; } } }
+    if (tr.winds.length) { const q = tr.windAt(L.s); if (q) { const k = q[2] * (c.ground ? 0.55 : 1) * H.wind * dt; c.vx += q[0] * k; c.vz += q[1] * k; if (c.ground) { c.x += q[0] * k * 0.12; c.z += q[1] * k * 0.12; } } }
 
     // 地面とジャンプ
     const e = 0.5, gap = tr.gaps.length ? tr.gapAt(L.s) : null, gy = tr.height(L.s, L.lat) - (gap ? 5 : 0), fs = L.tx * Math.sin(c.yaw) + L.tz * Math.cos(c.yaw), fl = -L.tz * Math.sin(c.yaw) + L.tx * Math.cos(c.yaw);
@@ -153,7 +159,7 @@
     if (c.ground) {
       const vyG = (gy - c.y) / dt;                                 // 地面に沿ったときの上下の速さ
       const fall = c.vy - T.gravity * dt;
-      if (vyG < fall - 1.2 && c.vy > 0.8) { c.ground = false; c.air = 0; c.vy = fall; c.y += c.vy * dt; c.ev.push("takeoff"); }
+      if (vyG < fall - 1.2 && c.vy > 0.8) { c.ground = false; c.air = 0; c.vy = fall * (tr.gaps.length ? Math.max(0.98, H.jump) : H.jump); c.y += c.vy * dt; c.ev.push("takeoff"); }
       else { c.vy = Math.max(-12, Math.min(12, vyG)); c.y = gy; }
     } else {
       c.y += c.vy * dt;
