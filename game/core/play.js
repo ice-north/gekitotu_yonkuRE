@@ -297,7 +297,7 @@
     const inp = I.read(dt, cfg.auto); if (freeze > 0) freeze -= dt; else { acc += dt; let first = true; while (acc >= 2 * DT) { acc -= 2 * DT; sim(Object.assign({}, inp, { tackle: first && I.once.tackle, item: first && I.once.item })); if (first) I.once.tackle = I.once.item = false; first = false; } } draw(Math.min(1, acc / (2 * DT)), dt);
   }
   if (!SHOT) { show("home"); draw(1, 0); requestAnimationFrame(loop); } else { show(""); }
-  G.play = { run, show, fmt, shape2, garage, redraw() { if (SHOT) { garage.update(0.016, OW, OH); paintTo(garage.scene, garage.cam); } }, seed: () => seedN++, COL };
+  G.play = { icon: G.makePartIcons(R, pmrem), run, show, fmt, shape2, garage, redraw() { if (SHOT) { garage.update(0.016, OW, OH); paintTo(garage.scene, garage.cam); } }, seed: () => seedN++, COL };
   // 確認用：時間を手で進める
   G.dev = { show, start, job: () => job, screen: () => screen, garage, views: () => views, me: () => me, race: () => race, get tr() { return tr; }, get world() { return world; }, scene, load, cam, cfg, begin, setQuality, results, R, post, run(n, f) { for (let i = 0; i < n; i++) { const a = f ? f(me, i) : null, A = a || Object.assign(G.autoDrive(me, tr, 0.98), {}); if (!a && me.battery > 40 && A.tight < 0.03) A.boost = true; sim(A); race.cars.forEach((c, k) => views[k].update(c, 1, 1 / 60)); rv.update(1 / 60, views); fx.update(1 / 60); camera(1 / 60); world.fade(view.root.position, 1 / 60); if (!duo) hud(1 / 60); } }, draw: () => draw(1, 0), wx: (d) => wsky.tick(d, time, focus, race, me, cue) };
 })(window.GAME);

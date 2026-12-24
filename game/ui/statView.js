@@ -11,7 +11,7 @@
     const ring = [25, 50, 75, 100].map(v => `<path class="g" d="${poly(Array(N).fill(v))}"/>`).join("") + names.map((_, i) => `<path class="g" d="M0 0L${pt(R0, ang(i))}"/>`).join("");
     el.innerHTML = `<svg viewBox="-119 -91 238 182" aria-hidden="true">${ring}<path class="add"/><path class="cut"/><path class="mid"/><path class="std"/><path class="line"/>${names.map((n, i) => { const a = ang(i), x = Math.cos(a) * (R0 + 7), y = Math.sin(a) * (R0 + 9); return `<text x="${x.toFixed(1)}" y="${(y + 3.5).toFixed(1)}" text-anchor="${Math.abs(x) < 8 ? "middle" : x > 0 ? "start" : "end"}">${n}</text>`; }).join("")}</svg><div class="rows">${names.map(n => `<div><span>${n}</span><p><b></b><i></i><u></u></p><em></em><s></s></div>`).join("")}</div><p class="key"></p>`;
     const q = (c) => el.querySelector(c), P = { add: q(".add"), cut: q(".cut"), mid: q(".mid"), std: q(".std"), line: q(".line") }, key = q(".key"), row = [...el.querySelectorAll(".rows>div")].map(d => ({ d, bar: d.querySelector("b"), gap: d.querySelector("i"), tick: d.querySelector("u"), num: d.querySelector("em"), dif: d.querySelector("s") }));
-    let cur = null, last = null, std = null, next = null, raf = 0, id = "", popT = 0;
+    let cur = null, last = null, std = null, next = null, raf = 0, id = "", popT = 0, pic = "";
     function paint(l, stillPop) {
       const b = next || std, up = next ? next : l, lo = next ? l : std;      // 緑＝up が lo より外、赤＝その逆
       P.add.setAttribute("d", poly(up)); P.cut.setAttribute("d", poly(lo)); P.mid.setAttribute("d", both(up, lo)); P.std.setAttribute("d", poly(std)); P.line.setAttribute("d", poly(l)); if (!b) return;
@@ -23,10 +23,11 @@
     }
     // 変わった能力を、大きく変わった順に浮かせる
     function pop(d) {
-      const l = d.map((v, i) => [Math.round(v), i]).filter(x => Math.abs(x[0]) >= 2).sort((a, b) => Math.abs(b[0]) - Math.abs(a[0])); clearTimeout(popT); popEl.innerHTML = l.slice(0, 5).map(([v, i], k) => `<b class="${v > 0 ? "up" : "dn"} z${Math.abs(v) >= 20 ? 3 : Math.abs(v) >= 9 ? 2 : 1}" style="--d:${k * 70}ms">${names[i]} ${arrow(v)}</b>`).join(""); popT = setTimeout(() => { popEl.innerHTML = ""; }, 2600);
+      const l = d.map((v, i) => [Math.round(v), i]).filter(x => Math.abs(x[0]) >= 2).sort((a, b) => Math.abs(b[0]) - Math.abs(a[0])); clearTimeout(popT); popEl.innerHTML = (pic ? `<img src="${pic}" alt="">` : "") + l.slice(0, 5).map(([v, i], k) => `<b class="${v > 0 ? "up" : "dn"} z${Math.abs(v) >= 20 ? 3 : Math.abs(v) >= 9 ? 2 : 1}" style="--d:${k * 70}ms">${names[i]} ${arrow(v)}</b>`).join(""); pic = ""; popT = setTimeout(() => { popEl.innerHTML = ""; }, 2600);
       row.forEach((r, i) => { r.d.classList.remove("hit"); if (Math.abs(d[i]) >= 2) { void r.d.offsetWidth; r.d.classList.add("hit"); } });
     }
     return {
+      badge(src) { pic = src; },      // 次に浮かせる能力の横に出す、付けた部品の絵
       // o: { id: マシン番号, std, now, next? }
       show(o) {
         const moved = last && o.now.some((v, i) => Math.abs(v - last[i]) > 0.4), same = o.id === id; std = o.std; next = o.next || null; id = o.id; key.innerHTML = next ? "白＝いま　<b class=\"up\">緑＝のびる</b>　<b class=\"dn\">赤＝へこむ</b>" : "点線と目印＝標準。<b class=\"up\">緑</b>と<b class=\"dn\">赤</b>は標準との差"; const from = cur || o.now; if (moved && same) pop(o.now.map((v, i) => v - last[i])); last = o.now.slice(); cancelAnimationFrame(raf);
