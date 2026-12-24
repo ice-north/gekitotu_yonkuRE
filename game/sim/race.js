@@ -31,7 +31,7 @@
   // inputs[i]：人間の操作 { steer, thr, brk, boost, tackle, item }（tackle と item は押した瞬間だけ true）
   P.step = function (inputs, dt) {
     const tr = this.tr; this.t += dt; this.tick++;
-    const go = this.t >= 0; if (go && this.t - dt < 0) { send(this, "go"); for (const c of this.cars) { const early = c.ai ? this.rnd() < (G.aiTraits(c.ai).first ? 1 : 0.3) : c.thrAt > -0.5 && c.thrAt < -0.02; if (early) { c.free = 0.75; send(this, "launch", c.id); } } }
+    const go = this.t >= 0; if (go && this.t - dt < 0) { send(this, "go"); for (const c of this.cars) { const early = c.ai ? this.rnd() < (G.aiTraits(c.ai).first ? 1 : G.aiTraits(c.ai).late ? 0 : 0.3) : c.thrAt > -0.5 && c.thrAt < -0.02; if (early) { c.free = 0.75; send(this, "launch", c.id); } } }
     if (this.tick % 30 === 1) this.rubber();
     for (const c of this.cars) {
       if (c.dead > 0) { c.dead -= dt; if (c.dead <= 0) this.respawn(c); continue; }
@@ -199,7 +199,14 @@
   // CPUの顔ぶれ：性格と車を散らす。level 0〜2（やさしい・ふつう・つよい）
   G.makeRivals = function (n, level, seed, exclude) {
     let sd = (seed || 1) * 7919 % 2147483647 || 1; const r = () => (sd = sd * 16807 % 2147483647) / 2147483647, T = ["run", "hunt", "smash", "solid"], used = [exclude], out = [], base = [0.77, 0.9, 0.98][level];
-    for (let i = 0; i < n; i++) { let m; do { m = r() * G.CARS.length | 0; } while (used.includes(m) || G.DRIVER_OF && out.some(o => o.drv === G.DRIVER_OF[m])); used.push(m); const drv = G.DRIVER_OF ? G.DRIVER_OF[m] : null, t = drv ? G.DRIVERS[drv].type : T[(i + (seed || 0)) % 4]; out.push({ id: m, drv, name: drv ? G.DRIVERS[drv].jp : G.CAR_JP ? G.CAR_JP[m] : "", spec: G.specOf ? G.specOf(m) : G.carSpec(G.CARS[m]), ai: { type: t, drv, skill: base + (r() - 0.5) * 0.05 + (drv ? G.DRIVERS[drv].sk || 0 : t === "run" ? 0.015 : t === "solid" ? -0.015 : 0), mood: [0.6, 1, 1.35][level] } }); }
+    // 車を選び、その車の乗り手から1人選ぶ。同じ人は1回だけ、同じ世代は2人まで。なかよしの2人は、ときどきいっしょに出る
+    const D = G.DRIVERS, OF = G.DRIVER_OF, free = (k) => !out.some(o => o.drv === k) && out.filter(o => D[o.drv].gen === D[k].gen).length < 2; let pal = null;
+    for (let i = 0; i < n; i++) {
+      let m, drv = null, t; const q = pal && free(pal) ? D[pal].car.filter(c => !used.includes(c)) : []; if (q.length) { drv = pal; m = q[r() * q.length | 0]; }
+      else for (let g = 0; ; g++) { m = r() * G.CARS.length | 0; if (used.includes(m)) continue; if (!OF) break; const w = OF[m].filter(k => g > 200 ? !out.some(o => o.drv === k) : free(k)); if (w.length) { drv = w[r() * w.length | 0]; break; } }
+      used.push(m); t = drv ? D[drv].type : T[(i + (seed || 0)) % 4]; pal = drv && D[drv].T.pal && r() < 0.6 ? D[drv].T.pal : null;
+      out.push({ id: m, drv, name: drv ? D[drv].jp : G.CAR_JP ? G.CAR_JP[m] : "", spec: G.specOf ? G.specOf(m) : G.carSpec(G.CARS[m]), ai: { type: t, drv, skill: base + (r() - 0.5) * 0.05 + (drv ? D[drv].sk || 0 : t === "run" ? 0.015 : t === "solid" ? -0.015 : 0), mood: [0.6, 1, 1.35][level] } });
+    }
     return out;
   };
 })(typeof window !== "undefined" ? (window.GAME = window.GAME || {}) : globalThis.GAME);

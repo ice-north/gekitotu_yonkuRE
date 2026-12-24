@@ -42,7 +42,7 @@
     times(l, course) { return G.TT[l].map(k => Math.round(G.PAR[course] * k * 10) / 10); },
     event(l, e, seed) {
       const lv = C.level(l, e), L = G.LEAGUES[lv], [type, course, who] = G.LEAGUES[l].ev[e], me = C.car(), W = who && G.RIVALS[who], o = { type, course, l, e, laps: 3, seed, me: { id: me.id, spec: C.spec(), color: me.color || null, name: "あなた" }, rivals: [], who: W };
-      const boss = (r, add) => ({ id: r.car, color: r.color, name: r.jp, drv: r.key, spec: G.specOf(r.car, null, L.car + 0.012 + add), ai: { type: r.type, drv: r.key, skill: Math.min(0.99, L.skill + 0.045 + add), mood: L.mood } });
+      const ease = G.LEAGUES[l].side ? G.SIDE_EASE : 0, boss = (r, add) => ({ id: r.car, color: r.color, name: r.jp, drv: r.key, spec: G.specOf(r.car, null, L.car + 0.012 + add + ease), ai: { type: r.type, drv: r.key, skill: Math.min(0.99, L.skill + 0.045 + add + ease), mood: L.mood } });
       if (type === "time") return Object.assign(o, { noItems: true, times: C.times(lv, course) });
       if (type === "duel") return Object.assign(o, { rivals: [boss(W, 0)] });
       const pack = (n, skip) => G.makeRivals(n, 1, seed * 3 + l * 7 + e, me.id).filter(r => !(skip || []).includes(r.id)).map(r => Object.assign(r, { spec: G.specOf(r.id, null, L.car), ai: Object.assign(r.ai, { skill: r.ai.skill - 0.9 + L.skill, mood: L.mood }) }));

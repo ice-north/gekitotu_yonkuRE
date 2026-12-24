@@ -263,7 +263,7 @@
   { const e = $("o_rs"), pt = () => { for (const b of e.children) b.className = b.dataset.v === G.raceSound.style ? "on" : ""; }; e.innerHTML = [["rc", "本物のRC風"], ["arcade", "ド派手"], ["soft", "ひかえめ"]].map(([v, t]) => `<button data-v="${v}">${t}</button>`).join(""); e.addEventListener("click", (ev) => { const b = ev.target.closest("button"); if (!b) return; G.raceSound.setStyle(b.dataset.v); pt(); setTimeout(() => G.sound.se("strike", 0.9), 250); }); pt(); }
   // ===== 画面の切り替え =====
   //   home=タイトル menu=クイックレース settings=設定 hub=キャリア pause=中断 res=結果 ""=走っている
-  const SC = ["home", "menu", "duo", "settings", "hub", "pause", "res", "line"]; let screen = "", back = "home";
+  const SC = ["home", "menu", "duo", "settings", "hub", "pause", "res", "line", "book"]; let screen = "", back = "home";
   function show(n) {
     if (n === "settings") back = screen; const was = screen; screen = n; paused = !!n; for (const k of SC) $(k).hidden = k !== n; $("gear").hidden = !!n; $("p_msg").hidden = true; document.body.classList.toggle("inmenu", !!n && n !== "res" && n !== "pause"); G.input3.flush(); lastPad = null;
     if (n === "home") { $("tocar").textContent = G.career.has() ? "キャリアの続き" : "キャリアを始める"; begin("demo"); } else if (n === "menu" || n === "duo") { paint(); if (was !== "settings") again(); } else if (n === "settings") paint(); else if (n === "hub") { document.body.classList.remove("demo"); G.hub.open(); }
@@ -272,11 +272,22 @@
   // レース前の「出場選手」。顔は、画面を出したあとに1つずつ作る（走りだす前に、表情ちがいも用意しておく）
   const icon = (id) => G.play.icon(id); let lineN = 0;
   function lineup() {
-    const n = ++lineN, C = race.cars, L = C.filter(c => c.drv), two = L.length === 1, card = (c) => { const D = c.drv && G.DRIVERS[c.drv]; return `<li class="${c === me ? "me" : D.boss ? "boss" : ""}" style="--c:${views[c.id].main}"><img data-f="${D ? "@" + c.drv : "@me"}" alt=""><div><b>${c.name}</b><small>${G.CAR_JP[c.model]}</small><p>${D ? D.ex : "さあ、行こう！"}</p></div></li>`; };
-    $("lh").textContent = two ? "一騎打ち" : "出場選手"; $("ls").textContent = `${tr.def.name}　${mode === "ko" ? "100秒間の撃破数勝負" : `${race.laps}周`}`; const h = L.filter(c => G.DRIVERS[c.drv].boss).pop() || L[Math.floor(Math.random() * L.length)]; $("lq").innerHTML = `<b>${h.name}</b>「${G.DRIVERS[h.drv].say.hi}」`;
+    const n = ++lineN, C = race.cars, L = C.filter(c => c.drv), two = L.length === 1, card = (c) => { const D = c.drv && G.DRIVERS[c.drv]; return `<li class="${c === me ? "me" : D.boss ? "boss" : ""}" style="--c:${views[c.id].main}"><img data-f="${D ? "@" + c.drv : "@me"}" alt=""><div><b>${c.name}</b><small>${D ? `${D.age}歳・${D.job}<br>` : ""}${G.CAR_JP[c.model]}</small><p>${D ? D.ex : "さあ、行こう！"}</p></div></li>`; };
+    $("lh").textContent = two ? "一騎打ち" : "出場選手"; $("ls").textContent = `${tr.def.name}　${mode === "ko" ? "100秒間の撃破数勝負" : `${race.laps}周`}`; const pal = L.find(c => G.DRIVERS[c.drv].T.pal && L.some(o => o.drv === G.DRIVERS[c.drv].T.pal)), h = L.filter(c => G.DRIVERS[c.drv].boss).pop() || pal || L[Math.floor(Math.random() * L.length)], H = G.DRIVERS[h.drv]; $("lq").innerHTML = `<b>${h.name}</b>「${h === pal ? H.say.pal : H.say.hi}」${h === pal ? `<br><b>${G.DRIVERS[H.T.pal].jp}</b>「${G.DRIVERS[H.T.pal].say.pal}」` : ""}`;
     $("ll").className = two ? "vs" : ""; $("ll").innerHTML = (two ? [me, L[0]] : C.slice().sort((a, b) => (b === me) - (a === me))).map(card).join(""); show("line");
     const jobs = [...$("ll").querySelectorAll("img")].map(e => [e.dataset.f, e]).concat(L.flatMap(c => [["@" + c.drv + ":win"], ["@" + c.drv + ":sad"]])), go = () => { const q = jobs.shift(); if (!q || n !== lineN) return; const u = icon(q[0]); if (q[1]) q[1].src = u; setTimeout(go, 0); }; setTimeout(go, 0);
   }
+  // 選手名鑑：世代ごとに並べ、選んだ人の紹介を上に出す
+  let bookN = 0, bookId = "momo"; function book() {
+    const n = ++bookN, l = Object.values(G.DRIVERS).sort((a, b) => a.age - b.age);
+    $("bl").innerHTML = Object.keys(G.GENS).map(g => `<h2>${G.GENS[g]}</h2><ul>${l.filter(d => d.gen === g).map(d => `<li><button data-d="${d.id}"><img data-f="@${d.id}" alt=""><b>${d.jp}</b></button></li>`).join("")}</ul>`).join(""); page(bookId);
+    const jobs = [...$("bl").querySelectorAll("img")], go = () => { const e = jobs.shift(); if (!e || n !== bookN || screen !== "book") return; e.src = icon(e.dataset.f); setTimeout(go, 0); }; setTimeout(go, 60);
+  }
+  function page(id) {
+    bookId = id; const d = G.DRIVERS[id]; for (const b of $("bl").querySelectorAll("button")) { b.className = b.dataset.d === id ? "on" : ""; b.setAttribute("aria-pressed", b.dataset.d === id); }
+    $("bp").innerHTML = `<div class="big"><img src="${icon("@" + id)}" alt=""><span><img src="${icon("@" + id + ":win")}" alt=""><img src="${icon("@" + id + ":sad")}" alt=""></span></div><div><h2>${d.jp}<small>${d.age}歳・${d.job}</small></h2><p>${d.bio}</p><p class="ex">走り：${d.ex}</p><p>愛車：${d.car.map(c => G.CAR_JP[c]).join("・")}${d.boss ? "　<i>リーグのライバル</i>" : ""}</p><blockquote>「${d.say.hi}」</blockquote></div>`;
+  }
+  $("bl").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { page(b.dataset.d); $("book").scrollTop = 0; } }); $("h_book").onclick = () => { show("book"); book(); }; $("b_back").onclick = () => show("home");
   const enter = () => { if (RACING[mode] && race.cars.some(c => c.drv)) lineup(); else show(""); }, play = (m) => { begin(m); enter(); }, run = (o) => { start(o); enter(); }, redo = () => { start(Object.assign({}, job, { seed: seedN++ })); show(""); }, /* もう一度＝同じ顔ぶれで再戦 */ quit = () => show(job.l != null ? "hub" : mode === "duo" ? "duo" : mode === "tut" ? "home" : "menu");
   $("ta").onclick = () => play("ta"); $("h_tut").onclick = () => play("tut"); $("duo_b").onclick = () => show("duo"); $("d_go").onclick = () => play("duo"); $("d_back").onclick = () => show("menu");
   for (const [id, k, d] of [["d1p", "car", -1], ["d1n", "car", 1], ["d2p", "car2", -1], ["d2n", "car2", 1]]) $(id).onclick = () => { cfg[k] = (cfg[k] + d + 26) % 26; if (k === "car") cfg.color = ""; save(); paint(); again(); }; for (const [id, d] of [["dcp", -1], ["dcn", 1]]) $(id).onclick = () => { cfg.course = G.COURSES3D[(baseNo() + d + G.COURSES3D.length) % G.COURSES3D.length].id; save(); paint(); again(); }; $("d_rev").onclick = (e) => { const b = e.target.closest("button"); if (b) { cfg.rev = +b.dataset.v; save(); paint(); again(); } }; $("d_cpu").onclick = (e) => { const b = e.target.closest("button"); if (b) { cfg.cpu2 = +b.dataset.v; save(); paint(); } };
@@ -284,7 +295,7 @@
   $("tomenu").onclick = quit; $("l_go").onclick = () => show(""); $("l_back").onclick = quit; $("p_go").onclick = () => show(""); $("p_re").onclick = redo; $("p_quit").onclick = quit; $("p_set").onclick = $("h_set").onclick = () => show("settings"); $("s_back").onclick = () => goBack(); $("quick").onclick = () => show("menu"); $("tocar").onclick = () => show("hub"); $("m_back").onclick = () => show("home");
   // 入口（モード選択）へもどる。1ファイル版では画面ごと読み直す
   const toModes = () => { if (window.GK_BUNDLE) { history.replaceState(null, "", "#mode"); location.reload(); } else location.href = "index.html#mode"; }; $("h_modes").onclick = toModes;
-  function goBack() { if (screen === "home") toModes(); else if (screen === "settings") { const b = back; show(b === "settings" ? "home" : b); } else if (screen === "line") quit(); else if (screen === "pause") show(""); else if (screen === "menu") show("home"); else if (screen === "duo") show("menu"); else if (screen === "hub") { if (!G.hub.back()) show("home"); } else if (screen === "res") quit(); else if (!screen) show("pause"); }
+  function goBack() { if (screen === "home") toModes(); else if (screen === "settings") { const b = back; show(b === "settings" ? "home" : b); } else if (screen === "line") quit(); else if (screen === "book") show("home"); else if (screen === "pause") show(""); else if (screen === "menu") show("home"); else if (screen === "duo") show("menu"); else if (screen === "hub") { if (!G.hub.back()) show("home"); } else if (screen === "res") quit(); else if (!screen) show("pause"); }
   // 矢印キー・十字ボタン・スティックで、近くのボタンへ移る
   let lastPad = null, padT = 0;
   function move(dx, dy) {

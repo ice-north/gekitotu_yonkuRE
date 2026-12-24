@@ -128,6 +128,7 @@
     { jp: "チャレンジカップ", c: "#3f6f6a", side: true, ev: [["race", "oval1", null, 0], ["race", "river1", null, 0], ["time", "hill1", null, 1], ["ko", "oval2", null, 1], ["race", "hill1_r", null, 2], ["time", "river1_r", null, 2], ["race", "oval2_r", null, 3], ["race", "river1~rain", null, 3], ["final", "oval1~night", "hayate", 3]] },
   ];
   G.GOLD = "#d8a21c";                               // エクストラカップのごほうび：金の車体色
+  G.SIDE_EASE = -0.025;                             // チャレンジカップの決勝のライバルを、本編の同じ強さより少しゆるめる
   G.SILVER = "#c9d0d8";                             // チャレンジカップのごほうび：銀の車体色
   G.EVENT_JP = { race: "レース", time: "タイムアタック", ko: "撃破数勝負", duel: "一騎打ち", final: "決勝" };
   G.PRIZE = [1200, 800, 500, 200];                 // 金・銀・銅・メダルなし
