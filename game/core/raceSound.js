@@ -27,7 +27,7 @@
     venue(dt, race, me, world);
     if (race.t < 0) { const n = Math.ceil(-race.t); if (n !== count && n <= 3 && n > 0) S.se("beep"); count = n; } else count = 9; grind = Math.max(0, grind - dt);
     if (me.dead > 0) { S.engine(null); return; } let nr = null, nd = 14; for (const c of race.cars) if (c !== me && c.dead <= 0) { const d = Math.hypot(c.x - me.x, c.z - me.z); if (d < nd) { nd = d; nr = c; } }
-    S.engine({ v: me.speed, thr: me.ctl && me.ctl.thr > 0.1, boost: me.boosting, air: !me.ground, slip: me.drift ? 1 : me.ctl && me.ctl.brk > 0.3 && me.speed > 6 ? 0.5 : 0, grind: Math.min(1, grind / 0.12), surf: me.surf, motor: me.parts && me.parts.motor || "", near: nr && { v: nr.speed, k: 1 - nd / 14 } });
+    S.engine({ v: me.speed, thr: me.ctl && me.ctl.thr > 0.1, boost: me.boosting, air: !me.ground, slip: me.drift ? 1 : me.ctl && me.ctl.brk > 0.3 && me.speed > 6 ? 0.5 : 0, grind: Math.min(1, grind / 0.12), surf: me.surf, motor: me.parts && me.parts.motor || "", tyre: me.parts && me.parts.tyre || "", wet: !!race.tr.wet, near: nr && { v: nr.speed, k: 1 - nd / 14 } });
     S.rate(!race.ko && race.laps > 1 && me.laps.length === race.laps - 1 && !me.fin ? 1.1 : 1);                                    // 最後の周は曲が速くなる
   }
   // 会場の音：近い物ほど大きく。world.sounds＝[{ k: 種類, x, z, r: 届く距離 }]、world.cues＝いま起きたこと
@@ -38,10 +38,10 @@
     bt -= dt; if (bt <= 0) { bt += 0.21; beat = (beat + 1) % 32; if (near.taiko) { if ("x..x..x.x..x.xx."[beat % 16] === "x") S.se("taiko", near.taiko * 0.8); else if (beat % 4 === 2) S.se("rim", near.taiko * 0.6); } if (near.backup && beat % 8 < 1) S.se("backup", near.backup); if (near.tick && beat % 5 === 0) S.se("tick", near.tick); if (bt < -1) bt = 0; }
     const b = me.ctl && me.ctl.brk > 0.6 && me.speed > 8 && me.ground && !me.drift; if (b && !brk) S.se("brake", 0.8); brk = !!b;
   }
-  // モーターの試し聞き（ガレージとショップ）：空ぶかし → 全開 → ブースト → もどす。id ""＝標準、null＝止める
-  let rv = 0; function rev(id) {
+  // モーターの試し聞き（ガレージとショップ。o＝走る路面とタイヤ）：空ぶかし → 全開 → ブースト → もどす。id ""＝標準、null＝止める
+  let rv = 0; function rev(id, o) {
     if (rv) { clearInterval(rv); rv = 0; S.engine(null); S.duck(1); } if (id == null) return; const t0 = performance.now(); S.duck(0.25);
-    const step = () => { const t = (performance.now() - t0) / 1000; if (t > 3.1) return rev(null); const on = t < 0.28 || t > 0.6 && t < 2.6, v = t < 0.28 ? t * 22 : t < 0.6 ? 6 - (t - 0.28) * 16 : t < 1.7 ? 1 + (t - 0.6) * 20 : t < 2.6 ? 23 + (t - 1.7) * 4 : 26 - (t - 2.6) * 44; S.engine({ v: Math.max(0, v), thr: on, boost: t > 1.7 && t < 2.6, air: false, slip: 0, grind: 0, surf: "ice", motor: id, near: null }); };
+    const step = () => { const t = (performance.now() - t0) / 1000; if (t > 3.1) return rev(null); const on = t < 0.28 || t > 0.6 && t < 2.6, v = t < 0.28 ? t * 22 : t < 0.6 ? 6 - (t - 0.28) * 16 : t < 1.7 ? 1 + (t - 0.6) * 20 : t < 2.6 ? 23 + (t - 1.7) * 4 : 26 - (t - 2.6) * 44; S.engine({ v: Math.max(0, v), thr: on, boost: t > 1.7 && t < 2.6, air: false, slip: o && o.drift && t > 1.15 && t < 1.75 ? 1 : 0, grind: 0, surf: o && o.surf || "dirt", wet: !!(o && o.wet), tyre: o && o.tyre || "", motor: id, near: null }); };
     step(); rv = setInterval(step, 16);
   }
   // 画面： "" … 走っている（venue の曲）
