@@ -18,8 +18,8 @@
   function starter() {
     const id = carPick == null ? G.STARTERS[0] : carPick, I = G.CAR_INFO[id]; P.garage.set(id, ""); bars(id, null); $("cname").innerHTML = `${G.CAR_JP[id]}<small>${I.drive === 2 ? "後輪駆動" : "四輪駆動"}・${I.cls}量級</small>`;
     $("htop").innerHTML = `<h1>最初のマシンを選ぶ</h1>`; $("tabs").innerHTML = "";
-    const say = { 18: "速さも曲がりも加速もよい。迷ったらこれ", 19: "加速とドリフトが得意。最高速は低め", 1: "カーブが得意。滑らせて充電しやすい", 0: "くせがなく、少し頑丈" };
-    $("body").innerHTML = `<div class="cars">${G.STARTERS.map(i => btn("st", i, `<b>${G.CAR_JP[i]}</b><small>${say[i]}</small>`, i === id ? "on" : "")).join("")}</div><p class="say">ほかの22台は、賞金をためてあとから買えます。</p>`; $("foot").innerHTML = btn("begin", id, "このマシンで始める", "go");
+    const say = { 18: "出足と曲がりがよい。迷ったらこれ", 19: "加速とドリフトが得意。最高速は低め", 1: "カーブが得意。滑らせて充電しやすい", 0: "くせがなく、少し頑丈" };
+    $("body").innerHTML = `<div class="cars">${G.STARTERS.map(i => btn("st", i, `<b>${G.CAR_JP[i]}</b><small>${say[i]}</small><small class="chips">${carChips(i)}</small>`, i === id ? "on" : "")).join("")}</div><p class="say">ほかの22台は、賞金をためてあとから買えます。</p>`; $("foot").innerHTML = btn("begin", id, "このマシンで始める", "go");
   }
   // ----- レース -----
   function races() {
@@ -35,7 +35,7 @@
   function cars() {
     const D = C.data, now = C.car().id, id = carPick == null ? now : carPick, own = C.owned(id) >= 0, I = G.CAR_INFO[id], lock = I.lg > C.league(); if (id !== now) { P.garage.set(id, own ? D.cars[C.owned(id)].color : ""); const st = own ? D.cars[C.owned(id)] : C.car(); bars(now, mine(), st, id); head(id); }
     const list = G.CARS.map((_, i) => i).sort((a, b) => (C.owned(b) >= 0) - (C.owned(a) >= 0) || G.CAR_INFO[a].lg - G.CAR_INFO[b].lg || a - b);
-    $("body").innerHTML = `<div class="cars">${list.map(i => { const q = G.CAR_INFO[i], ow = C.owned(i) >= 0; return btn("car", i, `<b>${G.CAR_JP[i]}</b><small>${i === now ? "使用中" : ow ? "所有" : q.lg > C.league() ? G.LEAGUES[q.lg].jp + "から" : yen(q.price)}</small>`, (i === id ? "on " : "") + (ow ? "own " : "") + (q.lg > C.league() && !ow ? "lock" : "")); }).join("")}</div><p class="say">パーツは一度買えば、どのマシンにも付けられます。</p>`;
+    $("body").innerHTML = `<p class="fit soul">${G.CAR_JP[id]}<small>${soul(id)}</small></p><div class="cars">${list.map(i => { const q = G.CAR_INFO[i], ow = C.owned(i) >= 0; return btn("car", i, `<b>${G.CAR_JP[i]}</b><small>${i === now ? "使用中" : ow ? "所有" : q.lg > C.league() ? G.LEAGUES[q.lg].jp + "から" : yen(q.price)}</small><small class="chips">${carChips(i)}</small>`, (i === id ? "on " : "") + (ow ? "own " : "") + (q.lg > C.league() && !ow ? "lock" : "")); }).join("")}</div><p class="say">パーツは一度買えば、どのマシンにも付けられます。</p>`;
     $("foot").innerHTML = id === now ? btn("tab", "race", "レースを選ぶ", "go") : own ? btn("use", id, "このマシンに乗る", "go") : lock ? btn("x", 0, G.LEAGUES[I.lg].jp + "に進むと買えます", "go", "disabled") : btn("buyc", id, D.money < I.price ? `お金が足りません（あと ${yen(I.price - D.money)}）` : `${yen(I.price)} で買う`, "go", D.money < I.price ? "disabled" : "");
   }
   // ----- パーツ -----
@@ -57,6 +57,9 @@
   const tip = () => "調整はいつでもタダです。直線の長いコースはギア比を最高速へ。土や雪が多いコースはサスを悪路へ。カーブで滑らせて充電したいなら、バランスをドリフトへ。";
   function colors() { const c = C.car(); $("body").innerHTML = `<div class="pal">${P.COL.concat(C.gold() ? [G.GOLD] : []).map(k => btn("col", k, "", k === c.color ? "on" : "", `aria-label="${k === G.GOLD ? "金の車体色" : k ? "色 " + k : "実車の色"}" style="background:${k === G.GOLD ? "linear-gradient(135deg,#8a5a10,#ffe9a0 45%,#d8a21c 60%,#7a4c0c)" : k || "linear-gradient(135deg,#d33,#eee 50%,#36c)"}"`)).join("")}</div><p class="say">左上は実車の色です。色はいつでもタダで替えられます。</p>`; $("foot").innerHTML = btn("tab", "race", "レースを選ぶ", "go"); }
 
+  const soul = (id) => `<i class="gd">○ ${G.CAR_SOUL[id].good}</i><i class="bd">× ${G.CAR_SOUL[id].bad}</i>`;
+  // 26台の平均と比べて、目立つ能力の札（上から2つと、いちばん低いもの）
+  const carChips = (id) => { const A = carChips.a = carChips.a || G.CARS.map((_, i) => G.statsOf(G.specOf(i))), d = A[id].map((v, k) => v - A.reduce((s, q) => s + q[k], 0) / A.length), o = d.map((v, k) => [v, k]).sort((a, b) => b[0] - a[0]), keep = new Set([o[0][1], o[1][1], o[7][1]]); return G.statChips(d.map((v, k) => keep.has(k) && Math.abs(v) > 3 ? v : 0)); };
   function head(id) { const I = G.CAR_INFO[id]; $("cname").innerHTML = `${G.CAR_JP[id]}<small>${I.drive === 2 ? "後輪駆動" : "四輪駆動"}・${I.cls}量級</small>`; }
   function draw() {
     const a = document.activeElement, keep = a && a.dataset && a.dataset.a ? [a.dataset.a, a.dataset.v] : null, sy = $("body").scrollTop;

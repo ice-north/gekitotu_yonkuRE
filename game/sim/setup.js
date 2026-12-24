@@ -1,14 +1,12 @@
 // game/sim/setup.js - マシン＋パーツ＋調整 → 走りの数値
 (function (G) {
-  // 26台を走らせ比べて出した微調整（tools/test/balance.cjs）
-  const TRIM = { 25: 0.982, 5: 1.022, 6: 1.012, 12: 1.012, 20: 1.012, 0: 1.006, 4: 1.006 };
   G.newSetup = () => ({ parts: {}, tune: { gear: 0, susp: 0, bal: 0, mass: 0, amp: 0 } });
   // id=マシン番号  st=付けているパーツと調整（なければ素のまま）  k=全体の底上げ（相手用）
   G.specOf = function (id, st, k) {
     const S = G.carSpec(G.CARS[id]), I = G.CAR_INFO[id], mul = (o) => { for (const n in o) S[n] *= o[n]; };
     if (I.cls === "軽") mul({ acc: 1.03, weight: 0.95 }); else if (I.cls === "重") mul({ vmax: 1.012, acc: 0.97, weight: 1.07 });
     if (I.drive === 2) { mul({ acc: 0.975, vmax: 1.008, drift: 1.04, charge: 1.2 }); S.rough -= 0.04; }                    // 後輪駆動：滑らせて充電するのが得意
-    if (TRIM[id]) mul({ vmax: TRIM[id], acc: TRIM[id] });
+    const u = (G.CAR_SOUL || {})[id]; if (u) { mul(u.m || {}); S.rough += u.rough || 0; }                    // その車だけの得意と苦手
     if (st) {
       for (const s of G.SLOTS) { const p = G.part(st.parts[s.id]); if (!p) continue; mul(p.m || {}); S.rough += p.rough || 0; if (p.ty) S.tyre = p.ty; if (p.wet) S.wet = p.wet; }
       const t = st.tune || {}, g = t.gear || 0, s = t.susp || 0, b = t.bal || 0, w = t.mass || 0, a = t.amp || 0;

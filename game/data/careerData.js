@@ -99,7 +99,7 @@
     { jp: "サンセットカップ", c: "#a4583c", mul: 2.1, skill: 0.915, car: 0.992, mood: 1.1, ev: [["race", "beach2~rain"], ["race", "gym2"], ["ko", "gym1"], ["time", "snow1"], ["duel", "beach1", "nagisa"]] },
     { jp: "スノーグランプリ", c: "#50779c", mul: 2.8, skill: 0.95, car: 1, mood: 1.3, ev: [["race", "snow2~night"], ["ko", "snow1~snow"], ["time", "snow2"], ["race", "gym1"], ["final", "snow1", "himuro"]] },
     // 4つのリーグを制覇したあとに開く。最後まで勝つと、金の車体色がもらえる
-    { jp: "エクストラカップ", c: "#6a3f8c", extra: true, mul: 3.4, skill: 0.96, car: 1.006, mood: 1.35, ev: [["race", "room1~night"], ["ko", "site2~rain"], ["time", "fest1"], ["race", "roof1_r~rain"], ["race", "fest2"], ["time", "room2_r"], ["ko", "roof2~fog"], ["race", "site1_r~rain~night"], ["final", "fest2", "himuro"]] },
+    { jp: "エクストラカップ", c: "#6a3f8c", extra: true, mul: 3.4, skill: 0.95, car: 0.984, mood: 1.35, ev: [["race", "room1~night"], ["ko", "site2~rain"], ["time", "fest1"], ["race", "roof1_r~rain"], ["race", "fest2"], ["time", "room2_r"], ["ko", "roof2~fog"], ["race", "site1_r~rain~night"], ["final", "fest2", "himuro"]] },
   ];
   G.GOLD = "#d8a21c";                               // エクストラカップのごほうび：金の車体色
   G.EVENT_JP = { race: "レース", time: "タイムアタック", ko: "撃破数勝負", duel: "一騎打ち", final: "決勝" };
