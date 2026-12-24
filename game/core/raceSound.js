@@ -27,7 +27,7 @@
     venue(dt, race, me, world);
     if (race.t < 0) { const n = Math.ceil(-race.t); if (n !== count && n <= 3 && n > 0) S.se("beep"); count = n; } else count = 9; grind = Math.max(0, grind - dt);
     if (me.dead > 0) { S.engine(null); return; } let nr = null, nd = 14; for (const c of race.cars) if (c !== me && c.dead <= 0) { const d = Math.hypot(c.x - me.x, c.z - me.z); if (d < nd) { nd = d; nr = c; } }
-    S.engine({ v: me.speed, thr: me.ctl && me.ctl.thr > 0.1, boost: me.boosting, air: !me.ground, slip: me.drift ? 1 : me.ctl && me.ctl.brk > 0.3 && me.speed > 6 ? 0.5 : 0, grind: Math.min(1, grind / 0.12), surf: me.surf, near: nr && { v: nr.speed, k: 1 - nd / 14 } });
+    S.engine({ v: me.speed, thr: me.ctl && me.ctl.thr > 0.1, boost: me.boosting, air: !me.ground, slip: me.drift ? 1 : me.ctl && me.ctl.brk > 0.3 && me.speed > 6 ? 0.5 : 0, grind: Math.min(1, grind / 0.12), surf: me.surf, motor: me.parts && me.parts.motor || "", near: nr && { v: nr.speed, k: 1 - nd / 14 } });
     S.rate(!race.ko && race.laps > 1 && me.laps.length === race.laps - 1 && !me.fin ? 1.1 : 1);                                    // 最後の周は曲が速くなる
   }
   // 会場の音：近い物ほど大きく。world.sounds＝[{ k: 種類, x, z, r: 届く距離 }]、world.cues＝いま起きたこと
@@ -38,9 +38,16 @@
     bt -= dt; if (bt <= 0) { bt += 0.21; beat = (beat + 1) % 32; if (near.taiko) { if ("x..x..x.x..x.xx."[beat % 16] === "x") S.se("taiko", near.taiko * 0.8); else if (beat % 4 === 2) S.se("rim", near.taiko * 0.6); } if (near.backup && beat % 8 < 1) S.se("backup", near.backup); if (near.tick && beat % 5 === 0) S.se("tick", near.tick); if (bt < -1) bt = 0; }
     const b = me.ctl && me.ctl.brk > 0.6 && me.speed > 8 && me.ground && !me.drift; if (b && !brk) S.se("brake", 0.8); brk = !!b;
   }
+  // モーターの試し聞き（ガレージとショップ）：空ぶかし → 全開 → ブースト → もどす。id ""＝標準、null＝止める
+  let rv = 0; function rev(id) {
+    if (rv) { clearInterval(rv); rv = 0; S.engine(null); S.duck(1); } if (id == null) return; const t0 = performance.now(); S.duck(0.25);
+    const step = () => { const t = (performance.now() - t0) / 1000; if (t > 3.1) return rev(null); const on = t < 0.28 || t > 0.6 && t < 2.6, v = t < 0.28 ? t * 22 : t < 0.6 ? 6 - (t - 0.28) * 16 : t < 1.7 ? 1 + (t - 0.6) * 20 : t < 2.6 ? 23 + (t - 1.7) * 4 : 26 - (t - 2.6) * 44; S.engine({ v: Math.max(0, v), thr: on, boost: t > 1.7 && t < 2.6, air: false, slip: 0, grind: 0, surf: "ice", motor: id, near: null }); };
+    step(); rv = setInterval(step, 16);
+  }
   // 画面： "" … 走っている（venue の曲）
   let want = "", ran = null;      // want＝合図が終わったら始める曲
   function screen(n, venue, race) {
+    rev(null);
     if (n) { S.engine(null); S.amb(null); } S.duck(n === "pause" ? 0.35 : 1); if (n && n !== "pause") want = "";
     if (n === "home") S.bgm("title"); else if (n === "menu" || n === "hub" || n === "duo") S.bgm("hub");
     else if (n === "") { if (race !== ran) { ran = race; count = 9; S.bgm(null); S.prep(venue); want = venue; } else if (!S.now && !want) S.bgm(venue); }
@@ -49,5 +56,5 @@
   document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("button")) S.se("ok"); }); let foc = null; document.addEventListener("focusin", (e) => { if (e.target.tagName === "BUTTON" && foc && foc !== e.target && document.body.classList.contains("inmenu")) S.se("cursor"); foc = e.target; });
   const KEY = "gekitotu.raceSound"; let style = "rc"; try { const q = localStorage.getItem(KEY); if (G.RACE_SOUND.includes(q)) style = q; } catch (e) { /* 既定 */ }
   function setStyle(n, keep) { style = n; S.useKit(G.makeRaceKit(n)); if (!keep) try { localStorage.setItem(KEY, n); } catch (e) { /* 覚えられなくても鳴る */ } } setStyle(style, true);
-  G.raceSound = { event, frame, screen, setStyle, get style() { return style; } };
+  G.raceSound = { event, frame, screen, rev, get revving() { return !!rv; }, setStyle, get style() { return style; } };
 })(window.GAME);

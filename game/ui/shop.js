@@ -32,7 +32,7 @@
           <nav class="aisles">${G.SLOTS.map((s, i) => btn("aisle", i, `${ic(s.id)}<small>${s.jp}</small>`, i === aisle ? "on" : "")).join("")}${btn("aisle", "car", `${ic("#18")}<small>マシン</small>`, car ? "on" : "")}</nav>
           <div class="rack${car ? " wide" : ""}">${goods.join("")}</div></div>`;
         // カウンター：選んだ品のくわしい説明と、買うボタン
-        const info = p ? `<div class="ctr"><b>${p.jp}<q>${p.kind}</q></b><p><i class="gd">○ ${p.good}</i><i class="bd">× ${p.bad}</i></p><p class="chips">${p.sp ? `<i class="sp">★ ${p.sp}</i>` : ""}${H.chips(p)}</p></div>` : I ? `<div class="ctr"><b>${G.CAR_JP[id]}<q>${I.drive === 2 ? "後輪駆動" : "四輪駆動"}・${I.cls}量級</q></b><p>${H.soul(id)}</p><p class="chips">${H.carChips(id)}</p></div>` : "";
+        const info = p ? `<div class="ctr">${H.rev(p)}<b>${p.jp}<q>${p.kind}</q></b><p><i class="gd">○ ${p.good}</i><i class="bd">× ${p.bad}</i></p><p class="chips">${p.sp ? `<i class="sp">★ ${p.sp}</i>` : ""}${H.chips(p)}</p></div>` : I ? `<div class="ctr"><b>${G.CAR_JP[id]}<q>${I.drive === 2 ? "後輪駆動" : "四輪駆動"}・${I.cls}量級</q></b><p>${H.soul(id)}</p><p class="chips">${H.carChips(id)}</p></div>` : "";
         $("foot").innerHTML = info + (!(p || I) ? btn("tab", "race", "レースを選ぶ", "go") : own ? btn("x", 0, "持っています", "go", "disabled") : l > lg ? btn("x", 0, `${G.LEAGUES[l].jp}に進むと入荷します`, "go", "disabled") : btn(car ? "sbuyc" : "sbuy", id, D.money < price ? `お金が足りません（あと ${yen(price - D.money)}）` : `${yen(price)} で買う`, "go", D.money < price ? "disabled" : ""));
       },
       greet() { hello++; },

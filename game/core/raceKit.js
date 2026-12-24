@@ -41,7 +41,18 @@
     snow: [0.45, 0.34, (x) => { burst(x, 0, 0.9, 160, 1700, 0.07, 0.006); bits(x, 0, 0.22, 40, 0.3, 1200, 4000); }, 3], soft: [0.35, 0.26, (x) => { burst(x, 0, 0.8, 260, 1500, 0.028, 0.002); bits(x, 0.01, 0.2, 8, 0.14, 900, 2600); }, 3],
     taiko: [1, 0.6, (x) => { modes(x, 0, 0.55, [[74, 1, 0.24], [118, 0.6, 0.16], [159, 0.4, 0.11], [205, 0.25, 0.08]]); burst(x, 0, 0.5, 200, 1600, 0.018); }, 2], rim: [0.2, 0.2, (x) => { burst(x, 0, 0.6, 1500, 6500, 0.006); modes(x, 0, 0.2, plastic(6, 1600, 3800, 0.01)); }, 2],
   };
-  G.RACE_SOUND = Object.keys(STYLE);
+  // モーターの部品ごとの声。STYLE の motor に掛ける（1＝標準と同じ）
+  // base=回り始めの高さ k=速さでの伸び saw=うなり gear=ギア hiss=風切り lp=明るさ am=ざらつき g=大きさ lag=回転の上がり方
+  // beat=うなり2つのずれ r=ギアの音の倍率 wave=うなりの波形 punch=踏んだ瞬間の力み turbo=ブーストの笛
+  const V0 = { base: 1, k: 1, saw: 1, gear: 1, hiss: 1, lp: 1, am: 1, g: 1, lag: 1, beat: 1.007, r: [2.96, 4.41], wave: "sawtooth", punch: 0, turbo: 0 }, VOICE = {
+    m1: { base: 0.62, k: 0.6, saw: 1.35, gear: 0.5, hiss: 0.6, lp: 1.15, g: 1.35, lag: 1.5, beat: 1.012, punch: 1 },
+    m5: { base: 0.95, k: 0.78, saw: 0.4, gear: 0.45, hiss: 0.7, lp: 0.75, am: 0.4, g: 1.2, wave: "triangle" },
+    m2: { base: 1.15, k: 1.62, saw: 0.8, gear: 1.25, hiss: 1.6, lp: 1.1, g: 0.86, lag: 0.45, beat: 1.004 },
+    m6: { base: 0.92, k: 0.95, gear: 0.8, hiss: 1.3, turbo: 1 },
+    m3: { base: 1.7, k: 1.12, saw: 0.62, gear: 0.9, hiss: 0.3, lp: 0.9, am: 0, g: 0.85, lag: 1.3, beat: 1, r: [2, 3], wave: "triangle" },
+    m4: { base: 0.8, k: 1.22, saw: 1.4, gear: 1.42, hiss: 1.2, lp: 1.5, am: 2.2, g: 0.46, lag: 1.4, beat: 1.021, r: [3.53, 6.18], punch: 0.6 },
+  };
+  G.RACE_SOUND = Object.keys(STYLE); G.MOTOR_VOICE = VOICE;
   // sound.js の S.kit に入れる。io()＝{ C, bus, nbuf }（まだ鳴らせないときは null）
   G.makeRaceKit = function (name) {
     const s = STYLE[name] || STYLE.rc, bank = {}, last = {}; let ctx = null, E = null;
@@ -61,14 +72,19 @@
         if (!io) { if (E) E.bus.gain.setTargetAtTime(0, ctx.currentTime, 0.05); return; } bind(io); const C = io.C, M = s.motor;
         if (!E) {
           const g = (v) => { const a = C.createGain(); a.gain.value = v; return a; }, bus = g(0); bus.connect(io.bus); const mix = g(0), lp = C.createBiquadFilter(); lp.type = "lowpass"; lp.Q.value = 0.8; lp.connect(mix); mix.connect(bus);
-          const os = (w, v) => { const o = C.createOscillator(), a = g(v); o.type = w; o.connect(a); a.connect(lp); o.start(); return o; }, nz = (type, f, Q, rate) => { const n = C.createBufferSource(), b = C.createBiquadFilter(), v = g(0); n.buffer = io.nbuf; n.loop = true; n.playbackRate.value = rate || 1; b.type = type; b.frequency.value = f; b.Q.value = Q; n.connect(b); b.connect(v); v.connect(bus); n.start(0, Math.random()); return { b, v }; };
+          const os = (w, v) => { const o = C.createOscillator(), a = g(v); o.type = w; o.connect(a); a.connect(lp); o.start(); o.vol = a.gain; o.v0 = v; return o; }, nz = (type, f, Q, rate) => { const n = C.createBufferSource(), b = C.createBiquadFilter(), v = g(0); n.buffer = io.nbuf; n.loop = true; n.playbackRate.value = rate || 1; b.type = type; b.frequency.value = f; b.Q.value = Q; n.connect(b); b.connect(v); v.connect(bus); n.start(0, Math.random()); return { b, v }; };
           const o = [os("sawtooth", 0.3 * M.saw), os("sawtooth", 0.24 * M.saw), os("triangle", 0.4 * M.gear), os("sine", 0.3 * M.gear)], am = C.createOscillator(), ag = g(0.06); am.frequency.value = 31; am.connect(ag); ag.connect(mix.gain); am.start();      // ギアのざらつき
-          const on = C.createOscillator(), og = g(0), ol = C.createBiquadFilter(); on.type = "sawtooth"; ol.type = "lowpass"; ol.frequency.value = 1100; on.connect(ol); ol.connect(og); og.connect(bus); on.start();
-          E = { bus, mix, lp, o, am, air: nz("bandpass", 2400, 1.6), road: nz("lowpass", 700, 0.5, 0.8), skid: nz("bandpass", 1500, 5), scr: nz("bandpass", 2300, 1.2), scr2: nz("bandpass", 5200, 2.5), on, og, rpm: 0, j: 0 };
+          const on = C.createOscillator(), og = g(0), ol = C.createBiquadFilter(); on.type = "sawtooth"; ol.type = "lowpass"; ol.frequency.value = 1100; on.connect(ol); ol.connect(og); og.connect(bus); on.start(); const wh = C.createOscillator(), wg = g(0); wh.type = "sine"; wh.connect(wg); wg.connect(bus); wh.start();
+          E = { bus, mix, lp, o, am, air: nz("bandpass", 2400, 1.6), road: nz("lowpass", 700, 0.5, 0.8), skid: nz("bandpass", 1500, 5), scr: nz("bandpass", 2300, 1.2), scr2: nz("bandpass", 5200, 2.5), on, og, wh, wg, ag, rpm: 0, j: 0, id: "", thr: false, pu: 0, w: 0, psh: 0 };
         }
-        const t = C.currentTime, S = (p, v, k) => p.setTargetAtTime(v, t, k || 0.045); E.rpm += ((q.v * (q.air ? 1.25 : 1) * (q.boost ? 1.14 : 1) + (q.thr ? 2.5 : 0)) - E.rpm) * 0.22; E.j += (Math.random() - 0.5 - E.j) * 0.3;
-        const f = (M.base + E.rpm * M.k) * (1 + E.j * 0.012), load = q.thr ? 1 : 0.5; S(E.bus.gain, 1); S(E.o[0].frequency, f); S(E.o[1].frequency, f * 1.007); S(E.o[2].frequency, f * 2.96); S(E.o[3].frequency, f * 4.41); S(E.am.frequency, 18 + E.rpm * 1.6);
-        S(E.lp.frequency, Math.min(9000, 380 + f * M.lp * (0.55 + 0.45 * load) + (q.boost ? 900 : 0))); S(E.mix.gain, M.g * (0.45 + 0.55 * load) * (q.boost ? 1.2 : 1)); S(E.air.b.frequency, 1500 + f * 2.4); S(E.air.v.gain, M.hiss * 0.12 * Math.min(1, E.rpm / 14) * load);
+        const t = C.currentTime, S = (p, v, k) => p.setTargetAtTime(v, t, k || 0.045); const V = Object.assign({}, V0, VOICE[q.motor]);
+        if (E.id !== (q.motor || "")) { E.id = q.motor || ""; E.o.forEach((o, i) => { S(o.vol, o.v0 * (i < 2 ? V.saw : V.gear)); if (i < 2) o.type = V.wave; }); S(E.ag.gain, 0.06 * V.am); E.w = E.pu = E.psh = 0; }
+        E.rpm += ((q.v * (q.air ? 1.25 : 1) * (q.boost ? 1.14 : 1) + (q.thr ? 2.5 : 0)) - E.rpm) * 0.22 * V.lag; E.j += (Math.random() - 0.5 - E.j) * 0.3;
+        if (V.punch) { if (q.thr && !E.thr) E.pu = V.punch; E.pu *= 0.955; } E.thr = !!q.thr;
+        if (V.turbo) { const b = E.w; E.w += ((q.boost ? 1 : 0) - E.w) * (q.boost ? 0.035 : 0.2); if (!q.boost && E.bo && b > 0.25) E.psh = 1; E.bo = !!q.boost; E.psh *= 0.93; }      // 笛が立ち上がり、終わりに「プシュッ」
+        S(E.wg.gain, V.turbo ? M.g * 0.27 * E.w : 0, 0.03); if (V.turbo) S(E.wh.frequency, 900 + 2300 * E.w, 0.03);
+        const f = (M.base * V.base + E.rpm * M.k * V.k) * (1 + E.j * 0.012) * (1 - E.pu * 0.12), load = q.thr ? 1 : 0.5; S(E.bus.gain, 1); S(E.o[0].frequency, f); S(E.o[1].frequency, f * V.beat); S(E.o[2].frequency, f * V.r[0]); S(E.o[3].frequency, f * V.r[1]); S(E.am.frequency, 18 + E.rpm * 1.6);
+        S(E.lp.frequency, Math.min(9000, 380 + f * M.lp * V.lp * (0.55 + 0.45 * load) + (q.boost ? 900 : 0))); S(E.mix.gain, M.g * V.g * (0.45 + 0.55 * load) * (q.boost ? 1.2 : 1) * (1 + E.pu * 0.35)); S(E.air.b.frequency, E.psh > 0.05 ? 4200 : 1500 + f * 2.4); S(E.air.v.gain, M.hiss * V.hiss * 0.12 * Math.min(1, E.rpm / 14) * load + E.psh * 0.5 * s.gain);
         const hard = /asphalt|wood|concrete|steel|stone|carpet|tatami/.test(q.surf), rough = { grass: 1.3, sand: 1.3, mud: 1.5, deep: 1.1, snow: 0.8, dirt: 1.05, stone: 1.15, steel: 0.8, wood: 0.7, carpet: 0.4, tatami: 0.45, ice: 0.3, puddle: 2 }[q.surf] || 0.7;
         S(E.road.v.gain, q.air ? 0 : Math.min(1, q.v / 20) * 0.2 * rough); S(E.road.b.frequency, 300 + q.v * 55); S(E.skid.v.gain, q.air ? 0 : q.slip * (hard ? 0.34 : 0.2)); S(E.skid.b.frequency, (hard ? 1750 : 850) * (1 + E.j * 0.16)); S(E.skid.b.Q, hard ? 6 : 1.2);
         const r = q.grind * (0.35 + Math.random() * 0.9); S(E.scr.v.gain, r * 0.34 * s.gain, 0.018); S(E.scr2.v.gain, r * 0.2 * s.metal, 0.012); S(E.scr.b.frequency, 1700 + Math.random() * 1500, 0.03); S(E.og.gain, q.near ? q.near.k * 0.035 : 0, 0.1); if (q.near) S(E.on.frequency, (M.base + q.near.v * M.k) * 0.94);
