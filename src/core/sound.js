@@ -15,7 +15,7 @@
   };
   G.battleSong = (stage) => ["st1", "st2", "st3", "st4", "st2", "st3", "st4"][stage] || "st1";
   // レースの曲：ここの名前で BGM/ に置く。会場の曲が無ければ race（全会場で共通）、それも無ければオリジナルの曲
-  const RACE_BGM = { hub: "race_menu", garden: "garden", gym: "gym", beach: "beach", snow: "snow", room: "room", site: "site", roof: "roof", festival: "festival", win: "win", goal: "goal" };
+  const RACE_BGM = { hub: "race_menu", garden: "garden", gym: "gym", beach: "beach", snow: "snow", room: "room", site: "site", roof: "roof", festival: "festival", mountain: "mountain", stadium: "stadium", win: "win", goal: "goal" };
   const LOOP_AT = 168, CROSS = 2.5;                 // 手元の曲は3分で小さくなって終わるので、その前に頭と重ねてつなぐ
 
   // ===== 音量（0〜10）と消音。2本のゲームで共通 =====

@@ -32,6 +32,8 @@
     // 地面から浮かせる区間：橋・桟橋（V.pier の路面）・体育館の坂
     const surfAt = (i) => tr.surface(i * tr.ds, 0), lift = new Uint8Array(N); for (let i = 0; i < N; i++) lift[i] = tr.over[i] ? 2 : V.pierAt ? V.pierAt(tr, i) ? 3 : 0 : V.pier && surfAt(i) === V.pier ? 3 : V.flat && tr.y[i] > 0.12 ? 1 : 0;
     { let a = -1; for (let k = 0; k <= N * 2; k++) { const on = tr.over[k % N]; if (on && a < 0 && (k > 0 || !tr.over[N - 1])) a = k; if (!on && a >= 0) { if (a < N) bridges.push({ a, b: k, mats: [], o: 1 }); a = -1; } if (k >= N && a < 0) break; } }
+    // 川の上は道がない。その前後は、岸の壁を見せる
+    const hole = new Uint8Array(N), shore = new Uint8Array(N); for (let i = 0; i < N; i++) if (tr.gapAt(i * tr.ds)) { hole[i] = 1; for (let k = -9; k <= 9; k++) shore[tr.I(i + k)] = 1; }
     const fadeMat = (o, b) => { const m = new T.MeshStandardMaterial(o); b.mats.push(m); return m; };
 
     // ===== 路面 =====
@@ -46,7 +48,7 @@
           const e = V.flat ? (q > 0.02 ? 1.17 : 0) : G.smooth01((q + 0.5 + (nz - 0.5) * 1.6) / 1.3); if (e > 0) c.lerp(k2.set(SURF[edgeS][nb > 0.5 ? 0 : 1]), e * 0.85); c.multiplyScalar(lit(p.x, p.z)); if (V.tone) V.tone(c, p.x, p.z);
           pos.push(p.x, p.y, p.z); cc.push(c.r, c.g, c.b); uv.push(p.x * 0.13, p.z * 0.13);
         }
-        if (i) for (let j = 0; j < cols - 1; j++) { const a = (i - 1) * cols + j, b = a + cols, q = bridges.findIndex(u => { const w = i * tr.len / n / tr.ds, t = w < u.a ? w + N : w; return t >= u.a && t <= u.b; }); (q < 0 ? idx : parts[q]).push(a, b, a + 1, b, b + 1, a + 1); }
+        if (i && !tr.gapAt((i - 0.5) * tr.len / n)) for (let j = 0; j < cols - 1; j++) { const a = (i - 1) * cols + j, b = a + cols, q = bridges.findIndex(u => { const w = i * tr.len / n / tr.ds, t = w < u.a ? w + N : w; return t >= u.a && t <= u.b; }); (q < 0 ? idx : parts[q]).push(a, b, a + 1, b, b + 1, a + 1); }
       }
       const g = geo(pos, cc, uv, idx.concat(...parts)); if (g.attributes.normal.getY(20) < 0) { for (const l of [idx, ...parts]) for (let i = 0; i < l.length; i += 3) { const t = l[i + 1]; l[i + 1] = l[i + 2]; l[i + 2] = t; } g.setIndex(idx.concat(...parts)); g.computeVertexNormals(); }
       const o = { vertexColors: true, map: grain(T, 11, V.grain || 0.74, 1), roughness: V.rough || 0.95, envMapIntensity: V.env || 0.35 }, add = (list, mat) => { const q = new T.BufferGeometry(); for (const k of ["position", "normal", "color", "uv"]) q.setAttribute(k, g.attributes[k]); q.setIndex(list); const m = new T.Mesh(q, mat); m.receiveShadow = m.castShadow = true; root.add(m); };
@@ -57,8 +59,8 @@
     // 地面の高さ。道の外は道の高さから丘へなだらかにつなぎ、道や橋の下では路面より必ず低くする
     const landY = (x, z) => {
       if (V.flat) return -0.06; if (V.drop && V.drop(tr, x, z)) return V.depth; let bi = -1, bd = 1e9, cap = 1e9;
-      for (let i = 0; i < N; i++) { const dx = x - tr.x[i], dz = z - tr.z[i], e = tr.half[i] + tr.runoff, d2 = dx * dx + dz * dz; if (lift[i] < 2) { const d = Math.sqrt(d2) - e; if (d < bd) { bd = d; bi = i; } } if (d2 < (e + 2.2) ** 2 && !(lift[i] === 3)) { const la = -dx * tr.tz[i] + dz * tr.tx[i], al = Math.abs(dx * tr.tx[i] + dz * tr.tz[i]); if (al < 1.2 && Math.abs(la) < e + 2.2) { const s = i * tr.ds, l = Math.max(-e, Math.min(e, la)), h = Math.min(tr.height(s, l), Math.abs(la) < e ? tr.height(s, l * 0.7) : 1e9); cap = Math.min(cap, h - (Math.abs(la) < e + 0.1 ? 0.9 : 0.05)); } } }
-      const la = (x - tr.x[bi]) * -tr.tz[bi] + (z - tr.z[bi]) * tr.tx[bi], e = tr.half[bi] + tr.runoff, y = tr.height(bi * tr.ds, la > 0 ? e : -e), q = y - 0.05 + (hills(x, z) - y) * G.smooth01(Math.max(0, bd) / 11); return Math.min(cap, bd < 0.1 ? y - 0.9 : q);
+      for (let i = 0; i < N; i++) { if (hole[i]) continue; const dx = x - tr.x[i], dz = z - tr.z[i], e = tr.half[i] + tr.runoff, d2 = dx * dx + dz * dz; if (lift[i] < 2) { const d = Math.sqrt(d2) - e; if (d < bd) { bd = d; bi = i; } } if (d2 < (e + 2.2) ** 2 && !(lift[i] === 3)) { const la = -dx * tr.tz[i] + dz * tr.tx[i], al = Math.abs(dx * tr.tx[i] + dz * tr.tz[i]); if (al < 1.2 && Math.abs(la) < e + 2.2) { const s = i * tr.ds, l = Math.max(-e, Math.min(e, la)), h = Math.min(tr.height(s, l), Math.abs(la) < e ? tr.height(s, l * 0.7) : 1e9); cap = Math.min(cap, h - (Math.abs(la) < e + 0.1 ? 0.9 : 0.05)); } } }
+      const la = (x - tr.x[bi]) * -tr.tz[bi] + (z - tr.z[bi]) * tr.tx[bi], e = tr.half[bi] + tr.runoff, y = tr.height(bi * tr.ds, la > 0 ? e : -e), q = y - 0.05 + (hills(x, z) - y) * G.smooth01(Math.max(0, bd) / 11); let o = Math.min(cap, bd < 0.1 ? y - 0.9 : q); if (tr.river) { const k = G.smooth01((tr.riverD(x, z) - tr.riverW / 2) / 3); if (k < 1) o = Math.min(o, -3.2 + (o + 3.2) * k); } return o;
     };
     {
       const cell = 1.6, nx = Math.ceil((x1 - x0 + M * 2) / cell), nz = Math.ceil((z1 - z0 + M * 2) / cell), pos = [], cc = [], uv = [], idx = [], c = new T.Color();
@@ -80,7 +82,7 @@
       const n = Math.round(tr.len / 1.0), g = new T.CylinderGeometry(0.17, 0.17, 1, 7); g.rotateX(Math.PI / 2);
       const inB = (i) => bridges.findIndex(u => { const w = i / n * N, t = w < u.a ? w + N : w; return t >= u.a && t <= u.b; }), P = V.pipe || ["#f3f1ea", "#d2302c", "#2f62b8", "#22252b"], [a, b, b2, gap] = P.map(C), fo = { roughness: 0.45, envMapIntensity: 0.6 }, sets = [[], ...bridges.map(() => [])];
       for (const sd of [-1, 1]) for (let i = 0; i < n; i++) {
-        const s = i / n * tr.len, lat = sd * (tr.lerpAt(tr.half, s) + tr.runoff), s2 = (i + 1) / n * tr.len, p = tr.at(s, lat), p2 = tr.at(s2, sd * (tr.lerpAt(tr.half, s2) + tr.runoff)), dx = p2.x - p.x, dy = p2.y - p.y, dz = p2.z - p.z, l = Math.hypot(dx, dy, dz);
+        const s = i / n * tr.len; if (tr.gaps.length && (tr.gapAt(s) || tr.gapAt(s + 1))) continue; const lat = sd * (tr.lerpAt(tr.half, s) + tr.runoff), s2 = (i + 1) / n * tr.len, p = tr.at(s, lat), p2 = tr.at(s2, sd * (tr.lerpAt(tr.half, s2) + tr.runoff)), dx = p2.x - p.x, dy = p2.y - p.y, dz = p2.z - p.z, l = Math.hypot(dx, dy, dz);
         D.position.set(p.x + dx / 2, p.y + dy / 2 + 0.17, p.z + dz / 2); D.rotation.set(0, 0, 0); D.scale.set(1, 1, l * 1.03); D.lookAt(p2.x + dx, p2.y + dy + 0.17, p2.z + dz); D.updateMatrix();
         const cv = tr.lerpAt(tr.curv, s), k = Math.floor(i / 3) % 2; sets[inB(i) + 1].push([D.matrix.clone(), i % 12 === 11 ? gap : k ? a : Math.abs(cv) > 0.035 ? b : b2]);
       }
@@ -90,8 +92,10 @@
     {
       const quad = (o, a, b, c, d) => { const n = o.p.length / 3; o.p.push(...a, ...b, ...c, ...d); o.i.push(n, n + 1, n + 2, n + 1, n + 3, n + 2); }, sides = [{ p: [], i: [] }, ...bridges.map(() => ({ p: [], i: [] }))];
       const E = (i, sd) => { const p = tr.at(i * tr.ds, sd * (tr.half[i] + tr.runoff + 0.22)); return [p.x, p.y, p.z]; };
-      for (let i = 0; i < N; i++) { const j = tr.I(i + 1); if (!lift[i] && !lift[j]) continue; const q = bridges.findIndex(u => (i >= u.a && i < u.b) || (i + N >= u.a && i + N < u.b)), o = sides[q + 1], th = (y, k) => lift[k] >= 2 ? y - 0.55 : Math.min(y, -0.06); for (const sd of [-1, 1]) { const a = E(i, sd), b = E(j, sd); quad(o, a, b, [a[0], th(a[1], i), a[2]], [b[0], th(b[1], j), b[2]]); }
+      for (let i = 0; i < N; i++) { const j = tr.I(i + 1); if (hole[i] && hole[j]) continue; if (!lift[i] && !lift[j] && !shore[i]) continue; const q = bridges.findIndex(u => (i >= u.a && i < u.b) || (i + N >= u.a && i + N < u.b)), o = sides[q + 1], th = (y, k) => shore[k] ? -3.4 : lift[k] >= 2 ? y - 0.55 : Math.min(y, -0.06); for (const sd of [-1, 1]) { const a = E(i, sd), b = E(j, sd); quad(o, a, b, [a[0], th(a[1], i), a[2]], [b[0], th(b[1], j), b[2]]); }
         if (lift[i] >= 2 && i % 6 === 0) for (const sd of [-1, 1]) { const a = E(i, sd), low = tr.cross.length ? (() => { for (let k = 0; k < N; k++) if (!lift[k] && Math.hypot(tr.x[k] - a[0], tr.z[k] - a[2]) < tr.half[k] + tr.runoff + 0.5) return true; return false; })() : false; if (low) continue; const y0 = lift[i] === 3 ? V.depth || -3 : landY(a[0], a[2]) - 0.5; box(V.post || "#8c6a42", a[0], (a[1] - 0.5 + y0) / 2, a[2], 0.5, a[1] - 0.5 - y0, 0.5, tr.dir[i]); } }
+      // 川岸：道の切れ目の壁（がけ）
+      for (const f of tr.gaps) for (const s of [f.s0 + f.up, f.s0 + f.up + f.span]) { const w = tr.lerpAt(tr.half, s) + tr.runoff + 0.22, e = s < f.s0 + f.len / 2 ? -0.02 : 0.02; for (let j = 0; j < 14; j++) { const a = tr.at(s + e, -w + w * 2 * j / 14), b = tr.at(s + e, -w + w * 2 * (j + 1) / 14); quad(sides[0], [a.x, a.y, a.z], [b.x, b.y, b.z], [a.x, -3.4, a.z], [b.x, -3.4, b.z]); } }
       sides.forEach((o, i) => { if (!o.p.length) return; const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(o.p, 3)); g.setIndex(o.i); g.computeVertexNormals(); const mo = { color: V.side || "#a07a4e", roughness: 0.85, side: T.DoubleSide, envMapIntensity: 0.35 }, m = new T.Mesh(g, i ? fadeMat(mo, bridges[i - 1]) : new T.MeshStandardMaterial(mo)); m.castShadow = m.receiveShadow = true; root.add(m); });
     }
     // 道のはしの線（白線・ふち取りテープ）。その路面の所だけに引く
@@ -115,7 +119,7 @@
       tick.push((t) => { pl.forEach((q, i) => { const k = 0.5 + 2.6 * Math.max(0, Math.sin(t * 9 - q[2] * 1.3)) ** 3; m.setColorAt(i, c.setRGB(0.1 * k, 0.75 * k, 1.1 * k)); }); m.instanceColor.needsUpdate = true; });
     }
     // ジャンプの踏み切りの目印・スタートライン
-    for (const f of tr.features) if (f.type === "table" || f.type === "kicker") { const s = f.s0 + f.up - 0.15, half = tr.lerpAt(tr.half, s), a = (f.l0 == null ? -0.94 : f.l0) * half, b = (f.l1 == null ? 0.94 : f.l1) * half; for (let i = 0; i < 14; i++) { const lat = a + (b - a) * (i + 0.5) / 14, p = tr.at(s, lat); box(i % 2 ? "#e8b820" : "#23252b", p.x, p.y + 0.01, p.z, (b - a) / 14, 0.05, 0.4, p.dir); } }
+    for (const f of tr.features) if (f.type === "table" || f.type === "kicker" || f.type === "gap") { const s = f.s0 + f.up - 0.15, half = tr.lerpAt(tr.half, s), a = (f.l0 == null ? -0.94 : f.l0) * half, b = (f.l1 == null ? 0.94 : f.l1) * half; for (let i = 0; i < 14; i++) { const lat = a + (b - a) * (i + 0.5) / 14, p = tr.at(s, lat); box(i % 2 ? "#e8b820" : "#23252b", p.x, p.y + 0.01, p.z, (b - a) / 14, 0.05, 0.4, p.dir); } }
     { const half = tr.lerpAt(tr.half, 0); for (let j = 0; j < 2; j++) for (let i = -8; i < 8; i++) { const p = tr.at(j * 0.55, (i + 0.5) / 8 * half); box((i + j) % 2 ? "#f4f4f0" : "#1d1f24", p.x, p.y + 0.012, p.z, half / 8, 0.03, 0.55, p.dir); }
       // スタートの門
       const w = half + tr.runoff + 0.5, p = tr.at(0.3, 0), g = group(p.x, p.y, p.z, p.dir); for (const s of [-1, 1]) { g("#30343d", s * w, 2.6, 0, 0.5, 5.2, 0.5); g("#d2302c", s * w, 0.4, 0, 0.9, 0.8, 0.9); } g("#c42a30", 0, 5, 0, w * 2 + 0.6, 1.3, 0.55); for (let i = -9; i <= 9; i++) g(i % 2 ? "#f4f4f0" : "#1d1f24", i * w / 9.4, 4.25, 0, w / 9.4, 0.32, 0.6); for (let i = -2; i <= 2; i++) g(i === 2 ? "#38d060" : "#ffcf40", i * 0.9, 5.05, 0.3, 0.5, 0.5, 0.1); }
@@ -132,7 +136,7 @@
     // 置き場所：コース上の点 s の外側（左右 sd）へ off 離す。ほかの道に近すぎたら置かない
     const beside = (s, sd, off) => { const lat = sd * (tr.lerpAt(tr.half, s) + tr.runoff + off), p = tr.at(s, lat), [b, d] = nearest(p.x, p.z); p.free = d - tr.half[b] - tr.runoff; p.y = landY(p.x, p.z); return p; };
     // 固定カメラ（+z 側の上から見る）で、高さ H・半幅 w の物が道を隠さないか
-    const clear = (x, z, H, w) => { for (let i = 0; i < tr.N; i++) { const e = tr.half[i] + tr.runoff, dx = Math.abs(tr.x[i] - x), dz = z - tr.z[i]; if (dx < w + e && dz > -e && dz - w - e * Math.sqrt(Math.max(0, 1 - (Math.max(0, dx - w) / e) ** 2)) < H * 0.84) return false; } return true; };
+    const clear = (x, z, H, w) => { for (let i = 0; i < tr.N; i++) { const e = tr.half[i] + tr.runoff, dx = Math.abs(tr.x[i] - x), dz = z - tr.z[i]; if (dx < w + e && dz > -e && dz - w - e * Math.sqrt(Math.max(0, 1 - (Math.max(0, dx - w) / e) ** 2)) < H * (V.el ? 1 / Math.tan(V.el) : 0.84)) return false; } return true; };
     // 会場の音：場所のある音（sound）と、その場で起きた音（cue）。鳴らすのは core/raceSound.js
     const sounds = [], cues = [];
     const kit = { sound: (k, x, z, r, v) => sounds.push({ k, x, z, r, v }), sea: (line) => sounds.push({ k: "wave", line, r: 62 }), cue: (n, v) => { if (cues.length < 8) cues.push([n, v]); }, T, tr, V, root, r, box, group, person, beside, clear, nearest, landY, hills, noise, tick, geo, C, D, SH, x0, x1, z0, z1, lit };

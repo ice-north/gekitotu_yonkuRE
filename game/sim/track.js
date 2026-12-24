@@ -33,10 +33,15 @@
     // 仕掛け：始まりの道のり s0 を求めておく
     // 逆走では、点の番号も後ろから数える
     this.sAt = (at) => { if (def.rev) at = (n * 2 - 1 - at) % n; let b = 0, md = 1e9; for (let i = 0; i < N; i++) { const d = Math.abs(this.cp[i] - at); if (d < md) { md = d; b = i; } } return b * ds; };
-    this.features = (def.features || []).map(f => { const l = f.type === "table" ? f.up + f.flat + f.down : f.type === "kicker" ? f.up : f.len, s = this.sAt(f.at); return Object.assign({}, f, { s0: def.rev ? (s - l + len) % len : s, len: l }); });
+    // 川：通り道をなめらかにして、道と出会う場所を順に求める（逆走でも同じ川を指す）
+    if (def.river) { const Q = def.river.pts, m = Q.length, R = this.river = []; for (let i = 0; i < m - 1; i++) for (let k = 0; k < 16; k++) { const t = k / 16, q = [-1, 0, 1, 2].map(o => Q[Math.max(0, Math.min(m - 1, i + o))]); R.push([cr(q[0][0], q[1][0], q[2][0], q[3][0], t) * k0, cr(q[0][1], q[1][1], q[2][1], q[3][1], t) * k0]); } this.riverW = def.river.w * k0; }
+    this.riverD = (x, z) => { let md = 1e9; const R = this.river; for (let i = 0; i < R.length - 1; i++) { const a = R[i], b = R[i + 1], ux = b[0] - a[0], uz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * ux + (z - a[1]) * uz) / (ux * ux + uz * uz))); md = Math.min(md, Math.hypot(x - a[0] - ux * t, z - a[1] - uz * t)); } return md; };
+    const wet = []; if (def.river) { let on = false, best = 0, bd = 9; for (let i = 0; i < N; i++) { const d = this.riverD(this.x[i], this.z[i]); if (d < 3) { if (!on || d < bd) { best = i; bd = d; } on = true; } else if (on) { wet.push(best * ds); on = false; } } if (def.rev) wet.reverse(); }
+    this.features = (def.features || []).map(f => { if (f.river) { const l = f.up + f.span + f.down; return Object.assign({}, f, { s0: (wet[f.river - 1] - l / 2 + len) % len, len: l }); } const l = f.type === "table" ? f.up + f.flat + f.down : f.type === "kicker" ? f.up : f.type === "gap" ? f.up + f.span + f.down : f.len, s = this.sAt(f.at); return Object.assign({}, f, { s0: def.rev ? (s - l + len) % len : s, len: l }); });
     const of = (...t) => this.features.filter(f => t.includes(f.type));
-    this.shapes = of("table", "kicker", "bumps"); this.surfs = of("surf"); this.isles = of("isle"); this.pads = of("pad"); this.winds = of("wind"); this.bowls = of("bowl");
+    this.shapes = of("table", "kicker", "bumps", "gap"); this.gaps = of("gap"); this.tilts = of("tilt"); this.surfs = of("surf"); this.isles = of("isle"); this.pads = of("pad"); this.winds = of("wind"); this.bowls = of("bowl");
     for (const f of this.isles) f.c = f.lat || 0;
+    for (const f of this.tilts) { let k = 0; for (let d = 0; d < f.len; d += 2) k += this.curv[I(Math.round((f.s0 + d) / ds))]; f.sd = Math.sign(k) || 1; }      // 傾いたカーブ：どちらが内側か
     // 橋：下をほかの道が通る区間（前後に少し広げる）
     this.over = new Uint8Array(N); this.cross = [];
     for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
@@ -59,15 +64,23 @@
     // カーブの外側は土手（バンク）になる。bowl（すり鉢）ではもっと高い
     const out = -Math.sign(k) * lat / half, b = Math.min(1, Math.abs(k) * 14);
     if (out > 0) { let m = this.def.bank == null ? 0.75 : this.def.bank; for (const f of this.bowls) { const d = this.into(f, s); if (d >= 0) m += (f.k || 1.4) * smooth(Math.min(d, f.len - d) / 5); } y += b * m * Math.min(1.4, out) ** 2; }
+    // 傾いたカーブ（オーバル）：内側のはしは低いまま、外側へ向かってまっすぐ高くなる
+    for (const f of this.tilts) { const d = this.into(f, s); if (d >= 0) y += f.h * smooth(Math.min(d, f.len - d) / 18) * Math.max(0, Math.min(1.25, -f.sd * lat / half) + 1) / 2; }
     const edge = Math.abs(lat) / (half + this.runoff * 0.5), side = 1 - smooth((edge - 0.86) / 0.2);   // 仕掛けは道のはしで低くなる
     for (const f of this.shapes) {
       const d = this.into(f, s); if (d < 0) continue; const w = f.l0 == null ? side : Math.min(side, band(f, lat, half));
       if (f.type === "table") y += w * f.h * (d < f.up ? (d / f.up) ** 1.35 : d < f.up + f.flat ? 1 : 1 - smooth((d - f.up - f.flat) / f.down));
+      // 川：踏み切り台、川の上（板はない。車の計算では gapAt で落ちる）、着地の坂
+      else if (f.type === "gap") y += w * f.h * (d < f.up ? (d / f.up) ** 1.35 : d < f.up + f.span ? 1 - 0.3 * (d - f.up) / f.span : 0.7 * (1 - smooth((d - f.up - f.span) / f.down)));
       else if (f.type === "kicker") y += w * f.h * (d / f.up) ** 1.35;
       else y += (f.l0 == null ? 1 : w) * f.h * 0.5 * (1 - Math.cos(d / f.wave * Math.PI * 2)) * Math.min(1, d, f.len - d);
     }
     return y;
   };
+  // 川の上なら、その仕掛け。道がないので、飛んでいなければ落ちる
+  T.gapAt = function (s) { for (const f of this.gaps) { const d = this.into(f, s); if (d > f.up && d < f.up + f.span) return f; } return null; };
+  // 傾いたカーブの、横の傾き（0〜）
+  T.tiltAt = function (s) { for (const f of this.tilts) { const d = this.into(f, s); if (d >= 0) return f.h * smooth(Math.min(d, f.len - d) / 18) / (2 * this.lerpAt(this.half, s)); } return 0; };
   T.surface = function (s, lat) {
     const half = this.lerpAt(this.half, s); if (Math.abs(lat) > half) return this.def.edge || "grass";
     for (const f of this.surfs) if (this.into(f, s) >= 0 && (f.l0 == null || (lat >= f.l0 * half && lat <= f.l1 * half))) return f.to;

@@ -9,6 +9,7 @@
     if (k === "car") {
       const q = e[2], my = c === me; if (q === "takeoff") { if (my && c.speed > 6 && c.vy > 2) se("jump", 0.9); } else if (q === "pad") se("pad", far); else if (q === "drift") { if (my) se("brake"); } else if (q === "driftEnd") { if (my && c.driftLen > 9) se("charge"); }
       else if (q[0] === "hop") { if (my) se("land", 0.5); } else if (q[0] === "skid") { if (my) se("brake"); } else if (q[0] === "bog") { if (my) se("wall", 0.4); } else if (q[0] === "wheelie") { if (my) se("jump", 0.6); }
+      else if (q[0] === "splash") { if (my) S.se("splash", 1); else se("splash", far * 0.8); } else if (q === "refloat") { if (my) S.se("respawn"); }
       else if (q[0] === "land") { const p = Math.min(1.2, q[1] / 9); if (q[1] > 4.2 && (my || p * far > 0.3) && once(my ? "land" : "land2", my ? 0.3 : 0.7, T)) se("land", p * far); }
       else if (q[0] === "wall") { if (q[1] > H + 0.6 && (my || q[1] * far > 2.5) && once(my ? "wall" : "wall2", my ? 0.4 : 0.9, T)) se("wall", Math.min(1.1, 0.25 + q[1] * 0.08) * far); if (my) grind = Math.max(grind, 0.12); }
     }
@@ -32,7 +33,7 @@
   // 会場の音：近い物ほど大きく。world.sounds＝[{ k: 種類, x, z, r: 届く距離 }]、world.cues＝いま起きたこと
   function venue(dt, race, me, world) {
     if (!world) return; const L = {}, near = {}; for (const q of world.sounds) { const d = q.line ? Math.max(0, q.line(me.x, me.z)) : Math.hypot(q.x - me.x, q.z - me.z), v = (q.v || 1) * Math.pow(Math.max(0, 1 - d / q.r), 1.4); if (v > (near[q.k] || 0)) near[q.k] = v; }
-    for (const k of ["wave", "wind", "motor", "fan"]) L[k] = near[k] || 0; L.wind = Math.min(1, Math.max(L.wind, world.V.wind || 0)); const w = race.tr.windAt && race.tr.windAt(me.loc.s); if (w) L.wind = Math.min(1, L.wind + w[2] * 0.8); L.rain = world.V.rain || 0; { const p = me.surf === "puddle" && me.ground; if (p && !wetIn && me.speed > 5) S.se("splash", Math.min(1, 0.3 + me.speed / 22)); wetIn = p; } S.amb(L);
+    if (race.tr.river) { const v = Math.max(0, 1 - race.tr.riverD(me.x, me.z) / 34); near.wave = Math.max(near.wave || 0, v * 0.8); } for (const k of ["wave", "wind", "motor", "fan"]) L[k] = near[k] || 0; L.wind = Math.min(1, Math.max(L.wind, world.V.wind || 0)); const w = race.tr.windAt && race.tr.windAt(me.loc.s); if (w) L.wind = Math.min(1, L.wind + w[2] * 0.8); L.rain = world.V.rain || 0; { const p = me.surf === "puddle" && me.ground; if (p && !wetIn && me.speed > 5) S.se("splash", Math.min(1, 0.3 + me.speed / 22)); wetIn = p; } S.amb(L);
     for (const q of world.cues) S.se(q[0], q[1]); world.cues.length = 0;
     bt -= dt; if (bt <= 0) { bt += 0.21; beat = (beat + 1) % 32; if (near.taiko) { if ("x..x..x.x..x.xx."[beat % 16] === "x") S.se("taiko", near.taiko * 0.8); else if (beat % 4 === 2) S.se("rim", near.taiko * 0.6); } if (near.backup && beat % 8 < 1) S.se("backup", near.backup); if (near.tick && beat % 5 === 0) S.se("tick", near.tick); if (bt < -1) bt = 0; }
     const b = me.ctl && me.ctl.brk > 0.6 && me.speed > 8 && me.ground && !me.drift; if (b && !brk) S.se("brake", 0.8); brk = !!b;

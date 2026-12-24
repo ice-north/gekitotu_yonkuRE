@@ -7,6 +7,8 @@
 //     table  … 台形ジャンプ（up/flat/down の長さ、h の高さ）   kicker … 踏み切り台（up, h）
 //     bumps  … 波板（len, h, wave）      surf … 路面を変える（len, to）      pad … 加速パネル（len）
 //     isle   … 分岐の島（len, w＝半幅, lat＝中心, short＝近道の側 -1左/1右）
+//     tilt   … 傾いたカーブ（len, h＝外側の高さ）    gap … 川（up, span＝川幅, down, h）。river＝何番目に川と出会う所か
+//     steep（コースの指定）… 坂の効きの強さ      river … 川の通り道 { w, pts }
 //     bowl   … すり鉢カーブ（len, k）    wind … 横風（len, x, z）
 (function (G) {
   G.COURSES3D = [{
@@ -217,6 +219,38 @@
       { type: "table", at: 1.25, up: 5, flat: 4, down: 6.6, h: 1.5 }, { type: "surf", at: 3.4, len: 44, to: "sand" }, { type: "pad", at: 6.2, len: 3, l0: -0.4, l1: 0.4 }, { type: "surf", at: 10.6, len: 100, to: "wood" },
       { type: "table", at: 11.7, up: 5.4, flat: 7, down: 8, h: 2 }, { type: "kicker", at: 21.2, up: 4.6, h: 1.1 },
     ],
+  }, {
+    id: "hill1", start: 24, name: "峠ごえ", tip: "長い大登坂と、一気の大下り。重い車は登りで苦しく、下りで速い", venue: "mountain", steep: 2.1, signs: [[3.0, "登り坂", "アクセル全開", "#b8652c"], [6.6, "峠", "標高22", "#3a6b3a"], [10.4, "急な下り坂", "飛ばしすぎ注意", "#b83028"]], laps: 3, surf: "dirt", edge: "grass", runoff: 1.6, scale: 1.1, bank: 0.7,
+    pts: [
+      [-46, 67, 0, 10], [-6, 68, 0, 10], [38, 65, 0, 10], [68, 48, 0.6, 10.6], [76, 16, 6, 11.8], [74, -14, 16, 11.8], [62, -42, 21, 11], [36, -54, 22, 9.8], [12, -44, 22, 9.6], [-12, -50, 22, 9.8], [-42, -58, 21.4, 10],
+      [-70, -46, 17, 10], [-80, -16, 7, 10], [-72, 12, 0.6, 10], [-48, 18, 0, 9.6], [-28, 2, 0.6, 9.4], [-8, -8, 1.6, 9.4], [18, -8, 2, 9.4], [36, 8, 1, 9.4], [24, 28, 0.2, 9.4], [-8, 32, 0, 9.4], [-42, 35, 0, 9.4], [-70, 38, 0, 9.6], [-74, 58, 0, 9.8],
+    ],
+    crates: [{ at: 1.2, n: 4 }, { at: 7.4, n: 3 }, { at: 13.6, n: 4 }, { at: 19.7, n: 3 }],
+    props: [{ at: 8.6, n: 5, gap: 3, lat: -0.82, kind: "can" }, { at: 16.6, n: 5, gap: 3, lat: 0.8, kind: "can" }],
+    features: [{ type: "kicker", at: 9.7, up: 4.6, h: 1.0 }, { type: "bumps", at: 14.6, len: 14, h: 0.14, wave: 2.6 }, { type: "pad", at: 3.1, len: 3, l0: -0.4, l1: 0.4 }],
+  }, {
+    id: "river1", start: 20, name: "渓流ジャンプ", tip: "川を4回飛び越える。スピードが足りないとドボン", venue: "mountain", river: { w: 8, pts: [[6, -140], [-6, -90], [4, -52], [-4, -18], [5, 16], [-3, 50], [6, 90], [-4, 140]] }, laps: 3, surf: "dirt", edge: "grass", runoff: 1.6, scale: 1, bank: 0.7,
+    pts: [
+      [-66, 50, 0, 10], [-30, 51, 0, 10], [2, 51, 0, 10], [34, 50, 0, 10], [60, 45, 0, 9.6], [64, 26, 0.4, 9.4], [44, 17, 0.6, 9.4], [22, 16, 0.4, 9.4], [-14, 15, 0, 9.4], [-42, 13, 0.6, 9.4], [-56, 0, 1, 9.4], [-44, -15, 0.8, 9.4],
+      [-20, -18, 0.3, 9.4], [16, -19, 0, 9.4], [46, -21, 0.6, 9.4], [62, -36, 1, 9.4], [48, -52, 0.8, 9.6], [22, -54, 0.4, 9.8], [-18, -55, 0, 9.8], [-52, -56, 0.6, 9.8], [-82, -46, 1, 9.8], [-90, -14, 0.8, 9.8], [-90, 22, 0.4, 9.8], [-86, 43, 0, 9.8],
+    ],
+    crates: [{ at: 0.9, n: 4 }, { at: 9, n: 3 }, { at: 14, n: 3 }, { at: 21.4, n: 4 }],
+    props: [{ at: 20.8, n: 5, gap: 3, lat: 0.8, kind: "can" }],
+    features: [{ type: "gap", river: 1, up: 6.5, span: 9, down: 6.5, h: 1.6 }, { type: "gap", river: 2, up: 6, span: 8, down: 6, h: 1.6 }, { type: "gap", river: 3, up: 6, span: 8, down: 6, h: 1.6 }, { type: "gap", river: 4, up: 7, span: 11, down: 7, h: 1.9 }, { type: "pad", at: 17.05, len: 3, l0: -0.6, l1: 0.6 }, { type: "bumps", at: 21.9, len: 14, h: 0.13, wave: 2.5 }],
+  }, {
+    id: "oval1", start: 60, name: "サンダーオーバル", tip: "大きく傾いたカーブを全開で。外側の高い所は遠回りだが、電池がたまり、加速パネルもある", venue: "stadium", laps: 3, fast: 1, surf: "asphalt", edge: "asphalt", runoff: 1.1, scale: 1.18, bank: 0,
+    pts: [
+      [-84, 52, 0, 14.5], [-40, 54, 0, 14.5], [0, 54, 0, 14.5], [40, 54, 0, 14.5], [82, 52, 0, 14.5], [107, 35, 0, 14.5], [105, 8, 0, 14.5], [80, -8, 0, 14.5], [46, -20, 0, 14.5], [22, -40, 0, 14.5], [0, -48, 0, 14.5], [-22, -40, 0, 14.5], [-46, -20, 0, 14.5], [-80, -8, 0, 14.5], [-105, 8, 0, 14.5], [-107, 35, 0, 14.5],
+    ],
+    crates: [{ at: 2.6, n: 5 }, { at: 7.6, n: 4 }, { at: 12.4, n: 4 }],
+    features: [{ type: "tilt", at: 3.75, len: 116, h: 6 }, { type: "tilt", at: 8.6, len: 84, h: 5 }, { type: "tilt", at: 13.1, len: 116, h: 6 }, { type: "pad", at: 5.2, len: 4, l0: 0.42, l1: 0.94, t: 1.8 }, { type: "pad", at: 9.8, len: 4, l0: 0.42, l1: 0.94, t: 1.8 }, { type: "pad", at: 14.6, len: 4, l0: 0.42, l1: 0.94, t: 1.8 }],
+  }, {
+    id: "oval2", start: 14, name: "エイトバンク", tip: "傾いた輪が2つ、立体交差でつながる8の字。高い所で電池がたまる", venue: "stadium", laps: 3, fast: 1, surf: "asphalt", edge: "asphalt", runoff: 1.1, scale: 1.3, bank: 0,
+    pts: [
+      [-20, 13, 0, 12], [0, 0, 0, 12], [20, -13, 0, 12], [44, -28, 0, 12.4], [70, -30, 0, 12.6], [88, -12, 0, 12.6], [88, 12, 0.4, 12.6], [70, 30, 1.6, 12.6], [44, 28, 3.4, 12.4], [20, 13, 5, 12], [0, 0, 5.4, 12], [-20, -13, 5, 12], [-44, -28, 3.4, 12.4], [-70, -30, 1.6, 12.6], [-88, -12, 0.4, 12.6], [-88, 12, 0, 12.6], [-70, 30, 0, 12.6], [-44, 28, 0, 12.4],
+    ],
+    crates: [{ at: 2, n: 4 }, { at: 8.4, n: 4 }, { at: 11.6, n: 4 }],
+    features: [{ type: "tilt", at: 2.7, len: 150, h: 5.4 }, { type: "tilt", at: 11.7, len: 150, h: 5.4 }, { type: "pad", at: 5, len: 4, l0: -0.94, l1: -0.42, t: 1.8 }, { type: "pad", at: 14, len: 4, l0: 0.42, l1: 0.94, t: 1.8 }],
   }];
   // 左右（x）か上下（z）に反転したコース。走る向きと曲がる向きが変わるので、左右の指定も入れ替える
   G.mirrorCourse = function (d, axis) {
@@ -233,13 +267,13 @@
   //   コースの名前のうしろに ~rain ~fog ~day ~dusk ~night を付けて指定する（例 beach2_r~rain~night）。指定がなければ、その会場のいつもの天気と時間
   //   雨は路面がすべり、水たまりができる（雪の広場では吹雪）。霧と時間は見え方だけ。室内では天気は変わらない
   G.WX_JP = { rain: "雨", fog: "霧", snow: "ふぶき" }; G.TM_JP = { day: "昼", dusk: "夕方", night: "夜" };
-  G.VENUE_TIME = { garden: "day", gym: "night", beach: "dusk", snow: "day", room: "day", site: "dusk", roof: "night", festival: "night" }; G.INDOOR = { gym: 1, room: 1 };
+  G.VENUE_TIME = { garden: "day", gym: "night", beach: "dusk", snow: "day", room: "day", site: "dusk", roof: "night", festival: "night", mountain: "day", stadium: "dusk" }; G.INDOOR = { gym: 1, room: 1 };
   const skies = {}; G.withSky = function (d, wx, tm) {
     if (G.INDOOR[d.venue] || !G.WX_JP[wx]) wx = ""; if (tm === G.VENUE_TIME[d.venue] || !G.TM_JP[tm]) tm = ""; if (!wx && !tm) return d; if (d.venue === "snow" && wx === "rain") wx = "snow";
     const full = d.id + (wx ? "~" + wx : "") + (tm ? "~" + tm : ""); if (skies[full]) return skies[full]; const o = Object.assign({}, d, { full, base: d.base || d.id, wx, tm, name: d.name + "（" + [G.WX_JP[wx], G.TM_JP[tm]].filter(Boolean).join("・") + "）" });
     if (wx === "rain" || wx === "snow") o.id = d.id + "~" + wx;      // 路面が変わるので、記録は別に残す
     if (wx === "rain") {      // 水たまり：ジャンプ・分岐・加速パネル・スタートの近くをさけて、道の片側に
-      let sd = 17; for (const c of d.base || d.id) sd = (sd * 31 + c.charCodeAt(0)) % 9973; const r = () => (sd = (sd * 16807 + 11) % 2147483647) / 2147483647, n = d.pts.length, no = (d.features || []).filter(f => /table|kicker|isle|pad|bumps/.test(f.type) || f.type === "surf" && f.to !== "dirt" && f.to !== "steel" && f.to !== "stone"), add = [];
+      let sd = 17; for (const c of d.base || d.id) sd = (sd * 31 + c.charCodeAt(0)) % 9973; const r = () => (sd = (sd * 16807 + 11) % 2147483647) / 2147483647, n = d.pts.length, no = (d.features || []).filter(f => /table|kicker|isle|pad|bumps|gap|tilt/.test(f.type) || f.type === "surf" && f.to !== "dirt" && f.to !== "steel" && f.to !== "stone"), add = [];
       for (let k = 0; k < 80 && add.length < 7; k++) { const at = 1.6 + r() * (n - 3); if (no.some(f => at > f.at - 0.45 && at < f.at + 0.9) || add.some(f => Math.abs(f.at - at) < 1.1)) continue; const w = 0.55 + r() * 0.35, l = r() < 0.5 ? -0.95 : 0.95 - w; add.push({ type: "surf", at, len: 6 + r() * 6, to: "puddle", l0: l, l1: l + w }); }
       o.features = (d.features || []).concat(add);
     }

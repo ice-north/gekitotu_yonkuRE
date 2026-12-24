@@ -59,7 +59,7 @@
     const p = view.root.position, ty = Math.max(tr.height(s, me.loc.lat), p.y - 1.2) * 0.8 + p.y * 0.2;
     if (!focusOK) focus.y = ty; focus.y += (ty - focus.y) * Math.min(1, 4 * dt);
     near1 += ((me.cl ? 1 : 0) - near1) * Math.min(1, 2.6 * dt); fly += ((!me.ground && me.air > 0.12 && me.dead <= 0 ? 1 : 0) - fly) * Math.min(1, 4 * dt); kick *= Math.exp(-9 * dt); if (me.cl) shake = Math.max(shake, 0.055 + Math.abs(me.cl.p) * 0.05 + (me.cl.pin ? 0.1 : 0));
-    const el = (fixed ? 0.88 : 0.7) - fly * 0.09, d = (fixed ? 35 + zoom * 0.75 : 15.5 + zoom * 1.2) * cfg.dist * (1 - near1 * 0.11 + fly * 0.07), side = fixed ? 0 : 0.4, c = [Math.sin(camYaw + side), Math.cos(camYaw + side)]; shake *= Math.exp(-7 * dt); const j = () => (Math.random() - 0.5) * shake;
+    const el = (fixed ? V.el || 0.88 : 0.7) - fly * 0.09, d = (fixed ? 35 + zoom * 0.75 : 15.5 + zoom * 1.2) * cfg.dist * (1 - near1 * 0.11 + fly * 0.07), side = fixed ? 0 : 0.4, c = [Math.sin(camYaw + side), Math.cos(camYaw + side)]; shake *= Math.exp(-7 * dt); const j = () => (Math.random() - 0.5) * shake;
     // 先読み：車から見た、コースの約1秒先の地点へ画面の中心を寄せる。カーブの手前で、曲がった先が見える
     const go = Math.max(0, me.vx * tr.lerpAt(tr.tx, s) + me.vz * tr.lerpAt(tr.tz, s)), D = Math.min(30, go * 1.05), q = tr.at(s + D, me.loc.lat * 0.4), on = (me.dead > 0 ? 0 : me.fin ? 0.5 : 1) * Math.min(1, go / 5), ax = (q.x - p.x) * on, az = (q.z - p.z) * on;
     let f = ax * c[0] + az * c[1], sd = ax * c[1] - az * c[0]; f *= f < 0 ? 0.95 : 0.6; sd *= 0.68;      // f=画面の奥 sd=横。手前は見える範囲がせまいので多めに寄せる
@@ -91,6 +91,8 @@
     else if (e[0] === "bog") { fx.burst(c.x, c.y, c.z, 12, k, 0.9); if (mine) { I3.rumble(0.3, 300); why("bog", "足をとられた！", "タイヤか重さが合っていない"); } }
     else if (e[0] === "skid") { for (let i = 0; i < 12; i++) fx.puff(c.x, c.y + 0.15, c.z, c.vx * 0.25 + (Math.random() - 0.5) * 5, 0.7, c.vz * 0.25 + (Math.random() - 0.5) * 5, 0.4, 1, 0.45, "#e4f0f8", 0.5); if (mine) { shake = Math.max(shake, 0.2); I3.rumble(0.4, 200); why("skid", "ズルッ！", "飛ばしすぎ。タイヤも見直そう"); } }
     else if (e[0] === "wheelie") { fx.burst(c.x, c.y, c.z, 8, k, 0.8); if (mine) why("whee", "前輪が浮いた！", "前が軽すぎる"); }
+    else if (e[0] === "splash") { for (let i = 0; i < 34; i++) { const a = Math.random() * 6.28, q = 1 + Math.random() * 4; fx.puff(c.x, c.y + 0.3, c.z, Math.cos(a) * q, 4 + Math.random() * 7, Math.sin(a) * q, 0.34, 0.5, 0.7, i % 3 ? "#d8f0fa" : "#8fd0e8", 0.85, 9); } rv.ring(c.x, c.y + 0.25, c.z, 5, "#e6f7ff", 0.8); rv.ring(c.x, c.y + 0.25, c.z, 3, "#ffffff", 0.5); v.hit(9); if (mine) { shake = Math.max(shake, 0.6); jump.on = 0; I3.rumble(0.9, 300); say("ドボン！", 3); } }
+    else if (e === "refloat") { rv.ring(c.x, c.y, c.z, 2, "#8fe3ff", 0.5); if (mine) say("岸にもどった", 0); }
     else if (e === "pad") { if (mine) I3.rumble(0.4, 160); for (let i = 0; i < 10; i++) fx.puff(c.x, c.y + 0.2, c.z, c.vx * 0.2 + (Math.random() - 0.5) * 6, 1 + Math.random() * 2, c.vz * 0.2 + (Math.random() - 0.5) * 6, 0.16, -0.2, 0.3, "#59d8ff", 1, 4); if (mine) say("加速パネル！", 1); }
     else if (e[0] === "wall") { const L = c.loc, n = [-L.tz * e[2], L.tx * e[2]]; fx.sparks(c.x + n[0] * 0.5, c.y, c.z + n[1] * 0.5, Math.min(12, 3 + e[1])); v.b.vr += e[2] * e[1] * 0.25; if (mine) shake = Math.max(shake, Math.min(0.55, e[1] * 0.05)); }
     else if (e === "driftEnd" && mine && c.driftLen > 9) say((c.driftLen > 28 ? "スーパードリフト！ +" : "ドリフト +") + Math.round(c.driftLen), c.driftLen > 28 ? 2 : 0);
@@ -197,7 +199,7 @@
   }
   let listT = 0, key = "";
   function hud(dt) {
-    $("spd").textContent = Math.round(me.dead > 0 ? 0 : me.speed * 3.4); $("bat").style.width = me.battery + "%"; $("batbox").className = me.boosting ? "use" : me.drift || me.draft > 0.3 ? "charge" : ""; $("hp").style.width = Math.max(0, me.hp) + "%"; $("hp").className = me.hp < 32 ? "low" : "";
+    $("spd").textContent = Math.round(me.dead > 0 ? 0 : me.speed * 3.4); $("bat").style.width = me.battery + "%"; $("batbox").className = me.boosting ? "use" : me.drift || me.high || me.draft > 0.3 ? "charge" : ""; $("hp").style.width = Math.max(0, me.hp) + "%"; $("hp").className = me.hp < 32 ? "low" : "";
     $("lapt").textContent = fmt(Math.max(0, me.fin || race.t)); $("lapk").textContent = mode === "ko" ? "撃破 " : "周 "; $("lapn").textContent = mode === "ko" ? me.kos : mode === "solo" ? me.laps.length + 1 : `${Math.min(race.laps, Math.max(1, me.laps.length + 1))}/${race.laps}`; if (mode === "ko") $("lapt").textContent = "残り " + fmt(Math.max(0.001, race.ko - Math.max(0, race.t))); else if (mode === "time" && me.best) $("lapt").textContent += "　最速 " + fmt(me.best); $("rank").textContent = me.rank + 1; $("rk").style.visibility = RACING[mode] ? "" : "hidden"; $("lapt").className = mode === "ko" && race.ko - race.t < 10 ? "hot" : "";
     if (ghost && $("gap")) { const w = race.t > 0 && !me.fin ? G.ghost.when(ghost.data, me.prog) : null, d = w == null ? null : race.t - w; $("gap").textContent = d == null ? "" : `　${d < 0 ? "−" : "＋"}${Math.abs(d).toFixed(2)}`; $("gap").className = d < 0 ? "fast" : "slow"; }
     const it = me.item && G.ITEMS3[me.item], ks = it ? me.item : ""; if (ks !== key) { key = ks; $("item").className = it ? "on" : ""; $("item").style.setProperty("--c", it ? it.c : ""); $("itn").textContent = it ? it.jp : "アイテムなし"; $("itd").textContent = it ? it.d : ""; }
