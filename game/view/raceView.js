@@ -31,6 +31,7 @@
     const ringMat = (c) => new T.MeshBasicMaterial({ color: c, transparent: true, depthWrite: false, side: T.DoubleSide });
     const drop = (g) => { root.remove(g); g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); };
     const V = {
+      veil: -1,      // 運転席から見ている車：盾と点滅で前をふさがない
       set(race) { for (const g of [...props, ...crates, ...traps.values(), ...shots.values(), ...shields]) drop(g); for (const q of rings) { drop(q.m); q.m.material.dispose(); } rings = []; traps.clear(); shots.clear(); R = race; props = race.props.map(o => { const g = new T.Group(); PROP[o.kind](g); g.position.set(o.x, o.y, o.z); g.rotation.y = o.dir; root.add(g); return g; }); crates = race.crates.map(b => { const g = crateG(); g.position.set(b.x, b.y + 0.8, b.z); root.add(g); return g; }); shields = race.cars.map(() => { const g = shieldG(); g.visible = false; root.add(g); return g; }); },
       ring(x, y, z, r, c, life) { const m = new T.Mesh(new T.RingGeometry(0.9, 1, 48), ringMat(c)); m.rotation.x = -Math.PI / 2; m.position.set(x, y + 0.2, z); root.add(m); rings.push({ m, r, t: 0, life: life || 0.5 }); },
       debris(c, v, n, k) { const f = c.y + 0.4; for (let i = 0; i < n; i++) fx.stone(c.x + (Math.random() - 0.5) * 0.6, f, c.z + (Math.random() - 0.5) * 0.6, c.vx * 0.5 + (Math.random() - 0.5) * 9 * k, 3 + Math.random() * 6 * k, c.vz * 0.5 + (Math.random() - 0.5) * 9 * k, 0.09 + Math.random() * 0.13 * k, [v.main, v.main, "#26272b", "#b9bdc6"][i % 4], 1.4); },
@@ -48,8 +49,8 @@
         sync(R.traps, traps, screwsG, (g, o) => { g.position.set(o.x, o.y, o.z); g.visible = o.t > 3 || Math.floor(o.t * 8) % 2 === 0; });
         sync(R.shots, shots, bandG, (g, o) => { g.position.set(o.x, o.y, o.z); g.rotation.y = t * 22; g.rotation.z = Math.sin(t * 18) * 0.3; if (Math.random() < 0.7) fx.puff(o.x, o.y, o.z, 0, 0, 0, 0.3, -0.7, 0.3, "#ffb060", 0.7, 2); });
         R.cars.forEach((c, i) => {
-          const v = views[i], p = v.root.position, s = shields[i]; s.visible = c.shield > 0 && c.dead <= 0 && (c.shield > 1.5 || Math.floor(c.shield * 10) % 2 === 0); if (s.visible) { s.position.set(p.x, p.y + 0.42, p.z); s.rotation.y = t * 1.8; }
-          v.root.visible = c.dead <= 0 && !(c.inv > 0.5 && R.t > 1 && Math.floor(t * 14) % 2); if (c.dead > 0) return;
+          const v = views[i], p = v.root.position, s = shields[i]; s.visible = c.shield > 0 && c.dead <= 0 && V.veil !== i && (c.shield > 1.5 || Math.floor(c.shield * 10) % 2 === 0); if (s.visible) { s.position.set(p.x, p.y + 0.42, p.z); s.rotation.y = t * 1.8; }
+          v.root.visible = c.dead <= 0 && !(c.inv > 0.5 && R.t > 1 && V.veil !== i && Math.floor(t * 14) % 2); if (c.dead > 0) return;
           v.setStage(c.hp < 32 ? 2 : c.hp < 62 ? 1 : 0, c.scar > 0.22);
           if (c.hp < 32 && Math.random() < dt * 22) fx.puff(c.x - Math.sin(c.yaw) * 0.4, c.y + 0.5, c.z - Math.cos(c.yaw) * 0.4, c.vx * 0.3, 1.6, c.vz * 0.3, 0.32, 1.1, 0.7, "#2c2826", 0.5);
           if (c.jam > 0 && Math.random() < dt * 34) fx.puff(c.x + (Math.random() - 0.5) * 1.2, c.y + 0.8 + Math.random() * 0.5, c.z + (Math.random() - 0.5) * 1.2, c.vx, 0.4, c.vz, 0.17, -0.4, 0.25, Math.random() < 0.5 ? "#c07bff" : "#f4e8ff", 1, 3);

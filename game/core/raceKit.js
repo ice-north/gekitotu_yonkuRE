@@ -84,8 +84,8 @@
     const warm = (C) => { const l = Object.keys(MAKE); const go = () => { const n = l.shift(); if (!n || C !== ctx || C.state === "closed") return; if (!bank[n]) make(C, n); setTimeout(go, 12); }; go(); };
     const bind = (io) => { if (ctx !== io.C) { ctx = io.C; for (const n in bank) delete bank[n]; E = null; warm(ctx); } };
     return {
-      name, hit: s.hit, has: (n) => !!MAKE[n],
-      play(io, n, v, pan) { bind(io); const C = io.C, l = bank[n] || make(C, n); let k = Math.floor(Math.random() * l.length); if (l.length > 1 && k === last[n]) k = (k + 1) % l.length; last[n] = k; const q = C.createBufferSource(), g = C.createGain(); q.buffer = l[k]; q.playbackRate.value = 0.94 + Math.random() * 0.12; g.gain.value = v * 1.5; q.connect(g); if (C.createStereoPanner && pan) { const p = C.createStereoPanner(); p.pan.value = Math.max(-0.7, Math.min(0.7, pan)); g.connect(p); p.connect(io.bus); } else g.connect(io.bus); q.start(); },
+      name, rate: 1, hit: s.hit, has: (n) => !!MAKE[n],
+      play(io, n, v, pan) { bind(io); const C = io.C, l = bank[n] || make(C, n); let k = Math.floor(Math.random() * l.length); if (l.length > 1 && k === last[n]) k = (k + 1) % l.length; last[n] = k; const q = C.createBufferSource(), g = C.createGain(); q.buffer = l[k]; q.playbackRate.value = (0.94 + Math.random() * 0.12) * (this.rate || 1); g.gain.value = v * 1.5; q.connect(g); if (C.createStereoPanner && pan) { const p = C.createStereoPanner(); p.pan.value = Math.max(-0.7, Math.min(0.7, pan)); g.connect(p); p.connect(io.bus); } else g.connect(io.bus); q.start(); },
       // モーター・ギア・路面・すべり・こすれ・近くの相手。鳴り続ける音
       engine(io, q) {
         if (!io) { if (E) E.bus.gain.setTargetAtTime(0, ctx.currentTime, 0.05); return; } bind(io); const C = io.C, M = s.motor;
@@ -103,7 +103,7 @@
         if (V.punch) { if (q.thr && !E.thr) E.pu = V.punch; E.pu *= 0.955; } E.thr = !!q.thr;
         if (V.turbo) { const b = E.w; E.w += ((q.boost ? 1 : 0) - E.w) * (q.boost ? 0.035 : 0.2); if (!q.boost && E.bo && b > 0.25) E.psh = 1; E.bo = !!q.boost; E.psh *= 0.93; }      // 笛が立ち上がり、終わりに「プシュッ」
         S(E.wg.gain, V.turbo ? M.g * 0.27 * E.w : 0, 0.03); if (V.turbo) S(E.wh.frequency, 900 + 2300 * E.w, 0.03);
-        const f = (M.base * V.base + E.rpm * M.k * V.k) * (1 + E.j * 0.012) * (1 - E.pu * 0.12), load = q.thr ? 1 : 0.5; S(E.bus.gain, 1); S(E.o[0].frequency, f); S(E.o[1].frequency, f * V.beat); S(E.o[2].frequency, f * V.r[0]); S(E.o[3].frequency, f * V.r[1]); S(E.am.frequency, 18 + E.rpm * 1.6);
+        const f = (this.rate || 1) * (M.base * V.base + E.rpm * M.k * V.k) * (1 + E.j * 0.012) * (1 - E.pu * 0.12), load = q.thr ? 1 : 0.5; S(E.bus.gain, 1); S(E.o[0].frequency, f); S(E.o[1].frequency, f * V.beat); S(E.o[2].frequency, f * V.r[0]); S(E.o[3].frequency, f * V.r[1]); S(E.am.frequency, 18 + E.rpm * 1.6);
         S(E.lp.frequency, Math.min(9000, 380 + f * M.lp * V.lp * (0.55 + 0.45 * load) + (q.boost ? 900 : 0))); S(E.mix.gain, M.g * V.g * (0.45 + 0.55 * load) * (q.boost ? 1.2 : 1) * (1 + E.pu * 0.35)); S(E.air.b.frequency, E.psh > 0.05 ? 4200 : 1500 + f * 2.4); S(E.air.v.gain, M.hiss * V.hiss * 0.12 * Math.min(1, E.rpm / 14) * load + E.psh * 0.5 * s.gain);
         const hard = /asphalt|wood|concrete|steel|stone|carpet|tatami/.test(q.surf);
         // 走行音：地ひびき・粒・こすれ・継ぎ目・ブロック・びょう・水しぶき。速いほど大きく、浮いている間は消える

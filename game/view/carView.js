@@ -6,7 +6,7 @@
     const o = G.carMesh.create(id, color, 0, parts), S = 0.01, root = new THREE.Group(); root.rotation.order = "YXZ"; o.scale.setScalar(S); root.add(o); scene.add(root);
     const b = { r: 0, vr: 0, p: 0, vp: 0, h: 0, vh: 0 }, u = o.userData; let spin = 0, pv = 0, prev = null;
     return {
-      root, b, fx: {},
+      root, b, fx: {}, body: u.body,
       dispose() { scene.remove(root); u.off(); },
       snap(c) { prev = null; b.r = b.vr = b.p = b.vp = b.h = b.vh = 0; this.fx = {}; },
       save(c) { prev = [c.x, c.y, c.z, c.yaw, c.pitch, c.roll]; },

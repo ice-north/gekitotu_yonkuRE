@@ -13,6 +13,8 @@
     const wide = (y0, y1, z0, z1) => { let m = 0; for (let j = J(y0); j <= J(y1); j++) for (let l = L(z0); l <= L(z1); l++) for (let i = nx - 1; i > nx / 2; i--) if (at(i, j, l)) { m = Math.max(m, b.x0 + (i + 1) * v); break; } return m; };
     const ends = (y0, y1, X, s) => { for (let q = 0; q < nz; q++) { const l = s > 0 ? nz - 1 - q : q; for (let j = J(y0); j <= J(y1); j++) for (let i = I(-X); i <= I(X); i++) if (at(i, j, l)) return b.z0 + (l + (s > 0 ? 1 : 0)) * v; } return 0; };
     const A = { top, most, wide, front: ends(8, 26, 12, 1), rear: ends(8, 28, 12, -1), side: Math.max(18, Math.min(25, wide(12, 18, 8, 16))), hood: most(0, 8, 34, 46), roof: most(0, 9, -22, 16), deck: most(0, 8, -50, -38), tail: !!G.CAR_MODELS[id].tail }; let z = 0, m = 0; for (let q = -20; q < 16; q += v) { const y = Math.max(top(0, q), top(4, q)); if (y > m) { m = y; z = q; } } A.roofZ = z;
+    // 運転席の目：[高さ, 前後, 100mm先で下を向く量]。屋根の一番高い所より少し前の上から、鼻先を見おろす
+    { const ez = Math.min(24, z + 6); let y = 0; for (let q = ez - 3; q < 62; q += v) y = Math.max(y, most(0, 5, q, q) - (q - ez) * 0.12); A.eye = [Math.max(y, top(0, ez)) + 10, ez - 2, 22]; }
     return spots[id] = Object.assign(A, FIX[id] || {});
   }
   // ===== 動かない部品：1つのマス目に全部入れて、まとめて1つの形にする =====
