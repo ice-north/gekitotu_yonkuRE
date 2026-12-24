@@ -1,12 +1,12 @@
 // キャリアの試験：腕前の違う「人の代わり」が最初から決勝まで進む。node tools/test/career.cjs [腕前…]（省略すると3人を並列で）
 const cp = require("child_process"), R = __dirname + "/../../"; globalThis.GAME = {}; const G = globalThis.GAME;
 require("vm").runInThisContext(require("fs").readFileSync(R + "src/data/cars.js", "utf8")); for (const f of ["data/carInfo.js", "data/courses.js", "data/careerData.js", "data/drivers.js", "sim/track.js", "sim/car.js", "sim/setup.js", "sim/driver.js", "sim/race.js", "core/career.js"]) require(R + "game/" + f);
-const P = { "初心者": [0.8, 0], "ふつう": [0.88, 0.02], "上手い": [0.97, 0.06], "強化なし": [0.88, 0.02] }, C = G.career, who = process.argv[2];
+const pilot = require("./pilot.cjs"), P = { "初心者": [0.8, 0], "ふつう": [0.88, 0.02], "上手い": [0.97, 0.06], "強化なし": [0.88, 0.02] }, C = G.career, who = process.argv[2];
 if (!who) { let n = 0; for (const k in P) { n++; cp.execFile("node", [__filename, k], (e, o) => { process.stdout.write(o); if (e) process.exitCode = 1; }); } return; }
-const trs = {}, tr = (id) => trs[id] || (trs[id] = new G.Track3(G.courseOf(id))), [sk, tk] = P[who]; let bad = 0; const ng = (c, m) => { if (!c) { bad++; console.log("NG", m); } };
+const trs = {}, tr = (id) => trs[id] || (trs[id] = new G.Track3(G.courseOf(id))); let bad = 0; const ng = (c, m) => { if (!c) { bad++; console.log("NG", m); } };
 function run(o) {
-  const cars = o.rivals.slice(0, 3).concat([o.me], o.rivals.slice(3)), r = new G.Race3(Object.assign({ track: tr(o.course) }, o, { cars })), m = r.cars.find(c => c.human), t0 = r.tr; let q = {};
-  for (let t = 0; t < 120 * 210 && !m.fin; t++) { if (t % 6 === 0) { const a = G.autoDrive(m, t0, sk), c = r.cars.find(c => c !== m && c.dead <= 0 && Math.abs(c.prog - m.prog) < 1.2 && Math.abs(c.loc.lat - m.loc.lat) < 3); q = { steer: a.steer, thr: a.thr, brk: a.brk, boost: a.boost && m.battery > 35, tackle: !!c && m.battery > 30 && r.rnd() < tk * (o.ko ? 6 : 4), tackSteer: c ? Math.sign(c.loc.lat - m.loc.lat) : 0, item: !!m.item && r.rnd() < 0.03 }; } else q = Object.assign({}, q, { tackle: false, item: false }); r.step({ [m.id]: q }, 1 / 120); r.ev.length = 0; }
+  const cars = o.rivals.slice(0, 3).concat([o.me], o.rivals.slice(3)), r = new G.Race3(Object.assign({ track: tr(o.course) }, o, { cars })), m = r.cars.find(c => c.human), t0 = r.tr;
+  const drive = pilot.make(G, who === "強化なし" ? "ふつう" : who, o.seed); for (let t = 0; t < 120 * 260 && !m.fin; t++) { r.step({ [m.id]: drive(m, t0, r, o.ko) }, 1 / 120); r.ev.length = 0; }
   return r.results().find(x => x.human);
 }
 // 買い物：上手い人は、そのコースで速い部品（撃破数勝負では強い部品）を調べて選ぶ。ほかの人は、路面に合うタイヤと、好みで決めた部品をためていく

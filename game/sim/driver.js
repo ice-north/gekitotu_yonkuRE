@@ -98,10 +98,12 @@
     if (T.wide && !nearIsle && Math.abs(bend) > 0.018) off += cl(-Math.sign(bend) * half * (tr.tilts.length && tr.tiltAt(L.s + 6) > 0.1 ? 0.62 : 0.3) - line, -5, 5) * T.wide * 0.8;
     for (const h of race.traps) { let d = h.prog0 - (c.prog % tr.len + tr.len) % tr.len; if (d < 0) d += tr.len; if (d < 12 && Math.abs(h.lat - (line + off)) < 1.6 && h.lat !== undefined) off += h.lat > line + off ? -1.8 : 1.8; }
     if (!c.item) for (const b of race.crates) { if (b.t > 0) continue; let d = b.s - L.s; if (d < 0) d += tr.len; if (d < 15 && d > 1 && Math.abs(b.lat - L.lat) < (T.crate ? 5 : 2.6)) { off += cl(b.lat - (line + off), -2, 2) * 0.9; break; } }
+    if (A.err && !nearIsle) off += Math.sin(c.clock * 1.1 + c.id * 3) * 1.6 * A.err;      // err＝運転の荒さ（0〜1）：ふらつき、アクセルをゆるめ、ブーストを使い残す
     A.off += (cl(off, -4, 4) - A.off) * 0.16;
     const lap = Math.floor(c.prog / tr.len), a = G.autoDrive(c, tr, A.skill + (T.late ? (lap < 1 ? -0.13 : lap > 1 ? 0.06 : 0) : 0), A.off), gapAhead = c.rank > 0 ? race.order[c.rank - 1].prog - c.prog : 99;
     const at = T.late && lap < 1 ? 96 : T.last ? end ? 9 : T.last : T.first ? c.prog < tr.len ? 7 : T.boostAt : A.type === "hunt" && gapAhead < 9 ? 14 : T.boostAt;
-    const use = c.battery > at || (c.boosting && c.battery > (T.late && lap < 1 ? 80 : T.last && !end ? T.last - 22 : T.first && c.prog > tr.len ? 34 : T.keep * 0.6));
+    if (A.err) { const w = c.clock * 0.35 + c.id * 0.37; if (a.tight > 0.02) a.thr = Math.min(a.thr, 1 - 0.55 * A.err); if (w - Math.floor(w) < A.err * 0.32) { a.thr = 0; a.boost = false; } }      // ときどきアクセルを離してしまう
+    const use = c.battery > at + (A.err || 0) * 30 || (c.boosting && c.battery > (T.late && lap < 1 ? 80 : T.last && !end ? T.last - 22 : T.first && c.prog > tr.len ? 34 : T.keep * 0.6));
     // ドリフト好き：ゆるめのカーブでも、すべらせて曲がる
     if (T.slide && !c.drift && c.ground && !nearIsle && c.battery < 94 && c.speed > 10 && c.speed < 18) { const w = tr.lerpAt(ln.curv, L.s + 3.5); if (Math.abs(w) > 0.055 && Math.sign(a.err) === Math.sign(w) && Math.abs(a.err) > 0.06) { a.steer = Math.sign(w); a.brk = 1; a.thr = 1; } }
     let item = false;

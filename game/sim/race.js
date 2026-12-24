@@ -197,15 +197,16 @@
   G.Race3 = Race3; G.RACE_START = START;
 
   // CPUの顔ぶれ：性格と車を散らす。level 0〜2（やさしい・ふつう・つよい）
-  G.makeRivals = function (n, level, seed, exclude) {
+  G.makeRivals = function (n, level, seed, exclude, ok) {
     let sd = (seed || 1) * 7919 % 2147483647 || 1; const r = () => (sd = sd * 16807 % 2147483647) / 2147483647, T = ["run", "hunt", "smash", "solid"], used = [exclude], out = [], base = [0.77, 0.9, 0.98][level];
     // 車を選び、その車の乗り手から1人選ぶ。同じ人は1回だけ、同じ世代は2人まで。なかよしの2人は、ときどきいっしょに出る
     const D = G.DRIVERS, OF = G.DRIVER_OF, free = (k) => !out.some(o => o.drv === k) && out.filter(o => D[o.drv].gen === D[k].gen).length < 2; let pal = null;
+    const can = (c) => !ok || ok(c), left = () => G.CARS.some((_, c) => can(c) && !used.includes(c));      // ok(車)＝出てよい車。足りなければ、同じ車が色ちがいで2台出る
     for (let i = 0; i < n; i++) {
-      let m, drv = null, t; const q = pal && free(pal) ? D[pal].car.filter(c => !used.includes(c)) : []; if (q.length) { drv = pal; m = q[r() * q.length | 0]; }
-      else for (let g = 0; ; g++) { m = r() * G.CARS.length | 0; if (used.includes(m)) continue; if (!OF) break; const w = OF[m].filter(k => g > 200 ? !out.some(o => o.drv === k) : free(k)); if (w.length) { drv = w[r() * w.length | 0]; break; } }
-      used.push(m); t = drv ? D[drv].type : T[(i + (seed || 0)) % 4]; pal = drv && D[drv].T.pal && r() < 0.6 ? D[drv].T.pal : null;
-      out.push({ id: m, drv, name: drv ? D[drv].jp : G.CAR_JP ? G.CAR_JP[m] : "", spec: G.specOf ? G.specOf(m) : G.carSpec(G.CARS[m]), ai: { type: t, drv, skill: base + (r() - 0.5) * 0.05 + (drv ? D[drv].sk || 0 : t === "run" ? 0.015 : t === "solid" ? -0.015 : 0), mood: [0.6, 1, 1.35][level] } });
+      let m, drv = null, t; const q = pal && free(pal) ? D[pal].car.filter(c => !used.includes(c) && can(c)) : []; if (q.length) { drv = pal; m = q[r() * q.length | 0]; }
+      else for (let g = 0; ; g++) { m = r() * G.CARS.length | 0; if (!can(m) || used.includes(m) && left()) continue; if (!OF) break; const w = OF[m].filter(k => g > 200 ? !out.some(o => o.drv === k) : free(k)); if (w.length) { drv = w[r() * w.length | 0]; break; } }
+      const twin = used.includes(m); used.push(m); t = drv ? D[drv].type : T[(i + (seed || 0)) % 4]; pal = drv && D[drv].T.pal && r() < 0.6 ? D[drv].T.pal : null;
+      out.push({ id: m, drv, color: twin ? ["#c30f18", "#1f3d9a", "#1c8a45", "#e8b81e", "#7a3cae", "#e87a1c"][i % 6] : null, name: drv ? D[drv].jp : G.CAR_JP ? G.CAR_JP[m] : "", spec: G.specOf ? G.specOf(m) : G.carSpec(G.CARS[m]), ai: { type: t, drv, skill: base + (r() - 0.5) * 0.05 + (drv ? D[drv].sk || 0 : t === "run" ? 0.015 : t === "solid" ? -0.015 : 0), mood: [0.6, 1, 1.35][level] } });
     }
     return out;
   };

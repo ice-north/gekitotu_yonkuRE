@@ -305,7 +305,7 @@ window.GAME = window.GAME || {};
         cache[key] = { body: geo(this.kit(id, vx), G.carDecal.layerOf), front: geo(buildWheel(HUB.front, M.hub || "white", M.slick, (vx || VX0) * 0.75), G.carDecal.hubLayer), rear: geo(buildWheel(HUB.rear, M.hub || "white", M.slick, (vx || VX0) * 0.75), G.carDecal.hubLayer) };
       }
       const g = cache[key], pal = this.palette(id, main);
-      const mat = cache["m" + key] || (cache["m" + key] = G.carDecal.material(M.gold || main && (main === G.GOLD || main === G.SILVER) ? { roughness: 0.27, metalness: 0.6, envMapIntensity: 1.1 } : { roughness: 0.36, metalness: 0.05, envMapIntensity: 0.55 }, G.carDecal.body(id, pal)));
+      const mat = cache["m" + key] || (cache["m" + key] = G.carDecal.material(M.gold || main && (main === G.GOLD || main === G.SILVER || main === G.CHROME) ? { roughness: 0.27, metalness: 0.6, envMapIntensity: 1.1 } : { roughness: 0.36, metalness: 0.05, envMapIntensity: 0.55 }, G.carDecal.body(id, pal)));
       const hk = "w" + (M.spoke ? "s" : ""), rub = cache[hk] || (cache[hk] = G.carDecal.material({ roughness: 0.62, metalness: 0, envMapIntensity: 0.4 }, G.carDecal.hub(M.spoke)));
       const car = new T.Group(), body = new T.Mesh(g.body, mat), wheels = [];
       body.castShadow = body.receiveShadow = true;

@@ -19,9 +19,17 @@ for (const p of G.PARTS) { const a = G.statsOf(G.specOf(18)), b = G.statsOf(G.sp
   delete old.medals["3-4"]; old.champ = false; C.set(old); ok(C.league() === 3 && !C.open(4, 0), "優勝する前は閉じている"); for (const L of G.LEAGUES) for (const e of L.ev) ok((G.courseOf(e[1]).full || G.courseOf(e[1]).id) === e[1] && (e[0] !== "time" || G.PAR[e[1]] > 0) || false, "種目のコースと目標 " + e[1]);
 }
 { // チャレンジカップ：はじめから出られて、本編の進みぐあいには影響しない
-  const S = C.SIDE, win = (e, rank) => C.finish(C.event(S, e, 1), { rank: rank || 0, best: 20, kos: 0 }); C.fresh(18); ok(S === G.LEAGUES.length - 1 && C.can(S) && C.open(S, 0) && !C.open(S, 8) && !C.open(1, 0), "始めたばかりで出られる。決勝は閉じている");
+  const S = C.SIDE, win = (e, rank) => C.finish(C.event(S, e, 1), { rank: rank || 0, best: 20, kos: 0 }); C.fresh(18); ok(C.can(S) && C.open(S, 0) && !C.open(S, 8) && !C.open(1, 0), "始めたばかりで出られる。決勝は閉じている");
   ok(C.event(S, 0, 1).rivals.length === 5 && C.event(S, 2, 1).times.length === 3 && C.event(S, 0, 1).rivals[0].ai.skill < C.event(S, 7, 1).rivals[0].ai.skill, "後の種目ほど相手が強い");
   let q; for (let e = 0; e < 8; e++) { ok(!C.open(S, 8), "そろうまで決勝は開かない"); q = win(e); } ok(q.bossOpen && C.open(S, 8), "8戦のメダルで決勝が開く"); q = win(8, 1); ok(!q.medal && !C.silver(), "決勝は優勝だけ"); q = win(8);
   ok(q.silver && !q.champ && !C.data.champ && C.silver() && !C.gold() && q.up < 0 && C.league() === 0, "勝つと銀。チャンピオンにも、次のリーグにもならない"); ok(!C.buyPart(G.PARTS.find(p => p.lg === 1).id), "パーツの発売時期は変わらない"); C.save(); C.load(); ok(C.silver() && !win(8).silver, "記録が残り、知らせは1回だけ");
+}
+{ // こだわりカップ：条件に合わない車・部品では出られない。相手も条件を守る
+  const S = C.RULES, n = G.LEAGUES[S].ev.length, win = (e) => C.finish(C.event(S, e, 1), { rank: 0, best: 20, kos: 0 }), at = (k) => G.LEAGUES[S].ev.findIndex(k); C.fresh(18); ok(C.open(S, 0) && !C.open(S, n - 1) && C.league() === 0, "はじめから出られて、本編に影響しない");
+  G.LEAGUES[S].ev.forEach(([t, c, , , R], e) => { const cars = G.CARS.map((_, i) => i).filter(i => G.ruleCar(R, i)); let good = cars.length > 0; for (const id of cars) for (let sd = 1; sd < 12; sd++) { C.data.cars = [Object.assign({ id, color: "" }, G.newSetup())]; C.data.active = 0; const o = C.event(S, e, sd); if (t !== "time" && (o.rivals.length !== 5 || o.rivals.some(x => !G.ruleCar(R, x.id)) || new Set(o.rivals.map(x => x.drv)).size !== 5) || C.unfit(S, e)) good = false; } ok(good, `${G.ruleText(R)}：出られる車 ${cars.length}台、相手も条件どおり`); });
+  C.fresh(18); const heavy = at(e => e[4].cls === "重"), three = at(e => e[4].parts === 3 && !e[4].drive), cost = at(e => e[4].cost), raw = at(e => e[4].parts === 0 && !e[4].one); C.data.money = 1e6; ok(C.unfit(S, heavy) === "car" && !C.fitCars(S, heavy).length, "重量級のレースに軽量級では出られない");
+  for (const p of ["m1", "b1", "t1"]) C.buyPart(p); ok(!C.unfit(S, three), "3つなら出られる"); C.buyPart("s1"); ok(C.unfit(S, three) === "parts", "4つでは出られない"); ok(!C.unfit(S, raw) && JSON.stringify(C.event(S, raw, 1).me.spec) === JSON.stringify(G.specOf(18, { parts: {}, tune: C.car().tune })) && Object.keys(C.car().parts).length === 4, "部品なしのレースは、外した性能で走り、付けた部品はなくならない");
+  C.data.medals = { "0-3": 1, "1-4": 1, "2-4": 1, "3-4": 1 }; for (const p of ["m4", "b4", "s4"]) C.buyPart(p); ok(C.unfit(S, cost) === "cost", "合計額をこえると出られない"); C.data.medals = {};
+  let q; for (let e = 0; e < n - 1; e++) q = win(e); ok(q.bossOpen, "9戦のメダルで決勝が開く"); const f = C.event(S, n - 1, 1); ok(f.rivals.every(x => x.id === C.car().id && JSON.stringify(x.spec) === JSON.stringify(f.me.spec)), "決勝は、全員が同じ車・同じ性能"); q = win(n - 1); ok(q.chrome && !q.champ && !q.silver && C.chrome() && C.league() === 0, "勝つと黒いメッキ"); C.save(); C.load(); ok(C.chrome(), "記録が残る");
 }
 process.exit(bad ? 1 : 0);
