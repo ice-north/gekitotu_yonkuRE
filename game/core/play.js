@@ -299,7 +299,7 @@
   // 矢印キー・十字ボタン・スティックで、近くのボタンへ移る
   let lastPad = null, padT = 0;
   function move(dx, dy) {
-    const root = $(screen); if (!root) return; const all = [...root.querySelectorAll("button:not([hidden]):not([disabled])")].filter(b => b.offsetParent), a = document.activeElement, r0 = root.contains(a) && a !== root ? a.getBoundingClientRect() : null; if (!r0) { if (all[0]) all[0].focus(); return; }
+    const fxb = $("buyfx"), root = screen === "hub" && !fxb.hidden ? fxb : $(screen); if (!root) return; const all = [...root.querySelectorAll("button:not([hidden]):not([disabled])")].filter(b => b.offsetParent), a = document.activeElement, r0 = root.contains(a) && a !== root ? a.getBoundingClientRect() : null; if (!r0) { if (all[0]) all[0].focus(); return; }
     let best = null, bs = 1e9; for (const b of all) { if (b === a) continue; const r = b.getBoundingClientRect(), x = dx ? (dx > 0 ? r.left - r0.right : r0.left - r.right) : Math.max(0, r.left - r0.right, r0.left - r.right), y = dy ? (dy > 0 ? r.top - r0.bottom : r0.top - r.bottom) : Math.max(0, r.top - r0.bottom, r0.top - r.bottom), f = dx ? x : y, c = dx ? y : x; if (f < -4) continue; const s = f + c * 3 + Math.abs(dx ? r.top + r.height / 2 - r0.top - r0.height / 2 : r.left + r.width / 2 - r0.left - r0.width / 2) * 0.2; if (s < bs) { bs = s; best = b; } }
     if (best) { best.focus(); best.scrollIntoView({ block: "nearest" }); }
   }

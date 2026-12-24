@@ -41,4 +41,8 @@ for (const p of G.PARTS) { const a = G.statsOf(G.specOf(18)), b = G.statsOf(G.sp
   const t0 = C.event(0, 2, 1).times; lose(0, 2, 3); const t1 = C.event(0, 2, 1).times; ok(t0[0] === t1[0] && t0[1] === t1[1] && t1[2] > t0[2], "タイムアタックは、銅の目標だけがゆるむ");
   const old = JSON.parse(J(C.data)); delete old.lost; C.set(old); ok(C.data && C.slack(0, 2) === 0, "回数のない前の記録も読める"); C.set(Object.assign(old, { lost: { "0-0": -3, "0-1": "x", "9-9": 4, "0-2": 99 } })); ok(C.slack(0, 0) === 0 && C.slack(0, 1) === 0 && C.slack(0, 2) === 10, "おかしな回数は直す");
 }
+{ // ショップ：特売は1日（1レース）1品。買うだけで付けないこともできる
+  C.fresh(18); const id = C.sale(), p = G.part(id); ok(p && p.lg === 0 && C.price(id) < p.price && C.price(id) >= p.price * 0.7 && G.PARTS.filter(q => C.price(q.id) !== q.price).length === 1, "特売は、売っている品から1つだけ"); C.data.money = C.price(id) - 1; ok(!C.buyPart(id, true), "1G足りなければ買えない"); C.data.money = 5000; const c = C.price(id); ok(C.buyPart(id, true) && C.data.money === 5000 - c && !C.car().parts[p.slot] && C.data.parts.includes(id), "特売の値段で買え、まだ付いていない"); ok(!C.sale(), "買った日は、次の特売が出ない"); C.save(); C.load(); ok(!C.sale(), "読み直しても出ない");
+  C.finish(C.event(0, 0, 1), { rank: 3, best: 40, kos: 0 }); const s = C.sale(); ok(s === null || s !== id, "1レース走ると、特売が替わる"); let n = 0; const seen = new Set(); for (let i = 0; i < 40; i++) { C.data.stat.races++; const q = C.sale(); if (q) { n++; seen.add(q); if (C.data.parts.includes(q) || G.part(q).lg > C.league()) n = -99; } } ok(n > 25 && seen.size > 8, "いろいろな品が特売になる（" + seen.size + "種類）"); const old = JSON.parse(JSON.stringify(C.data)); delete old.sold; C.set(old); ok(C.data && C.data.sold === -1, "前の記録も読める");
+}
 process.exit(bad ? 1 : 0);
