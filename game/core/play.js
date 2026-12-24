@@ -67,7 +67,7 @@
     const th = Math.tan(cam.fov * Math.PI / 360), edge = (n) => { const a = el - Math.atan(th * n); return Math.sin(el) * d / Math.tan(a) - Math.cos(el) * d; }, F = f < 0 ? edge(0.56) : -edge(-0.56), W = d * th * cam.aspect * 0.52, u = Math.hypot(f / F, sd / W), m = 1 / Math.pow(1 + u ** 4, 0.25); f *= m; sd *= m;
     const lx = c[0] * f + c[1] * sd, lz = c[1] * f - c[0] * sd, w = fixed ? 2.7 : 4.5;      // なめらかに追う（行きすぎないばね）
     if (!focusOK) { look.set(lx, 0, lz); look.vx = look.vz = 0; focusOK = true; } for (const [a, v2, t] of [["x", "vx", lx], ["z", "vz", lz]]) { look[v2] = (look[v2] || 0) + ((t - look[a]) * w * w - 2 * w * (look[v2] || 0)) * Math.min(dt, 0.1); look[a] += look[v2] * Math.min(dt, 0.1); } focus.x = p.x + look.x; focus.z = p.z + look.z;
-    scene.fog.near = V.fog[0] + Math.max(0, d - 30); scene.fog.far = V.fog[1] + Math.max(0, d - 30);
+    { const q = V.mist || V.blizzard ? me.spec.fogsight || (me.spec.sight < 1 ? 0.9 : 1) : V.lights ? 0.5 + 0.5 * (me.spec.sight || 1) : 1; scene.fog.near = V.fog[0] * q + Math.max(0, d - 30); scene.fog.far = V.fog[1] * q + Math.max(0, d - 30); }      /* ライトで見通しが変わる */
     cam.position.set(focus.x - c[0] * Math.cos(el) * d + j(), focus.y + Math.sin(el) * d + j() - kick, focus.z - c[1] * Math.cos(el) * d + j()); cam.lookAt(focus.x, focus.y, focus.z);
     const L = V.dir, g = 80 / 2048 * 4, qx = Math.round((focus.x + c[0] * 3) / g) * g, qz = Math.round((focus.z + c[1] * 3) / g) * g; sun.position.set(qx + L[0] * 46, focus.y + L[1] * 46, qz + L[2] * 46); sun.target.position.set(qx, focus.y, qz);
   }

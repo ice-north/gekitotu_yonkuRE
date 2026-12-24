@@ -9,7 +9,7 @@
   };
   // 会場 V に、そのコースの天気と時間を重ねたもの（もとの会場は変えない）
   G.skyOf = function (V0, tr) {
-    const d = tr.def, wx = d.wx, tm = d.tm, venue = d.venue, base = G.VENUE_TIME[venue], now = tm || base; if (!wx && !tm) return V0; const V = Object.create(V0), in_ = G.INDOOR[venue];
+    const d = tr.def, wx = d.wx, tm = d.tm, venue = d.venue, base = G.VENUE_TIME[venue], now = tm || base; if (!wx && !tm) { if (now !== "night" || G.INDOOR[venue]) return V0; const N = Object.create(V0); N.lights = 1; return N; } const V = Object.create(V0), in_ = G.INDOOR[venue];
     if (tm) {
       const t = TIME[tm]; Object.assign(V, { sky: in_ ? mixC(V0.sky, t.sky, tm === "night" ? 0.8 : 0.45) : t.sky, sun: t.sun, sunI: t.sunI, hemi: [t.hemi[0], tm === "night" || base !== "night" ? V0.hemi[1] : mixC(V0.hemi[1], "#a89878", 0.6), t.hemi[1]], dir: t.dir, env3: [t.env[0], t.env[1], V0.env3[2]], fog: t.fog, dust: t.dust });
       V.bright = tm !== "night"; if (base === "night" && venue === "gym") V.lamps = tm === "night";
@@ -70,8 +70,8 @@
       // dt＝進んだ時間、f＝画面の中心、cars＝車、me＝自分。cue(名前, 大きさ)＝音
       tick(dt, t, f, race, me, cue) {
         if (!V) return; U.t.value = t % 600; U.c.value.copy(f);
-        if (beam) { const D = this.D = this.D || new T.Object3D(); D.rotation.order = "YXZ"; race.cars.forEach((c, i) => { if (c.dead > 0) D.scale.setScalar(0); else { D.scale.set(1, 1, 1); D.position.set(c.x + Math.sin(c.yaw) * 0.5, c.y + 0.1, c.z + Math.cos(c.yaw) * 0.5); D.rotation.set(-(c.slope ? Math.atan(c.slope) : c.pitch || 0), c.yaw, 0); } D.updateMatrix(); if (i < beam.count) beam.setMatrixAt(i, D.matrix); }); beam.instanceMatrix.needsUpdate = true; }
-        for (const s of spots) { const F = [Math.sin(me.yaw), Math.cos(me.yaw)]; s.position.set(me.x + F[0] * 0.4, me.y + 1, me.z + F[1] * 0.4); s.target.position.set(me.x + F[0] * 12, me.y - 0.6, me.z + F[1] * 12); }
+        if (beam) { const D = this.D = this.D || new T.Object3D(); D.rotation.order = "YXZ"; race.cars.forEach((c, i) => { if (c.dead > 0) D.scale.setScalar(0); else { const z = V.mist ? c.spec.fogsight || 1 : c.spec.sight || 1; D.scale.set(0.6 + z * 0.4, 1, z); beam.setColorAt(i, (this.K = this.K || new T.Color()).set(c.spec.amber ? "#ffc040" : "#ffffff").multiplyScalar(z < 1 ? 0.7 : 1)); D.position.set(c.x + Math.sin(c.yaw) * 0.5, c.y + 0.1, c.z + Math.cos(c.yaw) * 0.5); D.rotation.set(-(c.slope ? Math.atan(c.slope) : c.pitch || 0), c.yaw, 0); } D.updateMatrix(); if (i < beam.count) beam.setMatrixAt(i, D.matrix); }); beam.instanceMatrix.needsUpdate = true; if (beam.instanceColor) beam.instanceColor.needsUpdate = true; }
+        for (const s of spots) { const F = [Math.sin(me.yaw), Math.cos(me.yaw)], z = me.spec.sight || 1; s.intensity = 70 * z; s.distance = 24 * z; s.position.set(me.x + F[0] * 0.4, me.y + 1, me.z + F[1] * 0.4); s.target.position.set(me.x + F[0] * 12, me.y - 0.6, me.z + F[1] * 12); }
         if (dt <= 0) return;
         if (V.rain) {      // 路面にはねる雨
           acc += dt * 70 * fx.dens; while (acc > 1) { acc--; const s = me.loc.s - 14 + Math.random() * 40, h = tr.lerpAt(tr.half, s) + tr.runoff, p = tr.at(s, (Math.random() * 2 - 1) * h); fx.puff(p.x, p.y + 0.06, p.z, 0, 0.9, 0, 0.07, 0.75, 0.16, "#dfeaf4", 0.5); }

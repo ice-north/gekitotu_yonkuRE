@@ -3,10 +3,13 @@
   // ===== パーツ：7か所×6種 =====
   //   どれも「得意」と「苦手」を持つ。値段が高い部品ほど強いのではなく、長所も短所も極端になる。標準＝弱点なし
   //   m … 掛け算で効く性能  rough … 悪路の強さへの足し算  ty … 路面ごとの食いつき  lg … 何番目のリーグから買えるか
+  //   x … 特別な効き目：df=速いほど食いつく stab=着地で失速しない slip=スリップストリームの倍率 airbrk=止まる力 sight=夜の見通し fogsight=霧と吹雪の見通し
+  //        flash=後ろの車にスリップストリームを使わせない nojam=混信しない radar=部品箱の中身を選べる hack=混信ノイズを強くする prize=賞金の倍率   sp … その説明（画面の札）
   //   wet … 雨の日の食いつき  good / bad … 画面に出す長所と短所
   G.SLOTS = [
     { id: "motor", jp: "モーター" }, { id: "battery", jp: "バッテリー" }, { id: "tyre", jp: "タイヤ" }, { id: "susp", jp: "サスペンション" },
     { id: "body", jp: "ボディ" }, { id: "bumper", jp: "バンパー" }, { id: "gear", jp: "駆動" },
+    { id: "wing", jp: "ウイング" }, { id: "light", jp: "ライト" }, { id: "antenna", jp: "アンテナ" },
   ];
   const tyre = (o) => { const [soil, pave, ice] = o, t = {}; for (const k of ["dirt", "mud", "grass", "sand"]) t[k] = soil; for (const k of ["asphalt", "carpet", "wood", "tatami", "concrete", "stone", "steel"]) t[k] = pave; for (const k of ["snow", "deep", "ice"]) t[k] = ice; return Object.assign(t, o[3]); };
   G.PARTS = [
@@ -31,6 +34,7 @@
     { id: "t5", slot: "tyre", wet: 0.92, lg: 1, price: 1500, jp: "ハードタイヤ", good: "転がりが軽く、最高速がのびる", bad: "カーブでふんばれない", m: { vmax: 1.017 }, ty: tyre([0.94, 0.95, 0.92, {}]) },
     { id: "t6", slot: "tyre", wet: 0.96, lg: 2, price: 2600, jp: "ワイドタイヤ", good: "カーブが速く、押されてもずれない", bad: "加速が鈍い", m: { grip: 1.07, push: 1.07, acc: 0.93 } },
     { id: "t4", slot: "tyre", wet: 1.06, lg: 3, price: 4200, jp: "ソフトタイヤ", good: "どの路面でも強く食いつく", bad: "転がりが重く、最高速が落ちる", m: { vmax: 0.984, use: 1.1 }, ty: tyre([1.11, 1.11, 1.11, {}]) },
+    { id: "t7", slot: "tyre", wet: 1.24, lg: 1, price: 1600, jp: "レインタイヤ", good: "雨の日はだれよりも食いつく", bad: "かわいた道ではすぐ負ける", sp: "雨の食いつき +24%", ty: tyre([0.93, 0.93, 0.96, {}]) },
     // ----- サスペンション -----
     { id: "s1", slot: "susp", lg: 0, price: 700, jp: "ロングダンパー", good: "悪路でも失速しない", bad: "平らな道のカーブでゆれる", m: { grip: 0.965 }, rough: 0.2 },
     { id: "s6", slot: "susp", lg: 0, price: 700, jp: "ハードサス", good: "押し合いでふんばる", bad: "悪路ではねる", m: { push: 1.14, grip: 1.02 }, rough: -0.12 },
@@ -59,6 +63,21 @@
     { id: "g6", slot: "gear", lg: 1, price: 1600, jp: "ハイギヤ", good: "長い直線でのび続ける", bad: "カーブの立ち上がりが重い", m: { vmax: 1.022, acc: 0.84 } },
     { id: "g3", slot: "gear", lg: 2, price: 2600, jp: "ワンウェイギア", good: "カーブからの立ち上がりが速い", bad: "ドリフトが苦手で、たまりにくい", m: { acc: 1.08, grip: 1.02, drift: 0.9, charge: 0.8 } },
     { id: "g4", slot: "gear", lg: 3, price: 4200, jp: "レース用ギア", good: "曲がる・滑る・加速する、が全部上がる", bad: "電池を食い、こわれやすい", m: { grip: 1.03, acc: 1.07, drift: 1.05, use: 1.35, tough: 0.93 } },
+    // ----- ウイング -----
+    { id: "w1", slot: "wing", lg: 0, price: 1000, jp: "大型ウイング", good: "速いほど、カーブで路面に食いつく", bad: "空気の抵抗で、のびない", sp: "高速カーブ +16%", m: { vmax: 0.997, acc: 0.98 }, x: { df: 0.16 } },
+    { id: "w2", slot: "wing", lg: 1, price: 1500, jp: "ジャンプウイング", good: "着地で失速せず、よくたまる", bad: "平らな道では重いだけ", sp: "着地の失速なし・充電1.4倍", m: { acc: 0.95, vmax: 0.996, weight: 1.02 }, x: { stab: 1 } },
+    { id: "w3", slot: "wing", lg: 1, price: 1500, jp: "スリップウイング", good: "前の車の後ろで、ぐんぐんのびる", bad: "一人で走ると、ふつうより遅い", sp: "スリップストリーム2倍", m: { vmax: 0.997, grip: 0.99 }, x: { slip: 2 } },
+    { id: "w4", slot: "wing", lg: 2, price: 2400, jp: "エアブレーキ", good: "カーブのぎりぎりまで、つっこめる", bad: "板が重く、出足が鈍い", sp: "ブレーキ +35%", m: { brake: 1.35, acc: 0.98 }, x: { airbrk: 1.35 } },
+    // ----- ライト -----
+    { id: "l4", slot: "light", lg: 0, price: 700, jp: "LEDライト", good: "電池をほとんど食わない", bad: "暗くて、夜は先が見えない", sp: "夜の見通し −25%", m: { use: 0.88 }, x: { sight: 0.75 } },
+    { id: "l1", slot: "light", lg: 0, price: 900, jp: "強力ライト", good: "夜でも、ずっと先まで照らす", bad: "電池を食う", sp: "夜の見通し +60%", m: { use: 1.12 }, x: { sight: 1.6, fogsight: 1.1 } },
+    { id: "l2", slot: "light", lg: 1, price: 1400, jp: "フォグランプ", good: "霧と吹雪を、黄色い光がつらぬく", bad: "少し重い", sp: "霧の見通し +60%", m: { acc: 0.98, weight: 1.02 }, x: { sight: 1.1, fogsight: 1.6, amber: 1 } },
+    { id: "l3", slot: "light", lg: 2, price: 2400, jp: "テールフラッシュ", good: "後ろにつかれても、追いこまれない", bad: "後ろを照らすので、夜は暗い", sp: "後ろの車のスリップを封じる", m: { use: 1.06 }, x: { flash: 1, sight: 0.8 } },
+    // ----- アンテナ -----
+    { id: "a4", slot: "antenna", lg: 0, price: 1200, jp: "旗つきアンテナ", good: "目立って、賞金がふえる", bad: "旗が風を受けて、のびない", sp: "賞金 +20%", m: { vmax: 0.991 }, x: { prize: 1.2 } },
+    { id: "a1", slot: "antenna", lg: 1, price: 1500, jp: "ロングアンテナ", good: "混信ノイズが、まったく効かない", bad: "当たると折れやすい", sp: "混信を無効にする", m: { tough: 0.92 }, x: { nojam: 1 } },
+    { id: "a2", slot: "antenna", lg: 2, price: 2600, jp: "レーダー", good: "部品箱から、いま欲しい物が出る", bad: "機械が重く、出足が鈍い", sp: "アイテムを選んで取る", m: { acc: 0.95, weight: 1.03 }, x: { radar: 1 } },
+    { id: "a3", slot: "antenna", lg: 3, price: 3600, jp: "妨害アンテナ", good: "混信ノイズが、遠くまで長く効く", bad: "いつも電池を食う", sp: "混信の範囲1.7倍・時間1.5倍", m: { use: 1.18 }, x: { hack: 1 } },
   ];
   // 商品名（すべて架空）。jp＝商品名、kind＝種類
   const NAME = {
@@ -69,6 +88,8 @@
     d1: "フェザーシェル", d2: "タフシェル", d5: "エアロブレード", d6: "スパイクアーマー", d3: "ヘビーアーマー", d4: "カーボンゼロ",
     p1: "スチールホーン", p5: "ショートノーズS", p2: "ワイドガード", p6: "ハンマーヘッド", p3: "スプリングガード", p4: "バトルラムR",
     g1: "ボールデフPRO", g5: "ダイレクトロック", g2: "ドリフトマスター", g6: "ハイギヤード68", g3: "ワンウェイGT", g4: "コンペドライブR",
+    t7: "レインマスター", w1: "ダウンフォースGT", w2: "スカイスタビ", w3: "スリップハンター", w4: "エアアンカー",
+    l4: "エコルミナ", l1: "サーチビームX", l2: "イエローフォグ", l3: "テールフラッシュ", a4: "ラッキーフラッグ", a1: "ロングホイップ", a2: "レーダーアイ", a3: "ジャマーR",
   };
   for (const p of G.PARTS) { p.kind = p.jp; p.jp = NAME[p.id]; }
   G.part = (id) => G.PARTS.find(p => p.id === id);

@@ -46,7 +46,7 @@
     const v = Math.hypot(c.vx, c.vz);
     c.boosting = c.free > 0 || (!!inp.boost && c.battery > 0 && (c.boosting || c.battery > 6) && inp.thr > 0.1);
     if (c.boosting && c.free <= 0) c.battery = Math.max(0, c.battery - T.boostUse * S.use * dt);
-    const vmax = S.vmax * c.rubber * (1 + 0.055 * c.draft) * (c.flat > 0 ? 0.72 : 1) * rough(sf.v) * (c.boosting ? 1 + (T.boostTop - 1) * S.bst : 1), ty = (S.tyre && S.tyre[c.surf] || 1) * (tr.wet ? S.wet || 1 : 1), acc = S.acc * (1 + 0.2 * c.draft) * rough(sf.a) * (c.boosting ? 1 + (T.boostAcc - 1) * S.bst : 1) * ty, grip = ty * rough(sf.g) * (1 + c.bank * 0.35) * (c.flat > 0 ? 0.6 : 1);
+    const vmax = S.vmax * c.rubber * (1 + 0.055 * c.draft * (S.slip || 1)) * (c.flat > 0 ? 0.72 : 1) * rough(sf.v) * (c.boosting ? 1 + (T.boostTop - 1) * S.bst : 1), ty = (S.tyre && S.tyre[c.surf] || 1) * (tr.wet ? S.wet || 1 : 1), acc = S.acc * (1 + 0.2 * c.draft * (S.slip || 1)) * rough(sf.a) * (c.boosting ? 1 + (T.boostAcc - 1) * S.bst : 1) * ty, grip = ty * rough(sf.g) * (1 + c.bank * 0.35) * (S.df ? 1 + S.df * Math.min(1.6, (v / 18) ** 2) : 1) * (c.flat > 0 ? 0.6 : 1);
     const push = (sp) => sp < vmax ? inp.thr * acc * (1 - (Math.max(0, sp) / vmax) ** 2) : -Math.min(9, (sp - vmax) * 2.4);
 
     if (c.ground && c.spinT > 0) {                               // スピン：くるっと1回転しながらすべる
@@ -139,8 +139,8 @@
         const g2 = tr.height(L.s + 0.4 * fs, L.lat + 0.4 * fl), slope = (g2 - gy) / 0.4, sp = c.vx * Math.sin(c.yaw) + c.vz * Math.cos(c.yaw), hit = slope * sp - c.vy;
         const ang = Math.abs(G.wrapPi(Math.atan2(c.vx, c.vz) - c.yaw)), clean = ang < 0.3;
         c.ev.push(["land", hit, c.air, clean]);
-        if (c.air > 0.3 && clean) c.battery = Math.min(100, c.battery + Math.min(16, c.air * 18) * S.charge);   // きれいな着地でバッテリー回復
-        if (!clean) { c.vx *= 0.85; c.vz *= 0.85; } else if (hit > 9) { c.vx *= 0.95; c.vz *= 0.95; }
+        if (c.air > 0.3 && clean) c.battery = Math.min(100, c.battery + Math.min(16, c.air * 18) * S.charge * (S.stab ? 1.4 : 1));   // きれいな着地でバッテリー回復
+        if (S.stab) { /* ジャンプ用ウイング：失速しない */ } else if (!clean) { c.vx *= 0.85; c.vz *= 0.85; } else if (hit > 9) { c.vx *= 0.95; c.vz *= 0.95; }
         c.y = gy; c.vy = Math.max(0, slope * sp); c.ground = true; c.bump = hit;
       }
     }

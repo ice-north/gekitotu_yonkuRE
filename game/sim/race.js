@@ -161,8 +161,10 @@
   P.strike = function (c) { const k = c.cl, T = G.TUNING; if (c.battery < T.tackCost || c.tackCd > 0) return; c.battery -= T.tackCost; c.tackCd = 0.5; k[k.a === c ? "sa" : "sb"] = this.t; };
 
   // スリップストリーム：前の車のすぐ後ろは速く、バッテリーもたまる
+  // レーダー：いま役に立つ物を選ぶ（傷ついたらテープ、後ろにいるなら加速、相手が近ければ混信、先頭ならネジか盾）
+  const wish = (R, c, k) => { const near = R.cars.some(o => o !== c && o.dead <= 0 && Math.hypot(o.x - c.x, o.z - c.z) < 11), l = c.hp < 55 ? ["tape"] : c.rank > 0 ? near ? ["noise", "cell"] : ["cell"] : near ? ["noise", "shield"] : ["shield", "screws"], q = l.filter(n => KEYS.includes(n)); return q.length ? q[c.lastItem === q[0] && q[1] ? 1 : 0] : k; };
   P.drafts = function (dt) {
-    for (const c of this.cars) { let on = 0; if (c.dead <= 0 && c.speed > 9 && c.ground) for (const o of this.cars) { if (o === c || o.dead > 0 || o.speed < 8 || Math.abs(o.y - c.y) > 2) continue; const dx = o.x - c.x, dz = o.z - c.z, f = dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw), l = Math.abs(-dx * Math.cos(c.yaw) + dz * Math.sin(c.yaw)); if (f > 1.3 && f < 7.5 && l < 0.95) on = Math.max(on, 1 - (f - 1.3) / 9); } c.draft += (on - c.draft) * Math.min(1, 4 * dt); if (c.draft > 0.2 && !c.boosting) c.battery = Math.min(100, c.battery + 9 * c.draft * c.spec.charge * dt); }
+    for (const c of this.cars) { let on = 0; if (c.dead <= 0 && c.speed > 9 && c.ground) for (const o of this.cars) { if (o === c || o.dead > 0 || o.spec.flash || o.speed < 8 || Math.abs(o.y - c.y) > 2) continue; const dx = o.x - c.x, dz = o.z - c.z, f = dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw), l = Math.abs(-dx * Math.cos(c.yaw) + dz * Math.sin(c.yaw)); if (f > 1.3 && f < 7.5 && l < 0.95) on = Math.max(on, 1 - (f - 1.3) / 9); } c.draft += (on - c.draft) * Math.min(1, 4 * dt); if (c.draft > 0.2 && !c.boosting) c.battery = Math.min(100, c.battery + 9 * c.draft * c.spec.charge * dt); }
   };
 
   // ===== アイテム =====
@@ -173,14 +175,14 @@
     else if (it === "shield") c.shield = 9;
     else if (it === "cell") { c.battery = Math.min(100, c.battery + 55); c.free = 0.9; }
     else if (it === "tape") { c.hp = Math.min(100, c.hp + 50); c.flat = 0; c.scar = 0; }
-    else if (it === "noise") for (const o of this.cars) if (o !== c && o.dead <= 0 && o.inv <= 0 && !o.fin && Math.hypot(o.x - c.x, o.z - c.z) < 15 && Math.abs(o.y - c.y) < 2.2) { if (o.shield > 0) { o.shield = 0; send(this, "block", o.id); } else { o.jam = 2.3; send(this, "jam", o.id, c.id); } }
+    else if (it === "noise") for (const o of this.cars) if (o !== c && o.dead <= 0 && o.inv <= 0 && !o.fin && !o.spec.nojam && Math.hypot(o.x - c.x, o.z - c.z) < (c.spec.hack ? 25 : 15) && Math.abs(o.y - c.y) < 2.2) { if (o.shield > 0) { o.shield = 0; send(this, "block", o.id); } else { o.jam = c.spec.hack ? 3.4 : 2.3; send(this, "jam", o.id, c.id); } }
   };
   P.things = function (dt) {
     const tr = this.tr;
     for (const o of this.props) { if (o.t > 0) { o.t -= dt; continue; } for (const c of this.cars) if (c.dead <= 0 && Math.abs(c.y - o.y) < 0.8 && (c.x - o.x) ** 2 + (c.z - o.z) ** 2 < 0.62) { o.t = 12; c.vx *= 0.96; c.vz *= 0.96; c.battery = Math.min(100, c.battery + 1.5); send(this, "prop", c.id, o); break; } }
     for (const b of this.crates) { if (b.t > 0) { b.t -= dt; continue; } for (const c of this.cars) if (c.dead <= 0 && !c.fin && Math.abs(c.y - b.y) < 1 && (c.x - b.x) ** 2 + (c.z - b.z) ** 2 < 1.15) {
       b.t = 6; if (c.item) { c.battery = Math.min(100, c.battery + 12); send(this, "crate", c.id, null, b); break; }
-      let k = KEYS[this.rnd() * KEYS.length | 0]; if (k === "tape" && c.hp > 75) k = KEYS[this.rnd() * KEYS.length | 0]; if (k === c.lastItem) k = KEYS[this.rnd() * KEYS.length | 0]; c.item = c.lastItem = k; send(this, "crate", c.id, k, b); break; } }
+      let k = KEYS[this.rnd() * KEYS.length | 0]; if (k === "tape" && c.hp > 75) k = KEYS[this.rnd() * KEYS.length | 0]; if (k === c.lastItem) k = KEYS[this.rnd() * KEYS.length | 0]; if (c.spec.radar) k = wish(this, c, k); c.item = c.lastItem = k; send(this, "crate", c.id, k, b); break; } }
     for (const h of this.traps) { h.t -= dt; h.arm -= dt; for (const c of this.cars) if (c.dead <= 0 && c.ground && c.inv <= 0 && !c.fin && (h.by !== c.id || h.arm < 0) && Math.abs(c.y - h.y) < 1 && (c.x - h.x) ** 2 + (c.z - h.z) ** 2 < 1.5) { h.t = 0; if (c.shield > 0) { c.shield = 0; send(this, "block", c.id); break; } c.flat = 1.7; c.vx *= 0.82; c.vz *= 0.82; c.drift = 0; send(this, "trap", c.id); this.damage(c, 9, h.by === c.id ? null : this.cars[h.by], "trap"); break; } }
     this.traps = this.traps.filter(h => h.t > 0);
     for (const q of this.shots) {

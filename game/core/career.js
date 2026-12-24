@@ -50,7 +50,7 @@
     judge(o, r) { if (o.type === "time") { const i = o.times.findIndex(t => r.best && r.best <= t); return i < 0 ? 0 : 3 - i; } if (o.type === "duel" || o.type === "final") return r.rank === 0 ? 3 : 0; return r.rank < 3 ? 3 - r.rank : 0; },
     // 終わったレースの記録と賞金
     finish(o, r) {
-      const k = evId(o.l, o.e), L = G.LEAGUES[o.l], m = C.judge(o, r), old = D.medals[k] || 0, lg0 = C.league(), again = old > 0 && m <= old, base = Math.round(G.PRIZE[3 - m] * L.mul * (o.type === "duel" || o.type === "final" ? m ? 1.5 : 1 : 1) * (again ? 0.6 : 1) / 10) * 10, kb = Math.round(r.kos * 80 * L.mul / 10) * 10;
+      const k = evId(o.l, o.e), L = G.LEAGUES[o.l], m = C.judge(o, r), old = D.medals[k] || 0, lg0 = C.league(), again = old > 0 && m <= old, base = Math.round(G.PRIZE[3 - m] * L.mul * (o.type === "duel" || o.type === "final" ? m ? 1.5 : 1 : 1) * (again ? 0.6 : 1) * (o.me.spec.prize || 1) / 10) * 10, kb = Math.round(r.kos * 80 * L.mul * (o.me.spec.prize || 1) / 10) * 10;
       const was = D.champ, wasG = C.gold(); if (m > old) D.medals[k] = m; if (r.best && (!D.best[k] || r.best < D.best[k])) D.best[k] = r.best; if (o.type === "final" && m) D.champ = true;
       D.money += base + kb; D.stat.races++; D.stat.kos += r.kos; D.stat.earned += base + kb; C.save();
       return { medal: m, base, kb, again, up: C.league() > lg0 ? C.league() : -1, champ: D.champ && !was, gold: C.gold() && !wasG, bossOpen: o.e < L.ev.length - 1 && !old && m > 0 && C.open(o.l, L.ev.length - 1) && !C.medal(o.l, L.ev.length - 1) };
