@@ -56,9 +56,9 @@
   function draw(ctx, R, bare) {
     const S3 = G.stage3d; if (S3 && (S3.live = S3.can(R))) { S3.draw(ctx, R, bare); if (!bare) hud(ctx, R, 0, 0, S3.proj); return; }
     const t = R.track, me = R.me, Z = A.ZOOM, w = R.view.w, h = R.view.h; if (forTrack !== t) { build(t); camera.ok = false; }
-    const tx = me.x + me.vx * 14, ty = me.y + me.vy * 14; if (!camera.ok) { camera.x = tx; camera.y = ty; camera.ok = true; } camera.x += (tx - camera.x) * 0.09; camera.y += (ty - camera.y) * 0.09;
-    const x0 = Math.max(0, Math.min(A.W * A.T - w, camera.x - w / 2)), y0 = Math.max(0, Math.min(A.H * A.T - h, camera.y - h / 2)); camera.x0 = x0; camera.y0 = y0;
-    ctx.save(); ctx.fillStyle = "#000"; ctx.fillRect(0, 0, G.W, G.H); ctx.imageSmoothingEnabled = false; ctx.scale(Z, Z); ctx.translate(-Math.round(x0 * Z) / Z + G.cam.x, -Math.round(y0 * Z) / Z + G.cam.y);
+    camera.x = me.x; camera.y = me.y; camera.ok = true;      // いつも真ん中
+    const x0 = camera.x - w / 2, y0 = camera.y - h / 2; camera.x0 = x0; camera.y0 = y0;
+    ctx.save(); ctx.fillStyle = (G.scenery3d && G.scenery3d[R.map0.id] || {}).sky || "#000"; ctx.fillRect(0, 0, G.W, G.H); ctx.fillStyle = "rgba(8,8,14,.72)"; ctx.fillRect(0, 0, G.W, G.H); /* マップの外 */ ctx.imageSmoothingEnabled = false; ctx.scale(Z, Z); ctx.translate(-Math.round(x0 * Z) / Z + G.cam.x, -Math.round(y0 * Z) / Z + G.cam.y);
     ctx.drawImage(floor, x0, y0, w, h, x0, y0, w, h); live(ctx, R, x0, y0, w, h); for (const q of R.pits) if (q.x > x0 - 40 && q.x < x0 + w + 40 && q.y > y0 - 40 && q.y < y0 + h + 40) pit(ctx, R, q); G.trails.draw(ctx, 0, R.cars); const on = (x, y, m) => x > x0 - m && x < x0 + w + m && y > y0 - m && y < y0 + h + m;
     for (const c of R.cars) if (on(c.x, c.y, 50)) G.drawCarShadow(ctx, c);
     // 奥（上）のものから順に描く：壁・岩・アイテム・車

@@ -126,8 +126,8 @@
   // ===== カメラ：斜め上から。向きは固定なので、上を押せば画面の上へ進む =====
   const EL = 0.84, DIST = 18.6; let W2 = null;
   function camera(R, dt) {
-    V.snd = !!R.snd; const m = R.me, tx = m.x * U + m.vx * U * 26, tz = m.y * U + m.vy * U * 20, k = Math.min(1, 5.5 * dt); if (!V.ok) { V.x = m.x * U; V.z = m.y * U; V.ok = true; } V.x += (tx - V.x) * k; V.z += (tz - V.z) * k; const cx = Math.max(5.6, Math.min(A.W - 5.6, V.x)), cz = Math.max(4.6, Math.min(A.H - 4, V.z));
-    shake *= Math.exp(-6 * dt); punch *= Math.exp(-4.5 * dt); const amp = calm() ? 0 : [0.35, 0.8, 1.25][opt.fx], j = () => (rnd() - 0.5) * shake * amp, d = DIST - punch * amp * 2.4 + Math.min(1, m.speed / 4) * 0.9; cam.position.set(cx + j(), Math.sin(EL) * d + j(), cz + Math.cos(EL) * d + j()); cam.up.set(Math.sin(j() * 0.12), 1, 0); cam.lookAt(cx + j() * 0.4, 0, cz); cam.updateMatrixWorld(); const g = 30 / 1024 * 4, sx = Math.round(cx / g) * g, sz = Math.round(cz / g) * g; sun.position.set(sx + sunAt[0], sunAt[1], sz + sunAt[2]); sun.target.position.set(sx, 0, sz);
+    V.snd = !!R.snd; const m = R.me, cx = V.x = m.x * U, cz = V.z = m.y * U; V.ok = true;      // 自分の車を、いつも画面の真ん中に置く（向きや速さでずらさない）
+    shake *= Math.exp(-6 * dt); punch *= Math.exp(-4.5 * dt); const amp = calm() ? 0 : [0.35, 0.8, 1.25][opt.fx], j = () => (rnd() - 0.5) * shake * amp, d = DIST - punch * amp * 2.4 + 0.9; cam.position.set(cx + j(), Math.sin(EL) * d + j(), cz + Math.cos(EL) * d + j()); cam.up.set(Math.sin(j() * 0.12), 1, 0); cam.lookAt(cx + j() * 0.4, 0, cz); cam.updateMatrixWorld(); const g = 30 / 1024 * 4, sx = Math.round(cx / g) * g, sz = Math.round(cz / g) * g; sun.position.set(sx + sunAt[0], sunAt[1], sz + sunAt[2]); sun.target.position.set(sx, 0, sz);
   }
   // 計算側の位置 → 画面の位置（1200×900）
   function proj(x, y, h) { W2 = W2 || new T.Vector3(); W2.set(x * U, h || 0, y * U).project(cam); return [(W2.x + 1) / 2 * G.W, (1 - W2.y) / 2 * G.H]; }
