@@ -78,6 +78,7 @@
   function feed(t) { if (job.demo) return; const p = document.createElement("p"); p.textContent = t; $("feed").append(p); while ($("feed").children.length > 4) $("feed").firstChild.remove(); setTimeout(() => p.remove(), 3800); }
   const nm = (i) => race.cars[i].name, near = (c) => Math.max(0, 1 - Math.hypot(c.x - me.x, c.z - me.z) / 22);
   const I3 = G.input3; I3.setRumble(cfg.rumble);
+  let toldR = null, told = {}; const why = (k, a, b) => { if (toldR !== race) { toldR = race; told = {}; } told[k] = (told[k] || 0) + 1; if (told[k] <= 2) say(a + " " + b, 1); else if (told[k] % 3 === 0) say(a, 0); };
   function carEvent(c, v, e) {
     const mine = c === me, k = tr.surf(c.surf).dust;
     if (e === "takeoff") { const k2 = Math.min(1.4, Math.max(0, c.vy) / 6); if (c.speed > 6 && k2 > 0.35) { rv.launch(c, k2, k); v.b.vh += 60 * k2; if (mine) { jump.x = c.prog; jump.on = 1; } } }
@@ -85,6 +86,11 @@
       const h = Math.min(1.7, e[1] / 8); if (h > 0.25) { fx.burst(c.x, c.y, c.z, 6 + h * 9 | 0, k, 0.5 + h * 0.6); v.hit(e[1]); if (h > 0.7) { rv.ring(c.x, c.y, c.z, 2 + h * 2.4, "#fff1d6", 0.32); fx.grind(c.x, c.y + 0.12, c.z, c.vx, c.vz, 5 + h * 9 | 0, v.main, "#b9bdc6"); } }
       if (mine) { shake = Math.max(shake, h * 0.45); if (h > 0.4) I3.rumble(h * 0.6, 120); kick = Math.max(kick, h * 0.75); jump.on = 0; if (e[2] > 0.45) say(e[3] ? `ナイスジャンプ！ ${(c.prog - jump.x).toFixed(1)}m  バッテリー +${Math.round(Math.min(16, e[2] * 18))}` : "ななめ着地…", h > 1 && e[3] ? 2 : 0); }
     }
+    // セッティングが合わないときの乱れ：何が起きたかと、わけを出す（わけは同じ種類につき1レース2回まで）
+    else if (e[0] === "hop") { fx.burst(c.x, c.y, c.z, 8, k, 0.7); v.b.vr += (Math.random() - 0.5) * 3; if (mine) { shake = Math.max(shake, 0.25); I3.rumble(0.35, 90); if (e[1] === 1) why("hop", "はねた！", e[2] > 0 ? "サスが硬すぎる" : "サスが柔らかすぎる"); } }
+    else if (e[0] === "bog") { fx.burst(c.x, c.y, c.z, 12, k, 0.9); if (mine) { I3.rumble(0.3, 300); why("bog", "足をとられた！", "タイヤか重さが合っていない"); } }
+    else if (e[0] === "skid") { for (let i = 0; i < 12; i++) fx.puff(c.x, c.y + 0.15, c.z, c.vx * 0.25 + (Math.random() - 0.5) * 5, 0.7, c.vz * 0.25 + (Math.random() - 0.5) * 5, 0.4, 1, 0.45, "#e4f0f8", 0.5); if (mine) { shake = Math.max(shake, 0.2); I3.rumble(0.4, 200); why("skid", "ズルッ！", "飛ばしすぎ。タイヤも見直そう"); } }
+    else if (e[0] === "wheelie") { fx.burst(c.x, c.y, c.z, 8, k, 0.8); if (mine) why("whee", "前輪が浮いた！", "前が軽すぎる"); }
     else if (e === "pad") { if (mine) I3.rumble(0.4, 160); for (let i = 0; i < 10; i++) fx.puff(c.x, c.y + 0.2, c.z, c.vx * 0.2 + (Math.random() - 0.5) * 6, 1 + Math.random() * 2, c.vz * 0.2 + (Math.random() - 0.5) * 6, 0.16, -0.2, 0.3, "#59d8ff", 1, 4); if (mine) say("加速パネル！", 1); }
     else if (e[0] === "wall") { const L = c.loc, n = [-L.tz * e[2], L.tx * e[2]]; fx.sparks(c.x + n[0] * 0.5, c.y, c.z + n[1] * 0.5, Math.min(12, 3 + e[1])); v.b.vr += e[2] * e[1] * 0.25; if (mine) shake = Math.max(shake, Math.min(0.55, e[1] * 0.05)); }
     else if (e === "driftEnd" && mine && c.driftLen > 9) say((c.driftLen > 28 ? "スーパードリフト！ +" : "ドリフト +") + Math.round(c.driftLen), c.driftLen > 28 ? 2 : 0);

@@ -5,6 +5,7 @@
   //   m … 掛け算で効く性能  rough … 悪路の強さへの足し算  ty … 路面ごとの食いつき  lg … 何番目のリーグから買えるか
   //   x … 特別な効き目：df=速いほど食いつく stab=着地で失速しない slip=スリップストリームの倍率 airbrk=止まる力 sight=夜の見通し fogsight=霧と吹雪の見通し
   //        flash=後ろの車にスリップストリームを使わせない nojam=混信しない radar=部品箱の中身を選べる hack=混信ノイズを強くする prize=賞金の倍率   sp … その説明（画面の札）
+  //   f … 走りのくせ：hd=サスの硬さ dp=はねを吸う力 sk=砂や泥でうまる sl=ぬれた道ですべる ic=氷ですべる wh=前輪の浮きやすさ（合わないと挙動が乱れる）
   //   wet … 雨の日の食いつき  good / bad … 画面に出す長所と短所
   G.SLOTS = [
     { id: "motor", jp: "モーター" }, { id: "battery", jp: "バッテリー" }, { id: "tyre", jp: "タイヤ" }, { id: "susp", jp: "サスペンション" },
@@ -24,38 +25,38 @@
     { id: "b1", slot: "battery", lg: 0, price: 800, jp: "大容量バッテリー", good: "ブーストが長く続く", bad: "重くて加速が鈍る", m: { use: 0.72, weight: 1.06, acc: 0.88 } },
     { id: "b5", slot: "battery", lg: 0, price: 800, jp: "軽量バッテリー", good: "軽くて出足がよい", bad: "すぐ空になる", m: { acc: 1.12, weight: 0.94, use: 1.3 } },
     { id: "b2", slot: "battery", lg: 1, price: 1500, jp: "急速充電バッテリー", good: "ドリフトやせり合いで、すぐたまる", bad: "ブーストが弱い", m: { charge: 1.45, bst: 0.7 } },
-    { id: "b6", slot: "battery", lg: 1, price: 1500, jp: "鉛バッテリー", good: "どっしり重く、押し負けない", bad: "加速が鈍く、少しのびない", m: { weight: 1.1, push: 1.1, tough: 1.03, acc: 0.92, vmax: 0.995 } },
+    { id: "b6", f: { sk: 0.15 }, slot: "battery", lg: 1, price: 1500, jp: "鉛バッテリー", good: "どっしり重く、押し負けない", bad: "加速が鈍く、少しのびない", m: { weight: 1.1, push: 1.1, tough: 1.03, acc: 0.92, vmax: 0.995 } },
     { id: "b3", slot: "battery", lg: 2, price: 2600, jp: "高出力バッテリー", good: "ブーストが強烈", bad: "一瞬で終わる", m: { bst: 1.5, use: 1.5 } },
     { id: "b4", slot: "battery", lg: 3, price: 4000, jp: "レース用バッテリー", good: "強いブーストと早い充電", bad: "当たるとこわれやすい", m: { bst: 1.14, charge: 1.1, tough: 0.88 } },
     // ----- タイヤ -----
-    { id: "t1", slot: "tyre", wet: 1.05, lg: 0, price: 800, jp: "スパイクタイヤ", good: "土・泥・芝・砂に強い", bad: "舗装や室内ですべる", ty: tyre([1.11, 0.94, 1.02, { mud: 1.2, sand: 1.16 }]) },
-    { id: "t2", slot: "tyre", wet: 0.86, lg: 0, price: 800, jp: "スリックタイヤ", good: "舗装・室内・板に強い", bad: "土と雪ではすべる", ty: tyre([0.91, 1.1, 0.86, { mud: 0.84 }]) },
-    { id: "t3", slot: "tyre", wet: 1.03, lg: 1, price: 1500, jp: "スタッドタイヤ", good: "雪と氷に食いつく", bad: "ほかの路面では重い", m: { vmax: 0.997 }, ty: tyre([1, 0.95, 1.14, { ice: 1.45, deep: 1.18 }]) },
-    { id: "t5", slot: "tyre", wet: 0.92, lg: 1, price: 1500, jp: "ハードタイヤ", good: "転がりが軽く、最高速がのびる", bad: "カーブでふんばれない", m: { vmax: 1.017 }, ty: tyre([0.94, 0.95, 0.92, {}]) },
-    { id: "t6", slot: "tyre", wet: 0.96, lg: 2, price: 2600, jp: "ワイドタイヤ", good: "カーブが速く、押されてもずれない", bad: "加速が鈍い", m: { grip: 1.07, push: 1.07, acc: 0.93 } },
-    { id: "t4", slot: "tyre", wet: 1.06, lg: 3, price: 4200, jp: "ソフトタイヤ", good: "どの路面でも強く食いつく", bad: "転がりが重く、最高速が落ちる", m: { vmax: 0.984, use: 1.1 }, ty: tyre([1.11, 1.11, 1.11, {}]) },
-    { id: "t7", slot: "tyre", wet: 1.24, lg: 1, price: 1600, jp: "レインタイヤ", good: "雨の日はだれよりも食いつく", bad: "かわいた道ではすぐ負ける", sp: "雨の食いつき +24%", ty: tyre([0.93, 0.93, 0.96, {}]) },
+    { id: "t1", f: { sk: 0, sl: 0.15, ic: 0.35 }, slot: "tyre", wet: 1.05, lg: 0, price: 800, jp: "スパイクタイヤ", good: "土・泥・芝・砂に強い", bad: "舗装や室内ですべる", ty: tyre([1.11, 0.94, 1.02, { mud: 1.2, sand: 1.16 }]) },
+    { id: "t2", f: { sk: 0.6, sl: 1, ic: 1 }, slot: "tyre", wet: 0.86, lg: 0, price: 800, jp: "スリックタイヤ", good: "舗装・室内・板に強い", bad: "土と雪ではすべる", ty: tyre([0.91, 1.1, 0.86, { mud: 0.84 }]) },
+    { id: "t3", f: { sk: 0.2, sl: 0.4, ic: 0 }, slot: "tyre", wet: 1.03, lg: 1, price: 1500, jp: "スタッドタイヤ", good: "雪と氷に食いつく", bad: "ほかの路面では重い", m: { vmax: 0.997 }, ty: tyre([1, 0.95, 1.14, { ice: 1.45, deep: 1.18 }]) },
+    { id: "t5", f: { sk: 0.62, sl: 0.75, ic: 0.8 }, slot: "tyre", wet: 0.92, lg: 1, price: 1500, jp: "ハードタイヤ", good: "転がりが軽く、最高速がのびる", bad: "カーブでふんばれない", m: { vmax: 1.017 }, ty: tyre([0.94, 0.95, 0.92, {}]) },
+    { id: "t6", f: { sk: 0, sl: 0.55, ic: 0.4 }, slot: "tyre", wet: 0.96, lg: 2, price: 2600, jp: "ワイドタイヤ", good: "カーブが速く、押されてもずれない", bad: "加速が鈍い", m: { grip: 1.07, push: 1.07, acc: 0.93 } },
+    { id: "t4", f: { sk: 0.35, sl: 0.3, ic: 0.3 }, slot: "tyre", wet: 1.06, lg: 3, price: 4200, jp: "ソフトタイヤ", good: "どの路面でも強く食いつく", bad: "転がりが重く、最高速が落ちる", m: { vmax: 0.984, use: 1.1 }, ty: tyre([1.11, 1.11, 1.11, {}]) },
+    { id: "t7", f: { sk: 0.35, sl: 0, ic: 0.5 }, slot: "tyre", wet: 1.24, lg: 1, price: 1600, jp: "レインタイヤ", good: "雨の日はだれよりも食いつく", bad: "かわいた道ではすぐ負ける", sp: "雨の食いつき +24%", ty: tyre([0.93, 0.93, 0.96, {}]) },
     // ----- サスペンション -----
-    { id: "s1", slot: "susp", lg: 0, price: 700, jp: "ロングダンパー", good: "悪路でも失速しない", bad: "平らな道のカーブでゆれる", m: { grip: 0.965 }, rough: 0.2 },
-    { id: "s6", slot: "susp", lg: 0, price: 700, jp: "ハードサス", good: "押し合いでふんばる", bad: "悪路ではねる", m: { push: 1.14, grip: 1.02 }, rough: -0.12 },
-    { id: "s2", slot: "susp", lg: 1, price: 1500, jp: "ローダウンサス", good: "平らなカーブがとても速い", bad: "悪路で腹をこする", m: { grip: 1.09, vmax: 1.003 }, rough: -0.2 },
-    { id: "s5", slot: "susp", lg: 1, price: 1500, jp: "ソフトサス", good: "流しやすく、よくたまる", bad: "ふつうに曲がると遅い", m: { drift: 1.09, charge: 1.25, grip: 0.965 }, rough: 0.05 },
-    { id: "s3", slot: "susp", lg: 2, price: 2600, jp: "オイルダンパー", good: "カーブも悪路もなめらか", bad: "重くて加速が鈍い", m: { grip: 1.03, acc: 0.93, weight: 1.04 }, rough: 0.12 },
-    { id: "s4", slot: "susp", lg: 3, price: 4000, jp: "レース用サス", good: "カーブも悪路も大きく上がる", bad: "とても折れやすい", m: { grip: 1.05, tough: 0.88 }, rough: 0.1 },
+    { id: "s1", f: { hd: -0.35, dp: 0.2 }, slot: "susp", lg: 0, price: 700, jp: "ロングダンパー", good: "悪路でも失速しない", bad: "平らな道のカーブでゆれる", m: { grip: 0.965 }, rough: 0.2 },
+    { id: "s6", f: { hd: 0.62 }, slot: "susp", lg: 0, price: 700, jp: "ハードサス", good: "押し合いでふんばる", bad: "悪路ではねる", m: { push: 1.14, grip: 1.02 }, rough: -0.12 },
+    { id: "s2", f: { hd: 0.36 }, slot: "susp", lg: 1, price: 1500, jp: "ローダウンサス", good: "平らなカーブがとても速い", bad: "悪路で腹をこする", m: { grip: 1.09, vmax: 1.003 }, rough: -0.2 },
+    { id: "s5", f: { hd: -0.6 }, slot: "susp", lg: 1, price: 1500, jp: "ソフトサス", good: "流しやすく、よくたまる", bad: "ふつうに曲がると遅い", m: { drift: 1.09, charge: 1.25, grip: 0.965 }, rough: 0.05 },
+    { id: "s3", f: { hd: 0, dp: 0.6 }, slot: "susp", lg: 2, price: 2600, jp: "オイルダンパー", good: "カーブも悪路もなめらか", bad: "重くて加速が鈍い", m: { grip: 1.03, acc: 0.93, weight: 1.04 }, rough: 0.12 },
+    { id: "s4", f: { hd: 0.25, dp: 0.3 }, slot: "susp", lg: 3, price: 4000, jp: "レース用サス", good: "カーブも悪路も大きく上がる", bad: "とても折れやすい", m: { grip: 1.05, tough: 0.88 }, rough: 0.1 },
     // ----- ボディ -----
     { id: "d1", slot: "body", lg: 0, price: 800, jp: "軽量ボディ", good: "加速がよい", bad: "軽くて押し負ける", m: { acc: 1.09, weight: 0.92, tough: 0.95 } },
     { id: "d2", slot: "body", lg: 0, price: 900, jp: "強化ボディ", good: "こわれにくい", bad: "加速が落ちる", m: { tough: 1.18, acc: 0.95 } },
     { id: "d5", slot: "body", lg: 1, price: 1600, jp: "空力ボディ", good: "最高速がのびる", bad: "せり合いで押される", m: { vmax: 1.015, push: 0.85, weight: 0.97, acc: 0.97 } },
     { id: "d6", slot: "body", lg: 1, price: 1600, jp: "トゲつきボディ", good: "ぶつけるほど相手が傷つく", bad: "空気の抵抗が大きい", m: { power: 1.26, vmax: 0.991 } },
-    { id: "d3", slot: "body", lg: 2, price: 2600, jp: "重装甲ボディ", good: "重くて頑丈、当たり負けしない", bad: "加速が鈍く、最高速ものびない", m: { weight: 1.13, tough: 1.2, acc: 0.88, vmax: 0.988 } },
+    { id: "d3", f: { sk: 0.2 }, slot: "body", lg: 2, price: 2600, jp: "重装甲ボディ", good: "重くて頑丈、当たり負けしない", bad: "加速が鈍く、最高速ものびない", m: { weight: 1.12, tough: 1.21, acc: 0.91, vmax: 0.991 } },
     { id: "d4", slot: "body", lg: 3, price: 4000, jp: "カーボンボディ", good: "軽くて加速がよく、よく曲がる", bad: "紙のようにもろい", m: { acc: 1.07, grip: 1.02, weight: 0.95, tough: 0.85, vmax: 0.999 } },
     // ----- バンパー -----
-    { id: "p1", slot: "bumper", lg: 0, price: 800, jp: "スチールバンパー", good: "タックルが痛い", bad: "前が重く、曲がりにくい", m: { power: 1.2, weight: 1.03, grip: 0.98, acc: 0.98 } },
-    { id: "p5", slot: "bumper", lg: 0, price: 700, jp: "ショートノーズ", good: "鼻先が軽く、よく曲がる", bad: "ぶつかると弱い", m: { grip: 1.025, acc: 1.03, tough: 0.92, power: 0.85 } },
-    { id: "p2", slot: "bumper", lg: 1, price: 1500, jp: "ワイドバンパー", good: "せり合いで押しこむ", bad: "風を受けて、のびない", m: { push: 1.26, vmax: 0.992 } },
-    { id: "p6", slot: "bumper", lg: 1, price: 1600, jp: "角バンパー", good: "一撃がとても重い", bad: "押し合いは苦手", m: { power: 1.4, push: 0.75, weight: 0.97 } },
+    { id: "p1", f: { wh: -0.05 }, slot: "bumper", lg: 0, price: 800, jp: "スチールバンパー", good: "タックルが痛い", bad: "前が重く、曲がりにくい", m: { power: 1.2, weight: 1.03, grip: 0.98, acc: 0.98 } },
+    { id: "p5", f: { wh: 0.15 }, slot: "bumper", lg: 0, price: 700, jp: "ショートノーズ", good: "鼻先が軽く、よく曲がる", bad: "ぶつかると弱い", m: { grip: 1.025, acc: 1.03, tough: 0.92, power: 0.85 } },
+    { id: "p2", f: { wh: -0.15 }, slot: "bumper", lg: 1, price: 1500, jp: "ワイドバンパー", good: "せり合いで押しこむ", bad: "風を受けて、のびない", m: { push: 1.26, vmax: 0.992 } },
+    { id: "p6", f: { wh: -0.3 }, slot: "bumper", lg: 1, price: 1600, jp: "角バンパー", good: "一撃がとても重い", bad: "押し合いは苦手", m: { power: 1.4, push: 0.75, weight: 0.97 } },
     { id: "p3", slot: "bumper", lg: 2, price: 2600, jp: "スプリングバンパー", good: "受けた衝撃をはね返す", bad: "こちらの攻撃も軽くなる", m: { tough: 1.18, power: 0.8, acc: 0.97 } },
-    { id: "p4", slot: "bumper", lg: 3, price: 4000, jp: "レース用バンパー", good: "押す力も一撃も最上級", bad: "自分もこわれやすい", m: { power: 1.28, push: 1.18, tough: 0.87 } },
+    { id: "p4", f: { wh: -0.2 }, slot: "bumper", lg: 3, price: 4000, jp: "レース用バンパー", good: "押す力も一撃も最上級", bad: "自分もこわれやすい", m: { power: 1.28, push: 1.18, tough: 0.87 } },
     // ----- 駆動 -----
     { id: "g1", slot: "gear", lg: 0, price: 900, jp: "ボールデフ", good: "カーブで外へふくらまない", bad: "立ち上がりが少し鈍い", m: { grip: 1.06, acc: 0.94 } },
     { id: "g5", slot: "gear", lg: 0, price: 900, jp: "直結ギア", good: "悪路でも力強く進む", bad: "カーブでふくらむ", m: { acc: 1.08, vmax: 0.992, grip: 0.95 }, rough: 0.07 },
@@ -64,7 +65,7 @@
     { id: "g3", slot: "gear", lg: 2, price: 2600, jp: "ワンウェイギア", good: "カーブからの立ち上がりが速い", bad: "ドリフトが苦手で、たまりにくい", m: { acc: 1.08, grip: 1.02, drift: 0.9, charge: 0.8 } },
     { id: "g4", slot: "gear", lg: 3, price: 4200, jp: "レース用ギア", good: "曲がる・滑る・加速する、が全部上がる", bad: "電池を食い、こわれやすい", m: { grip: 1.03, acc: 1.07, drift: 1.05, use: 1.35, tough: 0.93 } },
     // ----- ウイング -----
-    { id: "w1", slot: "wing", lg: 0, price: 1000, jp: "大型ウイング", good: "速いほど、カーブで路面に食いつく", bad: "空気の抵抗で、のびない", sp: "高速カーブ +16%", m: { vmax: 0.997, acc: 0.98 }, x: { df: 0.16 } },
+    { id: "w1", f: { wh: -0.25 }, slot: "wing", lg: 0, price: 1000, jp: "大型ウイング", good: "速いほど、カーブで路面に食いつく", bad: "空気の抵抗で、のびない", sp: "高速カーブ +16%", m: { vmax: 0.997, acc: 0.98 }, x: { df: 0.16 } },
     { id: "w2", slot: "wing", lg: 1, price: 1500, jp: "ジャンプウイング", good: "着地で失速せず、よくたまる", bad: "平らな道では重いだけ", sp: "着地の失速なし・充電1.4倍", m: { acc: 0.95, vmax: 0.996, weight: 1.02 }, x: { stab: 1 } },
     { id: "w3", slot: "wing", lg: 1, price: 1500, jp: "スリップウイング", good: "前の車の後ろで、ぐんぐんのびる", bad: "一人で走ると、ふつうより遅い", sp: "スリップストリーム2倍", m: { vmax: 0.997, grip: 0.99 }, x: { slip: 2 } },
     { id: "w4", slot: "wing", lg: 2, price: 2400, jp: "エアブレーキ", good: "カーブのぎりぎりまで、つっこめる", bad: "板が重く、出足が鈍い", sp: "ブレーキ +35%", m: { brake: 1.35, acc: 0.98 }, x: { airbrk: 1.35 } },
@@ -118,9 +119,9 @@
     { jp: "ビギナーカップ", c: "#5d7a41", mul: 1, skill: 0.775, car: 0.96, mood: 0.65, ev: [["race", "garden1"], ["race", "beach1"], ["time", "garden2"], ["duel", "garden2", "sakura"]] },
     { jp: "ナイトカップ", c: "#2c4964", mul: 1.5, skill: 0.85, car: 0.98, mood: 0.9, ev: [["race", "gym1"], ["ko", "beach2"], ["time", "gym2"], ["race", "garden2~night"], ["duel", "gym1", "tetsu"]] },
     { jp: "サンセットカップ", c: "#a4583c", mul: 2.1, skill: 0.915, car: 0.992, mood: 1.1, ev: [["race", "beach2~rain"], ["race", "gym2"], ["ko", "gym1"], ["time", "snow1"], ["duel", "beach1", "nagisa"]] },
-    { jp: "スノーグランプリ", c: "#50779c", mul: 2.8, skill: 0.95, car: 1, mood: 1.3, ev: [["race", "snow2~night"], ["ko", "snow1~snow"], ["time", "snow2"], ["race", "gym1"], ["final", "snow1", "himuro"]] },
+    { jp: "スノーグランプリ", c: "#50779c", mul: 2.8, skill: 0.95, car: 0.993, mood: 1.3, ev: [["race", "snow2~night"], ["ko", "snow1~snow"], ["time", "snow2"], ["race", "gym1"], ["final", "snow1", "himuro"]] },
     // 4つのリーグを制覇したあとに開く。最後まで勝つと、金の車体色がもらえる
-    { jp: "エクストラカップ", c: "#6a3f8c", extra: true, mul: 3.4, skill: 0.95, car: 0.984, mood: 1.35, ev: [["race", "room1~night"], ["ko", "site2~rain"], ["time", "fest1"], ["race", "roof1_r~rain"], ["race", "fest2"], ["time", "room2_r"], ["ko", "roof2~fog"], ["race", "site1_r~rain~night"], ["final", "fest2", "himuro"]] },
+    { jp: "エクストラカップ", c: "#6a3f8c", extra: true, mul: 3.4, skill: 0.95, car: 0.977, mood: 1.35, ev: [["race", "room1~night"], ["ko", "site2~rain"], ["time", "fest1"], ["race", "roof1_r~rain"], ["race", "fest2"], ["time", "room2_r"], ["ko", "roof2~fog"], ["race", "site1_r~rain~night"], ["final", "fest2", "himuro"]] },
   ];
   G.GOLD = "#d8a21c";                               // エクストラカップのごほうび：金の車体色
   G.EVENT_JP = { race: "レース", time: "タイムアタック", ko: "撃破数勝負", duel: "一騎打ち", final: "決勝" };
