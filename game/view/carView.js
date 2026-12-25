@@ -22,7 +22,7 @@
         // せり合い：相手の方へ車体を預けて細かく震える
         const lean = c.cl ? (c.cl.a === c ? 1 : -1) * (c.cl.sd || 0) : 0; this.ln = (this.ln || 0) + (lean - (this.ln || 0)) * Math.min(1, 9 * dt); const jit = c.cl ? (Math.random() - 0.5) * 0.045 : 0;
         const up = c.ground ? 0 : Math.max(-0.1, Math.min(0.16, c.vy * 0.018)); this.up = (this.up || 0) + (up - (this.up || 0)) * Math.min(1, 10 * dt);
-        u.body.rotation.set(b.p - this.up, jit * 0.5, b.r + this.ln * 0.13 + jit); if (u.parts && u.parts.radar) u.parts.elec.rotation.y += dt * 2.4;      // レーダーは回る
+        u.body.rotation.set(b.p - this.up, jit * 0.5, b.r + this.ln * 0.13 + jit); if (u.parts && u.parts.spin) u.parts.elec.rotation.y += dt * 5;      // ジャイロは回る
         u.body.position.y = u.ride + b.h + (c.cl ? Math.random() * 0.8 : 0);
         spin += (c.ground ? c.u : c.u + 16) * dt / 0.156;                                        // 空中ではタイヤが空転
         u.wheels.forEach((w, i) => { w.spin.rotation.x = w.side * spin; const st = i < 2 ? -(c.drift ? -c.drift * 0.35 + c.steer * 0.25 : c.steer * 0.5) : 0; w.steer.rotation.y = (w.side < 0 ? Math.PI : 0) + st; const dy = c.ground ? 0 : -3.2; w.dy = (w.dy || 0) + (dy - (w.dy || 0)) * Math.min(1, 12 * dt); w.steer.position.y = w.y0 == null ? (w.y0 = w.steer.position.y) : w.y0 + w.dy; });   // 浮くと足が伸びる

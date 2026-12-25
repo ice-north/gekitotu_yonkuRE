@@ -56,17 +56,22 @@
   const WING = {
     w1: (k) => { stay(k, 18); pane(k, RED, "#8c1a16", 36, [6, 16], [-12, 21], 4, 6); k.side("#ffd040", [[2, 8], [-10, 11], [-10, 13], [2, 10]], [0, 33]); }, w2: (k) => { k.box(DARK, [0, 4], [0, 12], [-4, 4]); for (let i = 0; i < 12; i++) k.box("#38a8f0", [i * 2.8, i * 2.8 + 3], [11 + i * 0.7, 13.6 + i * 0.7], [-9, 6]); k.box("#f2f6fa", [32, 34.4], [14, 32], [-10, 5]); }, w3: (k) => { stay(k, 12); pane(k, "#20b890", "#0c6a58", 32, [5, 12], [-10, 13], 5, 5); for (let i = 0; i < 3; i++) k.box("#d8fff2", [4 + i * 9, 6 + i * 9], [14, 15.4], [-14, 4]); }, w4: (k) => { k.box(DARK, [0, 24], [0, 3], [-6, 8]); k.side("#e87820", [[2, 2], [4.6, 2], [-6, 25], [-8.6, 25]], [0, 28]); for (const x of [0, 15]) k.side(DARK, [[4.6, 6], [6, 6], [-3, 22], [-4.4, 22]], [x, x + 3]); k.tube(STEEL, [[20, 3, -5], [20, 14, -1]], 1.3); },
   };
-  // ===== 電子装備：原点は取り付け台の下。レーダーは回るので別の部品にする（左右非対称なので fill で組む） =====
+  // ===== 電子装備：原点は取り付け台の下。ジャイロは回るので別の部品にする（左右非対称なので fill で組む） =====
   const stick = (k, m, a, b, r) => { const d = b.map((v, i) => v - a[i]), L2 = d[0] ** 2 + d[1] ** 2 + d[2] ** 2; k.fill(m, [Math.min(a[0], b[0]) - r, Math.max(a[0], b[0]) + r, Math.min(a[1], b[1]) - r, Math.max(a[1], b[1]) + r, Math.min(a[2], b[2]) - r, Math.max(a[2], b[2]) + r], (x, y, z) => { const t = Math.max(0, Math.min(1, ((x - a[0]) * d[0] + (y - a[1]) * d[1] + (z - a[2]) * d[2]) / L2)); return (x - a[0] - d[0] * t) ** 2 + (y - a[1] - d[1] * t) ** 2 + (z - a[2] - d[2] * t) ** 2 <= r * r; }); };
   const cube = (k, m, x0, x1, y0, y1, z0, z1) => k.fill(m, [x0, x1, y0, y1, z0, z1], (x, y, z) => x > x0 && x < x1 && y > y0 && y < y1 && z > z0 && z < z1), tubeZ = (k, m, y, r, z0, z1, r0) => k.fill(m, [-r, r, y - r, y + r, z0, z1], (x, Y, z) => { const d = Math.hypot(x, Y - y); return d <= r && d >= (r0 || 0) && z > z0 && z < z1; });
   const ELEC = {
-    // 車載カメラ：短い柱の上に、前を向いた黒いカメラと赤いランプ
-    a4: (k) => { cube(k, DARK, -4, 4, -2, 2, -4, 4); stick(k, STEEL, [0, 0, 0], [0, 12, 0], 1.6); cube(k, "#22252b", -6, 6, 11, 21, -10, 6); tubeZ(k, STEEL, 16, 4.6, 6, 9); tubeZ(k, "#3aa0e8", 16, 3, 9, 10.4); cube(k, "#ff3b30", 2.4, 5.4, 21, 23.4, -8, -5); cube(k, "#f4c62a", -6.6, 6.6, 13, 15, -8, -4); },
-    // ノイズカット：金属の箱に、青い輪が2つはまった太い線
-    a1: (k) => { cube(k, "#aab2be", -9, 9, -2, 9, -10, 7); cube(k, "#3a80e0", -9.6, 9.6, 2, 4, -10.6, 7.6); for (const z of [-6, 0]) cube(k, "#6c737e", -6, 6, 9, 10.6, z, z + 3); stick(k, DARK, [-5, 9, 4], [-5, 17, 0], 1.8); stick(k, DARK, [-5, 17, 0], [6, 17, -4], 1.8); for (const x of [-2, 3]) k.fill("#3a80e0", [x - 1.4, x + 1.4, 12, 22, -8, 5], (X, y, z) => Math.abs(X - x) < 1.4 && Math.hypot(y - 17, z + 2) < 4.4); },
-    a2: (k) => { cube(k, DARK, -5, 5, -2, 4, -5, 5); stick(k, "#5c626c", [0, 0, 0], [0, 14, 0], 1.8); k.fill("#e4e8ee", [-14, 14, 10, 38, -8, 12], (x, y, z) => { const u = y - 23 - (z - 2) * 0.35, r2 = x * x + u * u, d = z - r2 / 34 + 2; return r2 < 170 && d > 0 && d < 1.9; }); stick(k, STEEL, [0, 23, 0], [0, 26, 9], 0.9); k.ball("#40e080", [0, 26, 10], 2.4); },
-    // 妨害電波：黒い箱から、紫の輪が左右へ広がる
-    a3: (k) => { cube(k, "#22252b", -8, 8, -2, 10, -7, 7); cube(k, "#b060ff", -8.6, 8.6, 5, 7, -7.6, 7.6); stick(k, "#22252b", [0, 10, 0], [0, 17, 0], 2.4); k.ball("#e8c8ff", [0, 19, 0], 3.6); for (const r of [8, 13, 18]) k.fill("#b060ff", [-20, 20, 2, 40, -1, 1], (x, y, z) => Math.abs(z) < 0.9 && Math.abs(Math.hypot(x, y - 19) - r) < 1 && Math.abs(x) > r * 0.78); },
+    // ジャイロ：金の輪の中で、銀の円盤が回る
+    e1: (k) => { cube(k, DARK, -6, 6, -2, 3, -6, 6); stick(k, STEEL, [0, 2, 0], [0, 6, 0], 1.6); k.fill("#e8b830", [-13, 13, 5, 31, -2, 2], (x, y, z) => { const d = Math.hypot(x, y - 18); return d < 12.6 && d > 9.6 && Math.abs(z) < 1.6; }); k.fill("#d8dee8", [-9, 9, 15, 21, -9, 9], (x, y, z) => { const d = Math.hypot(x, z); return d < 8.4 && Math.abs(y - 18) < (d > 6 ? 1.8 : 1); }); stick(k, "#e0483c", [0, 9, 0], [0, 27, 0], 1.2); },
+    // 回生ブレーキ：緑の電池箱に、銅の巻き線と、もどる矢印
+    e2: (k) => { cube(k, "#2a3a30", -9, 9, -2, 8, -9, 9); cube(k, "#3fd06a", -9.6, 9.6, 2, 5, -9.6, 9.6); for (const z of [-5, 0, 5]) k.fill("#d07a30", [-7, 7, 8, 18, z - 1.6, z + 1.6], (x, y, Z) => { const d = Math.hypot(x, y - 11); return d < 6.6 && d > 3.6 && Math.abs(Z - z) < 1.4; }); stick(k, STEEL, [0, 11, -8], [0, 11, 8], 1.6); },
+    // 発進ブースター：黄と黒のしま、後ろを向いた太い筒と赤い光
+    e3: (k) => { cube(k, "#22252b", -8, 8, -2, 6, -9, 8); for (const z of [-7, -1, 5]) cube(k, "#ffcf40", -8.6, 8.6, 1, 4, z, z + 3); tubeZ(k, STEEL, 12, 7, -12, 6, 4); tubeZ(k, "#ff6a20", 12, 4.6, -10, -4); k.ball("#ff3b30", [0, 20, 4], 2.6); },
+    // 空中スラスター：左右の青いノズルと小さな羽
+    e4: (k) => { cube(k, DARK, -4, 4, -2, 8, -7, 7); for (const s of [-1, 1]) { k.fill("#e8ecf2", [s * 10 - 5, s * 10 + 5, 2, 12, -12, 8], (x, y, z) => { const d = Math.hypot(x - s * 10, y - 7), R = z < -7 ? 5 : 4; return d < R && !(z < -6 && d < R - 1.6); }); k.fill("#40c8ff", [s * 10 - 3, s * 10 + 3, 4, 10, -9, -6], (x, y, z) => Math.hypot(x - s * 10, y - 7) < 3); cube(k, "#3a80e0", Math.min(s * 14, s * 21), Math.max(s * 14, s * 21), 6, 8, -6, 2); } stick(k, STEEL, [-9, 6, 0], [9, 6, 0], 1.6); },
+    // 逆境回路：赤い警告灯と、いなずまの板
+    e5: (k) => { cube(k, "#3a3f48", -9, 9, -2, 6, -8, 8); cube(k, "#8a1f1a", -9.6, 9.6, 1, 3, -8.6, 8.6); k.fill("#ff3b30", [-6, 6, 6, 18, -6, 6], (x, y, z) => Math.hypot(x, z) < 5.4 && y < 11 || Math.hypot(x, y - 11, z) < 5.4); for (const [x, y] of [[8, 20], [7, 17], [9, 14], [8, 11], [7, 8]]) cube(k, "#ffe14d", x - 1.8, x + 1.8, y - 2, y + 2, -1.6, 1.6); },
+    // リミッター解除：黒い箱に、紫に光る管と、こわれた鍵
+    e6: (k) => { cube(k, "#1c1e24", -10, 10, -2, 10, -9, 8); for (const x of [-6, 0, 6]) { cube(k, "#b060ff", x - 1.6, x + 1.6, 9, 12, -8, 7); stick(k, STEEL, [x, 11, -8], [x, 17, -12], 1.7); } k.fill("#ffcf40", [-6, 6, 12, 26, 1, 5], (x, y, z) => Math.abs(z - 3) < 1.6 && (y < 18 ? Math.abs(x) < 5 : Math.hypot(x, y - 19) < 5 && Math.hypot(x, y - 19) > 3 && x < 2)); },
   };
   // ===== タイヤ =====
   const tread = (k, spec, m, fn) => { const R = spec.r, w = spec.w; for (const [x, a, dx, dy, dz] of fn(R, w)) { const c = Math.cos(a), s = Math.sin(a), y0 = c * R, z0 = s * R; k.fill(m, [x - dx, x + dx, y0 - 5, y0 + 5, z0 - 5, z0 + 5], (X, Y, Z) => { const r = Y * c + Z * s - R, t = -Y * s + Z * c; return Math.abs(X - x) <= dx && r > -2 && r <= dy && Math.abs(t) <= dz; }); } };
@@ -96,7 +101,7 @@
       const fixed = FIXED.some(s => MAKE[parts[s]]); u.parts = {}; if (fixed) { const g = geo(this.grid(id, parts)); if (g) own.push(g); u.parts.fixed = hang(g, "part"); }
       if (GLOW[parts.light]) { const k = box(20, 0, 74, -86, 64); GLOW[parts.light](k, anchors(id)); const g = geo(k); own.push(g); u.parts.glow = hang(g, "glow"); }
       if (WING[parts.wing]) { const g = once("w" + parts.wing, () => { const k = box(40, 0, 36, -18, 12); WING[parts.wing](k); return geo(k); }); u.parts.wing = hang(g, "part"); u.parts.wing.position.set(...this.wingAt(id)); }
-if (ELEC[parts.elec]) { const g = once("e" + parts.elec, () => { const k = box(22, -3, 42, -14, 14); ELEC[parts.elec](k); return geo(k); }), p = new THREE.Group(); p.position.set(...this.elecAt(id)); u.body.add(p); hang(g, "part", p); u.parts.elec = p; u.parts.radar = parts.elec === "a2"; }
+if (ELEC[parts.elec]) { const g = once("e" + parts.elec, () => { const k = box(22, -3, 42, -14, 14); ELEC[parts.elec](k); return geo(k); }), p = new THREE.Group(); p.position.set(...this.elecAt(id)); u.body.add(p); hang(g, "part", p); u.parts.elec = p; u.parts.spin = parts.elec === "e1"; }
       if (GEAR[parts.gear]) { const g = once("g" + parts.gear, () => { const k = G.carMesh.Kit({ x0: -4, x1: 3, y0: -12, y1: 12, z0: -12, z1: 12 }, 1.1); GEAR[parts.gear](k); return geo(k); }), w = G.carMesh.HUB.rear.w * ((TYRE[parts.tyre] || {}).w || 1); for (const q of u.wheels.slice(2)) hang(g, "part", q.spin).position.x = w - 1; }
       u.ride = RIDE[parts.susp] || 0; u.body.position.y = u.ride; return () => { for (const g of own) g.dispose(); };
     },
