@@ -6,7 +6,7 @@
 //   features : 仕掛け。at＝点の番号（小数で途中）。l0〜l1（-1〜1）を付けると、道の片側だけになる
 //     table  … 台形ジャンプ（up/flat/down の長さ、h の高さ）   kicker … 踏み切り台（up, h）
 //     mogul  … デコボコ（len, h, wave＝こぶの間隔, rows＝列の数）。列ごとに半分ずれた丸いこぶ。列の間は平ら
-//     ver（コースの指定）… 起伏を変えたら上げる。前の記録やゴーストと比べないため
+//     ver（コースの指定）… 起伏を変えたら上げる。前の記録と比べないため
 //     bumps  … 波板（len, h, wave）      surf … 路面を変える（len, to）      pad … 加速パネル（len）
 //     isle   … 分岐の島（len, w＝半幅, lat＝中心, short＝近道の側 -1左/1右）
 //     tilt   … 傾いたカーブ（len, h＝外側の高さ）    gap … 川（up, span＝川幅, down, h）。river＝何番目に川と出会う所か
