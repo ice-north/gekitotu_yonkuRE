@@ -1,7 +1,7 @@
 // game/core/play.js - レースの画面：進行・カメラ・演出・表示・設定
 (function (G) {
   const T = THREE, $ = (id) => document.getElementById(id), DT = 1 / 120, KEY = "gekitotu_re2_drive2", SHOT = /shot/.test(location.hash);
-  const cfg = Object.assign({ car: 18, color: "", cam: "fixed", ctrl: "rc", assist: 1, auto: 0, quality: "auto", dist: 1, level: 1, rumble: 1, course: "garden1", rev: 0, wx: "", tm: "", best: {}, car2: 10, cpu2: 2, tut: 0 }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
+  const cfg = Object.assign({ car: 18, color: "", cam: "fixed", ctrl: "rc", assist: 1, auto: 0, quality: "auto", dist: 1, level: 1, rumble: 1, lens: 1, course: "garden1", rev: 0, wx: "", tm: "", best: {}, car2: 10, cpu2: 2, tut: 0 }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cfg)); return true; } catch (e) { return false; } };      // 保存できない環境ではそのまま
   if (!cfg.ta || typeof cfg.ta !== "object" || Array.isArray(cfg.ta)) cfg.ta = {};      // タイムアタックの記録：コース → { t: 3周の秒, car }
   // 前の形の記録からタイムだけを引き継ぐ。うまく保存できたら、前の記録は片づける
@@ -200,12 +200,19 @@
   function ahead() { const p = view.root.position, f = 2.8 + me.speed * 0.1, l = Math.hypot(me.vx, me.vz) || 1; fx.U2.me.value.set(p.x, p.y, p.z); fx.U2.ah.value.set(p.x + me.vx / l * f, p.y, p.z + me.vz / l * f); }
   function draw(a, dt) {
     race.cars.forEach((c, i) => views[i].update(c, a, dt)); rv.update(dt, views);
-    if (duo) { fx.update(dt); world.tick(time, focus); wsky.tick(dt, time, focus, race, me, cue); world.fade(view.root.position, dt, slot[1].view.root.position); const p = panes(); for (const i of [0, 1]) { swap(i); ahead(); camera(dt); cuts(p[i]); bst += ((me.boosting ? 1 : 0) - bst) * Math.min(1, 6 * dt); post.fin.uniforms.boost.value = bst; paintTo(scene, cam, p[i]); } swap(0); R.setScissorTest(false); hud2(dt, p); if (!paused && dt > 0) G.raceSound.frame(dt, race, me, world); return; }
+    if (duo) { fx.update(dt); world.tick(time, focus); wsky.tick(dt, time, focus, race, me, cue); world.fade(view.root.position, dt, slot[1].view.root.position); const p = panes(); for (const i of [0, 1]) { swap(i); ahead(); camera(dt); cuts(p[i]); bst += ((me.boosting ? 1 : 0) - bst) * Math.min(1, 6 * dt); post.fin.uniforms.boost.value = bst; drops(dt, i, cam.aspect); paintTo(scene, cam, p[i]); } swap(0); R.setScissorTest(false); hud2(dt, p); if (!paused && dt > 0) G.raceSound.frame(dt, race, me, world); return; }
     ahead(); fx.update(dt); camera(dt); cuts(); world.tick(time, focus); wsky.tick(dt, time, focus, race, me, cue); world.fade(view.root.position, dt); if (V.breath && dt > 0) breath(dt);
     post.fin.uniforms.boost.value += ((me.boosting ? 1 : 0) - post.fin.uniforms.boost.value) * Math.min(1, 6 * dt);
-    paintTo(scene, cam); if (!job.demo) { hud(dt); if (!paused && dt > 0) G.raceSound.frame(dt, race, me, world); }
+    drops(dt, 0, cam.aspect); paintTo(scene, cam); if (!job.demo) { hud(dt); if (!paused && dt > 0) G.raceSound.frame(dt, race, me, world); }
+  }
+  // レンズの水滴：雨のとき、定点のカメラ（操縦台と、リプレイの道ばた）だけに付く。2人対戦では画面ごとに別
+  const drip = [null, null], LP = new T.Vector3(); let lensNow = null;
+  function drops(dt, i, a) {
+    const k = RP ? RP.kind : cfg.cam, on = Q.post && cfg.lens && !job.demo && (V.rain || V.blizzard) && (k === "stand" || k === "side"); lensNow = null; if (!on) { if (drip[i]) drip[i].clear(); return; }
+    const p = view.root.position; LP.set(p.x, p.y + 0.4, p.z).project(cam); const m = drip[i] || (drip[i] = G.makeLens()); m.update(dt, a, (LP.x + 1) / 2 * a, (1 - LP.y) / 2, V.blizzard ? "snow" : "rain", 0.6 + 0.4 * Math.min(1, V.rain || 1)); lensNow = m;
   }
   function paintTo(scene, cam, vp) {
+    { const u = post.fin.uniforms, on = lensNow && (cam === camA || cam === camB); u.wet.value = on ? 1 : 0; if (on) { u.lens.value = lensNow.tex; u.asp.value = cam.aspect; } }
     post.fin.uniforms.tilt.value = (cam === camA || cam === camB) && !job.demo ? RP && RP.kind === "seat" ? 0 : 0.28 : 0.6;      // 走っているあいだは、先の道が見えるようにぼかしを弱める
     if (vp) { const y = innerHeight - vp[1] - vp[3]; R.setRenderTarget(null); R.setScissorTest(true); R.setViewport(vp[0], y, vp[2], vp[3]); R.setScissor(vp[0], y, vp[2], vp[3]); }
     if (Q.post) { R.toneMapping = T.NoToneMapping; R.outputColorSpace = T.LinearSRGBColorSpace; post.render(scene, cam); } else { R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.05; R.outputColorSpace = T.SRGBColorSpace; R.setRenderTarget(null); R.render(scene, cam); }
@@ -332,7 +339,7 @@
   }
 
   // ===== 設定 =====
-  const OPT = { rev: [[0, "順走"], [1, "逆走"]], wx: [["", "晴れ"], ["rain", "雨"], ["fog", "霧"]], tm: [["", "いつもの"], ["day", "昼"], ["dusk", "夕方"], ["night", "夜"]], level: [[0, "やさしい"], [1, "ふつう"], [2, "つよい"]], cam: [["fixed", "向き固定で追う"], ["course", "コースに合わせて回る"], ["stand", "操縦台から見る（定点ズーム）"]], ctrl: [["rc", "ラジコン式（左右に切る）"], ["dir", "行きたい方向へ倒す"]], assist: [[0, "なし"], [1, "弱"], [2, "強"]], auto: [[0, "手動"], [1, "自動"]], quality: [["auto", "自動"], ["high", "高"], ["mid", "中"], ["low", "低"]], dist: [[0.7, "近い"], [1, "標準"], [1.35, "遠い"]], rumble: [[1, "あり"], [0, "なし"]] };
+  const OPT = { rev: [[0, "順走"], [1, "逆走"]], wx: [["", "晴れ"], ["rain", "雨"], ["fog", "霧"]], tm: [["", "いつもの"], ["day", "昼"], ["dusk", "夕方"], ["night", "夜"]], level: [[0, "やさしい"], [1, "ふつう"], [2, "つよい"]], cam: [["fixed", "向き固定で追う"], ["course", "コースに合わせて回る"], ["stand", "操縦台から見る（定点ズーム）"]], ctrl: [["rc", "ラジコン式（左右に切る）"], ["dir", "行きたい方向へ倒す"]], assist: [[0, "なし"], [1, "弱"], [2, "強"]], auto: [[0, "手動"], [1, "自動"]], quality: [["auto", "自動"], ["high", "高"], ["mid", "中"], ["low", "低"]], lens: [[1, "あり"], [0, "なし"]], dist: [[0.7, "近い"], [1, "標準"], [1.35, "遠い"]], rumble: [[1, "あり"], [0, "なし"]] };
   const again = () => { begin("race"); draw(1, 0); }, turnCar = (d) => { cfg.car = (cfg.car + d + 26) % 26; cfg.color = ""; save(); paint(); again(); }; $("carp").onclick = () => turnCar(-1); $("carn").onclick = () => turnCar(1);
   // 会場ごとに2コースずつまとめて並べる
   $("courses").innerHTML = [...new Set(G.COURSES3D.map(c => c.venue))].map(v => `<section class="v-${v}"><h2>${G.VENUES[v].jp}</h2>${G.COURSES3D.filter(c => c.venue === v).map(c => `<button data-id="${c.id}"><canvas width="216" height="128"></canvas><b>${c.name}</b></button>`).join("")}</section>`).join("");
@@ -421,5 +428,5 @@
   if (!SHOT) { show("home"); draw(1, 0); requestAnimationFrame(loop); } else { show(""); }
   G.play = { icon: G.makePartIcons(R, pmrem), run, show, fmt, shape2, garage, redraw() { if (SHOT) { garage.update(0.016, OW, OH); paintTo(garage.scene, garage.cam); } }, seed: () => seedN++, COL };
   // 確認用：時間を手で進める
-  G.dev = { show, start, job: () => job, screen: () => screen, garage, views: () => views, me: () => me, race: () => race, get tr() { return tr; }, get world() { return world; }, scene, load, cam, cfg, begin, setQuality, results, watch, unwatch, rp: () => RP, rpStep, seek, tape: () => tape, R, post, run(n, f) { for (let i = 0; i < n; i++) { const a = f ? f(me, i) : null, A = a || Object.assign(G.autoDrive(me, tr, 0.98), {}); if (!a && me.battery > 40 && A.tight < 0.03) A.boost = true; sim(A); race.cars.forEach((c, k) => views[k].update(c, 1, 1 / 60)); rv.update(1 / 60, views); fx.update(1 / 60); camera(1 / 60); world.fade(view.root.position, 1 / 60); if (!duo) hud(1 / 60); } }, draw: () => draw(1, 0), wx: (d) => wsky.tick(d, time, focus, race, me, cue) };
+  G.dev = { show, start, job: () => job, screen: () => screen, garage, views: () => views, me: () => me, race: () => race, get tr() { return tr; }, get world() { return world; }, scene, load, cam, cfg, begin, setQuality, results, lens: () => drip, watch, unwatch, rp: () => RP, rpStep, seek, tape: () => tape, R, post, run(n, f) { for (let i = 0; i < n; i++) { const a = f ? f(me, i) : null, A = a || Object.assign(G.autoDrive(me, tr, 0.98), {}); if (!a && me.battery > 40 && A.tight < 0.03) A.boost = true; sim(A); race.cars.forEach((c, k) => views[k].update(c, 1, 1 / 60)); rv.update(1 / 60, views); fx.update(1 / 60); camera(1 / 60); world.fade(view.root.position, 1 / 60); if (!duo) hud(1 / 60); } }, draw: () => draw(1, 0), wx: (d) => wsky.tick(d, time, focus, race, me, cue) };
 })(window.GAME);
