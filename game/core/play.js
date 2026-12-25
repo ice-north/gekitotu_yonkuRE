@@ -49,7 +49,7 @@
     views = race.cars.map(c => { const v = G.makeCarView(scene, c.model, c.color, c.parts); v.snap(c); return v; }); me = race.cars[at]; view = views[me.id]; rv.set(race);
     if (o.p2) { duo = race.cars[at + 1]; duoT = 0; toast[0] = toast[1] = null; slot[1] = { me: duo, view: views[duo.id], cam: camB, camYaw: Math.PI, shake: 0, zoom: 0, near1: 0, fly: 0, kick: 0, focus: new T.Vector3(), look: new T.Vector3(), focusOK: false, bst: 0 }; } G.raceSound.p2 = duo;
     if (mode === "tut") { race.cars.find(c => c !== me).dead = 1e9; tut = G.tutorial.make($("tut"), tr, say); } $("tut").hidden = !tut; document.body.classList.toggle("split", !!duo); document.body.classList.toggle("lesson", !!tut); document.body.classList.toggle("alone", mode === "ta" || mode === "tut"); if (Q) size();
-    focusOK = false; camYaw = Math.PI; freeze = 0; shown = false; pops.length = 0; endT = goT = msgT = 0; $("count").textContent = ""; $("msg").className = "hud"; $("feed").innerHTML = ""; $("list").innerHTML = ""; $("cut").className = ""; cutT = 0; cutAt = -9; document.body.classList.toggle("demo", !!o.demo); listT = 0;
+    focusOK = false; camYaw = Math.PI; freeze = bst = post.fin.uniforms.boost.value = 0; shown = false; pops.length = 0; endT = goT = msgT = 0; $("count").textContent = ""; $("msg").className = "hud"; $("feed").innerHTML = ""; $("list").innerHTML = ""; $("cut").className = ""; cutT = 0; cutAt = -9; document.body.classList.toggle("demo", !!o.demo); listT = 0;
     wsky.set(V, tr, race.cars.length, Q && Q.pr < 1 || lvName === "low"); $("goal").innerHTML = (tr.def.full ? `<b>${[G.WX_JP[tr.def.wx], G.TM_JP[tr.def.tm]].filter(Boolean).join("・")}</b>　` : "") + (o.type === "time" ? "目標 " + o.times.map((t, i) => `<span>${"金銀銅"[i]} ${fmt(t)}</span>`).join("") : o.type === "ko" ? "撃破の多い順に順位が決まる" : o.type === "duel" ? `${o.who.jp}より先にゴール` : o.type === "final" ? "1位でゴール" : mode === "ta" ? taRec(tr.def) ? "自己ベスト " + fmt(taRec(tr.def).t) : "はじめての挑戦" : "");
   }
 
@@ -212,8 +212,9 @@
     const p = view.root.position; LP.set(p.x, p.y + 0.4, p.z).project(cam); const m = drip[i] || (drip[i] = G.makeLens()); m.update(dt, a, (LP.x + 1) / 2 * a, (1 - LP.y) / 2, V.blizzard ? "snow" : "rain", 0.6 + 0.4 * Math.min(1, V.rain || 1)); lensNow = m;
   }
   function paintTo(scene, cam, vp) {
-    { const u = post.fin.uniforms, on = lensNow && (cam === camA || cam === camB); u.wet.value = on ? 1 : 0; if (on) { u.lens.value = lensNow.tex; u.asp.value = cam.aspect; } }
-    post.fin.uniforms.tilt.value = (cam === camA || cam === camB) && !job.demo ? RP && RP.kind === "seat" ? 0 : 0.28 : 0.6;      // 走っているあいだは、先の道が見えるようにぼかしを弱める
+    const road = cam === camA || cam === camB; if (!road) post.fin.uniforms.boost.value = 0;      // ガレージには、ブーストの色ずれと水滴を持ちこまない
+    { const u = post.fin.uniforms, on = lensNow && road; u.wet.value = on ? 1 : 0; if (on) { u.lens.value = lensNow.tex; u.asp.value = cam.aspect; } }
+    post.fin.uniforms.tilt.value = !road ? 0 : !job.demo ? RP && RP.kind === "seat" ? 0 : 0.28 : 0.6;      // 走っているあいだは、先の道が見えるようにぼかしを弱める。ガレージはぼかさない
     if (vp) { const y = innerHeight - vp[1] - vp[3]; R.setRenderTarget(null); R.setScissorTest(true); R.setViewport(vp[0], y, vp[2], vp[3]); R.setScissor(vp[0], y, vp[2], vp[3]); }
     if (Q.post) { R.toneMapping = T.NoToneMapping; R.outputColorSpace = T.LinearSRGBColorSpace; post.render(scene, cam); } else { R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.05; R.outputColorSpace = T.SRGBColorSpace; R.setRenderTarget(null); R.render(scene, cam); }
   }
@@ -233,7 +234,7 @@
   // n コマ目へ飛ぶ。先へ少しなら進めるだけ、もどるときは頭から計算し直す
   function seek(n) {
     n = Math.max(0, Math.min(RP.end, Math.round(n))); if (n < RP.n || !RP.race || n - RP.n > 600) race = tape.run(tr, n).race; else for (let i = RP.n; i < n; i++) { tape.play(race, RP.at, i); race.ev.length = 0; }
-    const fresh = RP.race !== race; RP.race = race; RP.n = n; acc = 0; race.cars.forEach((c, i) => { views[i].snap(c); views[i].save(c); }); if (fresh) rv.set(race); fx.reset(V); pops.length = 0; freeze = pinT = goT = msgT = 0; $("msg").className = "hud"; $("count").textContent = ""; $("feed").innerHTML = ""; $("cut").className = ""; cutT = 0; RP.dir.cut(); target();
+    post.fin.uniforms.boost.value = 0; const fresh = RP.race !== race; RP.race = race; RP.n = n; acc = 0; race.cars.forEach((c, i) => { views[i].snap(c); views[i].save(c); }); if (fresh) rv.set(race); fx.reset(V); pops.length = 0; freeze = pinT = goT = msgT = 0; $("msg").className = "hud"; $("count").textContent = ""; $("feed").innerHTML = ""; $("cut").className = ""; cutT = 0; RP.dir.cut(); target();
   }
   // いまのカメラの種類。おまかせのときは、見せ場に合わせて切り替える
   function shot() {
