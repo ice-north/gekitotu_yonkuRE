@@ -56,11 +56,17 @@
   const WING = {
     w1: (k) => { stay(k, 18); pane(k, RED, "#8c1a16", 36, [6, 16], [-12, 21], 4, 6); k.side("#ffd040", [[2, 8], [-10, 11], [-10, 13], [2, 10]], [0, 33]); }, w2: (k) => { k.box(DARK, [0, 4], [0, 12], [-4, 4]); for (let i = 0; i < 12; i++) k.box("#38a8f0", [i * 2.8, i * 2.8 + 3], [11 + i * 0.7, 13.6 + i * 0.7], [-9, 6]); k.box("#f2f6fa", [32, 34.4], [14, 32], [-10, 5]); }, w3: (k) => { stay(k, 12); pane(k, "#20b890", "#0c6a58", 32, [5, 12], [-10, 13], 5, 5); for (let i = 0; i < 3; i++) k.box("#d8fff2", [4 + i * 9, 6 + i * 9], [14, 15.4], [-14, 4]); }, w4: (k) => { k.box(DARK, [0, 24], [0, 3], [-6, 8]); k.side("#e87820", [[2, 2], [4.6, 2], [-6, 25], [-8.6, 25]], [0, 28]); for (const x of [0, 15]) k.side(DARK, [[4.6, 6], [6, 6], [-3, 22], [-4.4, 22]], [x, x + 3]); k.tube(STEEL, [[20, 3, -5], [20, 14, -1]], 1.3); },
   };
-  // ===== アンテナ：原点は根もと。しなるので別の部品にする（左右非対称なので fill で組む） =====
+  // ===== 電子装備：原点は取り付け台の下。レーダーは回るので別の部品にする（左右非対称なので fill で組む） =====
   const stick = (k, m, a, b, r) => { const d = b.map((v, i) => v - a[i]), L2 = d[0] ** 2 + d[1] ** 2 + d[2] ** 2; k.fill(m, [Math.min(a[0], b[0]) - r, Math.max(a[0], b[0]) + r, Math.min(a[1], b[1]) - r, Math.max(a[1], b[1]) + r, Math.min(a[2], b[2]) - r, Math.max(a[2], b[2]) + r], (x, y, z) => { const t = Math.max(0, Math.min(1, ((x - a[0]) * d[0] + (y - a[1]) * d[1] + (z - a[2]) * d[2]) / L2)); return (x - a[0] - d[0] * t) ** 2 + (y - a[1] - d[1] * t) ** 2 + (z - a[2] - d[2] * t) ** 2 <= r * r; }); };
-  const ANT = {
-    a4: (k) => { k.ball(DARK, [0, 1, 0], 3); stick(k, "#f2f4f8", [0, 0, 0], [0, 52, 0], 1.2); k.fill("#ff4a90", [-1, 1, 34, 52, -24, 0], (x, y, z) => Math.abs(x) < 1 && z < 0 && Math.abs(y - 43) < 9 * (1 + z / 24)); k.fill(GOLD, [-2, 2, 40, 47, -10, -3], (x, y, z) => Math.abs(x) < 1.8 && (y - 43) ** 2 + (z + 6.5) ** 2 < 8); }, a1: (k) => { k.ball(DARK, [0, 1, 0], 3); for (let i = 0; i < 4; i++) k.ball("#3a80e0", [0, 4 + i * 3, 0], [2.6, 1, 2.6]); let p = [0, 0, 0]; for (let i = 1; i <= 8; i++) { const q = [0, i * 8.6, -(i * i) * 0.34]; stick(k, "#e8ecf2", p, q, 1.2); p = q; } k.ball("#3a80e0", p, 2.8); },
-    a2: (k) => { k.ball(DARK, [0, 1, 0], 3); stick(k, "#5c626c", [0, 0, 0], [0, 18, 0], 1.6); k.fill("#e4e8ee", [-14, 14, 16, 42, -8, 12], (x, y, z) => { const u = y - 27 - (z - 2) * 0.35, r2 = x * x + u * u, d = z - r2 / 34 + 2; return r2 < 170 && d > 0 && d < 1.9; }); stick(k, STEEL, [0, 27, 0], [0, 30, 9], 0.9); k.ball("#40e080", [0, 30, 10], 2.4); }, a3: (k) => { k.ball(DARK, [0, 1, 0], 3.4); stick(k, "#22252b", [0, 0, 0], [0, 26, 0], 1.6); for (const s of [-1, 1]) stick(k, "#22252b", [0, 8, 0], [s * 11, 28, 0], 1.3); k.ball("#e8c8ff", [0, 28, 0], 3.2); for (const r of [8, 13, 18]) k.fill("#b060ff", [-20, 20, 10, 48, -1, 1], (x, y, z) => Math.abs(z) < 0.9 && Math.abs(Math.hypot(x, y - 28) - r) < 1 && Math.abs(x) > r * 0.74); },
+  const cube = (k, m, x0, x1, y0, y1, z0, z1) => k.fill(m, [x0, x1, y0, y1, z0, z1], (x, y, z) => x > x0 && x < x1 && y > y0 && y < y1 && z > z0 && z < z1), tubeZ = (k, m, y, r, z0, z1, r0) => k.fill(m, [-r, r, y - r, y + r, z0, z1], (x, Y, z) => { const d = Math.hypot(x, Y - y); return d <= r && d >= (r0 || 0) && z > z0 && z < z1; });
+  const ELEC = {
+    // 車載カメラ：短い柱の上に、前を向いた黒いカメラと赤いランプ
+    a4: (k) => { cube(k, DARK, -4, 4, -2, 2, -4, 4); stick(k, STEEL, [0, 0, 0], [0, 12, 0], 1.6); cube(k, "#22252b", -6, 6, 11, 21, -10, 6); tubeZ(k, STEEL, 16, 4.6, 6, 9); tubeZ(k, "#3aa0e8", 16, 3, 9, 10.4); cube(k, "#ff3b30", 2.4, 5.4, 21, 23.4, -8, -5); cube(k, "#f4c62a", -6.6, 6.6, 13, 15, -8, -4); },
+    // ノイズカット：金属の箱に、青い輪が2つはまった太い線
+    a1: (k) => { cube(k, "#aab2be", -9, 9, -2, 9, -10, 7); cube(k, "#3a80e0", -9.6, 9.6, 2, 4, -10.6, 7.6); for (const z of [-6, 0]) cube(k, "#6c737e", -6, 6, 9, 10.6, z, z + 3); stick(k, DARK, [-5, 9, 4], [-5, 17, 0], 1.8); stick(k, DARK, [-5, 17, 0], [6, 17, -4], 1.8); for (const x of [-2, 3]) k.fill("#3a80e0", [x - 1.4, x + 1.4, 12, 22, -8, 5], (X, y, z) => Math.abs(X - x) < 1.4 && Math.hypot(y - 17, z + 2) < 4.4); },
+    a2: (k) => { cube(k, DARK, -5, 5, -2, 4, -5, 5); stick(k, "#5c626c", [0, 0, 0], [0, 14, 0], 1.8); k.fill("#e4e8ee", [-14, 14, 10, 38, -8, 12], (x, y, z) => { const u = y - 23 - (z - 2) * 0.35, r2 = x * x + u * u, d = z - r2 / 34 + 2; return r2 < 170 && d > 0 && d < 1.9; }); stick(k, STEEL, [0, 23, 0], [0, 26, 9], 0.9); k.ball("#40e080", [0, 26, 10], 2.4); },
+    // 妨害電波：黒い箱から、紫の輪が左右へ広がる
+    a3: (k) => { cube(k, "#22252b", -8, 8, -2, 10, -7, 7); cube(k, "#b060ff", -8.6, 8.6, 5, 7, -7.6, 7.6); stick(k, "#22252b", [0, 10, 0], [0, 17, 0], 2.4); k.ball("#e8c8ff", [0, 19, 0], 3.6); for (const r of [8, 13, 18]) k.fill("#b060ff", [-20, 20, 2, 40, -1, 1], (x, y, z) => Math.abs(z) < 0.9 && Math.abs(Math.hypot(x, y - 19) - r) < 1 && Math.abs(x) > r * 0.78); },
   };
   // ===== タイヤ =====
   const tread = (k, spec, m, fn) => { const R = spec.r, w = spec.w; for (const [x, a, dx, dy, dz] of fn(R, w)) { const c = Math.cos(a), s = Math.sin(a), y0 = c * R, z0 = s * R; k.fill(m, [x - dx, x + dx, y0 - 5, y0 + 5, z0 - 5, z0 + 5], (X, Y, Z) => { const r = Y * c + Z * s - R, t = -Y * s + Z * c; return Math.abs(X - x) <= dx && r > -2 && r <= dy && Math.abs(t) <= dz; }); } };
@@ -76,11 +82,11 @@
   const keep = {}, once = (key, f) => keep[key] || (keep[key] = f()), box = (x, y0, y1, z0, z1) => G.carMesh.Kit({ x0: -x, x1: x, y0, y1, z0, z1 }, VX), mats = {}, mat = (n) => mats[n] || (mats[n] = n === "glow" ? new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(1.7, 1.7, 1.7) }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: n === "tyre" ? 0.62 : 0.42, metalness: n === "tyre" ? 0 : 0.12, envMapIntensity: 0.6 }));
   const FIXED = ["motor", "battery", "susp", "body", "bumper", "light"];
   G.partMesh = {
-    anchors, VX, MAKE, WING, ANT, GEAR, TYRE, GLOW,
+    anchors, VX, MAKE, WING, ELEC, GEAR, TYRE, GLOW,
     // 車体に付く物を組んだボクセル（試験でも使う。THREE は要らない）
     grid(id, parts) { const A = anchors(id), k = box(56, 0, 74, -86, 80); for (const s of FIXED) if (MAKE[parts[s]]) MAKE[parts[s]](k, A); return k; },
     wingAt(id) { const A = anchors(id), z = A.tail ? -50 : -44; return [0, Math.max(27, Math.min(38, A.most(5, 9, z - 2, z + 4))) - 2, z]; },
-    antAt(id) { const A = anchors(id); return [11, Math.max(18, Math.min(40, A.top(11, -30))) - 1.5, -30]; },
+    elecAt(id) { const A = anchors(id); return [11, Math.max(18, Math.min(40, A.top(11, -30))) - 1.5, -30]; },
     // タイヤの形（前・後ろ）。付けていなければ null
     wheel(t, spec, side) { const q = TYRE[t]; if (!q) return null; return once("t" + t + side, () => { const s = Object.assign({}, spec, { w: spec.w * (q.w || 1) }), k = G.carMesh.buildWheel(s, "white", true, 1.5); if (q.more) q.more(k, s); return geo(k, Object.assign({ rubber: q.rub, white: q.hub, dark: "#131418", stud: "#393b42" }, Object.fromEntries(k.mats.filter(m => m && m[0] === "#").map(m => [m, m])))); }); },
     material: mat,
@@ -90,7 +96,7 @@
       const fixed = FIXED.some(s => MAKE[parts[s]]); u.parts = {}; if (fixed) { const g = geo(this.grid(id, parts)); if (g) own.push(g); u.parts.fixed = hang(g, "part"); }
       if (GLOW[parts.light]) { const k = box(20, 0, 74, -86, 64); GLOW[parts.light](k, anchors(id)); const g = geo(k); own.push(g); u.parts.glow = hang(g, "glow"); }
       if (WING[parts.wing]) { const g = once("w" + parts.wing, () => { const k = box(40, 0, 36, -18, 12); WING[parts.wing](k); return geo(k); }); u.parts.wing = hang(g, "part"); u.parts.wing.position.set(...this.wingAt(id)); }
-      if (ANT[parts.antenna]) { const g = once("a" + parts.antenna, () => { const k = box(22, -3, 74, -28, 14); ANT[parts.antenna](k); return geo(k); }); const p = new THREE.Group(); p.position.set(...this.antAt(id)); u.body.add(p); hang(g, "part", p); u.parts.antenna = p; }
+if (ELEC[parts.elec]) { const g = once("e" + parts.elec, () => { const k = box(22, -3, 42, -14, 14); ELEC[parts.elec](k); return geo(k); }), p = new THREE.Group(); p.position.set(...this.elecAt(id)); u.body.add(p); hang(g, "part", p); u.parts.elec = p; u.parts.radar = parts.elec === "a2"; }
       if (GEAR[parts.gear]) { const g = once("g" + parts.gear, () => { const k = G.carMesh.Kit({ x0: -4, x1: 3, y0: -12, y1: 12, z0: -12, z1: 12 }, 1.1); GEAR[parts.gear](k); return geo(k); }), w = G.carMesh.HUB.rear.w * ((TYRE[parts.tyre] || {}).w || 1); for (const q of u.wheels.slice(2)) hang(g, "part", q.spin).position.x = w - 1; }
       u.ride = RIDE[parts.susp] || 0; u.body.position.y = u.ride; return () => { for (const g of own) g.dispose(); };
     },

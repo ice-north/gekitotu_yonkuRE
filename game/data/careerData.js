@@ -10,7 +10,7 @@
   G.SLOTS = [
     { id: "motor", jp: "モーター" }, { id: "battery", jp: "バッテリー" }, { id: "tyre", jp: "タイヤ" }, { id: "susp", jp: "サスペンション" },
     { id: "body", jp: "ボディ" }, { id: "bumper", jp: "バンパー" }, { id: "gear", jp: "駆動" },
-    { id: "wing", jp: "ウイング" }, { id: "light", jp: "ライト" }, { id: "antenna", jp: "アンテナ" },
+    { id: "wing", jp: "ウイング" }, { id: "light", jp: "ライト" }, { id: "elec", jp: "電子装備" },
   ];
   const tyre = (o) => { const [soil, pave, ice] = o, t = {}; for (const k of ["dirt", "mud", "grass", "sand"]) t[k] = soil; for (const k of ["asphalt", "carpet", "wood", "tatami", "concrete", "stone", "steel"]) t[k] = pave; for (const k of ["snow", "deep", "ice"]) t[k] = ice; return Object.assign(t, o[3]); };
   G.PARTS = [
@@ -74,11 +74,11 @@
     { id: "l1", slot: "light", lg: 0, price: 900, jp: "強力ライト", good: "夜でも、ずっと先まで照らす", bad: "電池を食う", sp: "夜の見通し +60%", m: { use: 1.12 }, x: { sight: 1.6, fogsight: 1.1 } },
     { id: "l2", slot: "light", lg: 1, price: 1400, jp: "フォグランプ", good: "霧と吹雪を、黄色い光がつらぬく", bad: "少し重い", sp: "霧の見通し +60%", m: { acc: 0.98, weight: 1.02 }, x: { sight: 1.1, fogsight: 1.6, amber: 1 } },
     { id: "l3", slot: "light", lg: 2, price: 2400, jp: "テールフラッシュ", good: "後ろにつかれても、追いこまれない", bad: "後ろを照らすので、夜は暗い", sp: "後ろの車のスリップを封じる", m: { use: 1.06 }, x: { flash: 1, sight: 0.8 } },
-    // ----- アンテナ -----
-    { id: "a4", slot: "antenna", lg: 0, price: 1200, jp: "旗つきアンテナ", good: "目立って、賞金がふえる", bad: "旗が風を受けて、のびない", sp: "賞金 +20%", m: { vmax: 0.991 }, x: { prize: 1.2 } },
-    { id: "a1", slot: "antenna", lg: 1, price: 1500, jp: "ロングアンテナ", good: "混信ノイズが、まったく効かない", bad: "当たると折れやすい", sp: "混信を無効にする", m: { tough: 0.92 }, x: { nojam: 1 } },
-    { id: "a2", slot: "antenna", lg: 2, price: 2600, jp: "レーダー", good: "部品箱から、いま欲しい物が出る", bad: "機械が重く、出足が鈍い", sp: "アイテムを選んで取る", m: { acc: 0.95, weight: 1.03 }, x: { radar: 1 } },
-    { id: "a3", slot: "antenna", lg: 3, price: 3600, jp: "妨害アンテナ", good: "混信ノイズが、遠くまで長く効く", bad: "いつも電池を食う", sp: "混信の範囲1.7倍・時間1.5倍", m: { use: 1.18 }, x: { hack: 1 } },
+    // ----- 電子装備（勝負のかけひきに効く機械） -----
+    { id: "a4", slot: "elec", lg: 0, price: 1200, jp: "車載カメラ", good: "走りが中継されて、賞金がふえる", bad: "風を受けて、のびない", sp: "賞金 +20%", m: { vmax: 0.991 }, x: { prize: 1.2 } },
+    { id: "a1", slot: "elec", lg: 1, price: 1500, jp: "ノイズカット受信機", good: "混信ノイズが、まったく効かない", bad: "精密で、当たると弱い", sp: "混信を無効にする", m: { tough: 0.92 }, x: { nojam: 1 } },
+    { id: "a2", slot: "elec", lg: 2, price: 2600, jp: "レーダー", good: "部品箱から、いま欲しい物が出る", bad: "機械が重く、出足が鈍い", sp: "アイテムを選んで取る", m: { acc: 0.95, weight: 1.03 }, x: { radar: 1 } },
+    { id: "a3", slot: "elec", lg: 3, price: 3600, jp: "妨害電波装置", good: "混信ノイズが、遠くまで長く効く", bad: "いつも電池を食う", sp: "混信の範囲1.7倍・時間1.5倍", m: { use: 1.18 }, x: { hack: 1 } },
   ];
   // 商品名（すべて架空）。jp＝商品名、kind＝種類
   const NAME = {
@@ -90,7 +90,7 @@
     p1: "スチールホーン", p5: "ショートノーズS", p2: "ワイドガード", p6: "ハンマーヘッド", p3: "スプリングガード", p4: "バトルラムR",
     g1: "ボールデフPRO", g5: "ダイレクトロック", g2: "ドリフトマスター", g6: "ハイギヤード68", g3: "ワンウェイGT", g4: "コンペドライブR",
     t7: "レインマスター", w1: "ダウンフォースGT", w2: "スカイスタビ", w3: "スリップハンター", w4: "エアアンカー",
-    l4: "エコルミナ", l1: "サーチビームX", l2: "イエローフォグ", l3: "テールフラッシュ", a4: "ラッキーフラッグ", a1: "ロングホイップ", a2: "レーダーアイ", a3: "ジャマーR",
+    l4: "エコルミナ", l1: "サーチビームX", l2: "イエローフォグ", l3: "テールフラッシュ", a4: "オンボードカム", a1: "ノイズガードX", a2: "レーダーアイ", a3: "ジャマーR",
   };
   for (const p of G.PARTS) { p.kind = p.jp; p.jp = NAME[p.id]; }
   G.part = (id) => G.PARTS.find(p => p.id === id);

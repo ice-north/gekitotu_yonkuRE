@@ -48,4 +48,7 @@ for (const p of G.PARTS) { const a = G.statsOf(G.specOf(18)), b = G.statsOf(G.sp
 { // テスト用のボタン：お金最大・データリセット
   C.fresh(18); C.rich(); C.load(); ok(C.data.money === 9999999, "お金最大は、読み直しても残る"); ok(!C.buyPart("m4") && C.buyPart("m1"), "お金最大でも、入荷待ちの品は買えない"); M.other = "x"; C.wipe(); ok(!(K in M) && M.other === "x" && !C.data && !C.has() && C.load() === null, "リセットは、キャリアの記録だけを消す"); C.fresh(19); ok(C.data.money === 500 && C.data.cars.length === 1 && C.has(), "リセットのあと、新しく始められる");
 }
+{ // 「アンテナ」の場所をなくし「電子装備」にした：前の記録の持ち物・付けている状態・組み合わせを引き継ぐ
+  C.fresh(18); const q = JSON.parse(JSON.stringify(C.data)); q.parts = ["a4", "a2", "a1", "t1"]; q.cars[0].parts = { antenna: "a2", tyre: "t1" }; q.sets[0] = { parts: { antenna: "a4" }, tune: {} }; C.set(q); const c = C.car(); ok(c.parts.elec === "a2" && !("antenna" in c.parts) && c.parts.tyre === "t1" && C.data.sets[0].parts.elec === "a4" && C.data.parts.length === 4, "前に付けていたアンテナは、電子装備として引き継ぐ"); ok(!G.SLOTS.some(s => s.id === "antenna") && G.PARTS.filter(p => p.slot === "elec").length === 4 && G.specOf(18, c).radar === 1, "効果もそのまま"); C.save(); C.load(); ok(C.car().parts.elec === "a2", "保存し直しても残る");
+}
 process.exit(bad ? 1 : 0);
