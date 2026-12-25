@@ -205,11 +205,14 @@
     post.fin.uniforms.boost.value += ((me.boosting ? 1 : 0) - post.fin.uniforms.boost.value) * Math.min(1, 6 * dt);
     drops(dt, 0, cam.aspect); paintTo(scene, cam); if (!job.demo) { hud(dt); if (!paused && dt > 0) G.raceSound.frame(dt, race, me, world); }
   }
-  // レンズの水滴：雨のとき、定点のカメラ（操縦台と、リプレイの道ばた）だけに付く。2人対戦では画面ごとに別
+  // レンズの水滴：雨のとき、どのカメラにも付く。車と進む先のまわりは空ける。2人対戦では画面ごとに別
   const drip = [null, null], LP = new T.Vector3(); let lensNow = null;
   function drops(dt, i, a) {
-    const k = RP ? RP.kind : cfg.cam, on = Q.post && cfg.lens && !job.demo && (V.rain || V.blizzard) && (k === "stand" || k === "side"); lensNow = null; if (!on) { if (drip[i]) drip[i].clear(); return; }
-    const p = view.root.position; LP.set(p.x, p.y + 0.4, p.z).project(cam); const m = drip[i] || (drip[i] = G.makeLens()); m.update(dt, a, (LP.x + 1) / 2 * a, (1 - LP.y) / 2, V.blizzard ? "snow" : "rain", 0.6 + 0.4 * Math.min(1, V.rain || 1)); lensNow = m;
+    const k = RP ? RP.kind : cfg.cam, on = Q.post && cfg.lens && !job.demo && (V.rain || V.blizzard); lensNow = null; if (!on) { if (drip[i]) drip[i].clear(); return; }
+    const m = drip[i] || (drip[i] = G.makeLens()), kind = V.blizzard ? "snow" : "rain", amt = 0.6 + 0.4 * Math.min(1, V.rain || 1), p = view.root.position, at = (x, y, z) => { LP.set(x, y, z).project(cam); return LP.z < 1 ? [(LP.x + 1) / 2 * a, (1 - LP.y) / 2] : [a / 2, 0.5]; };
+    if (k === "seat") { const pool = me.surf === "puddle" && me.ground && me.speed > 6, hit = pool && !m.pool; m.pool = pool; m.update(dt, a, a / 2, 0.58, kind, amt, "seat", a / 2, 0.42, Math.min(1, me.speed / 20), hit); }
+    else { const c = at(p.x, p.y + 0.4, p.z); if (k === "stand" || k === "side") m.update(dt, a, c[0], c[1], kind, amt); else { const q = tr.at(me.loc.s + Math.max(4, me.speed * 0.75), me.loc.lat * 0.5), f = at(q.x, q.y + 0.3, q.z); m.update(dt, a, c[0], c[1], kind, amt, "chase", f[0], f[1]); } }
+    lensNow = m;
   }
   function paintTo(scene, cam, vp) {
     const road = cam === camA || cam === camB; if (!road) post.fin.uniforms.boost.value = 0;      // ガレージには、ブーストの色ずれと水滴を持ちこまない
