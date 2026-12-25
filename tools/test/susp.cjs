@@ -1,0 +1,12 @@
+// サスペンションの試験：場所ごとの1周の差（標準のサスとくらべる。マイナスが速い）。node tools/test/susp.cjs
+globalThis.GAME = {}; const G = globalThis.GAME, R = __dirname + "/../../"; require("vm").runInThisContext(require("fs").readFileSync(R + "src/data/cars.js", "utf8"));
+for (const f of ["data/carInfo.js", "data/courses.js", "data/careerData.js", "data/drivers.js", "sim/track.js", "sim/car.js", "sim/setup.js", "sim/driver.js", "sim/race.js"]) require(R + "game/" + f);
+let bad = 0; const ok = (c, m) => { console.log((c ? "OK  " : "NG  ") + m); if (!c) bad++; }, C = { 平ら: ["gym1", "beach1", "roof2", "oval2"], ジャンプ: ["garden2", "river1", "fest1", "gym2"], 悪路: ["snow2", "site2", "garden1", "fest2"], デコボコ: ["snow1", "site1", "hill1", "beach2"] }, T = {}, K = Object.keys(C), CARS = [18, 8, 4], B = {};
+const sp = (id, s, t, more) => G.specOf(id, { parts: Object.assign(s ? { susp: s } : {}, more || {}), tune: Object.assign({ susp: t || 0 }, more ? { mass: 2 } : {}) }), lap = (i, S) => G.lapOf(T[i], S, true); for (const k of K) for (const i of C[k]) { T[i] = new G.Track3(G.courseOf(i)); for (const id of CARS) B[id + i] = lap(i, sp(id)); }
+const diff = (s, t) => K.map(k => C[k].reduce((a, i) => a + CARS.reduce((q, id) => q + lap(i, sp(id, s, t)) - B[id + i], 0) / 3, 0) / 4), show = (d) => d.map((v, i) => K[i] + (v < 0 ? " −" : " +") + Math.abs(v).toFixed(2)).join("  ");
+// 目標の範囲（少し広めに見る）：平ら・ジャンプ・悪路・デコボコ
+const W = { s1: [[0.1, 0.5], [-0.6, -0.15], [-0.85, -0.35], [-0.8, -0.35]], s6: [[-0.5, -0.12], [0.4, 1.3], [0.4, 1.2], [0.4, 1.3]], s2: [[-0.9, -0.45], [0.1, 0.5], [0.25, 0.7], [0.25, 0.7]], s5: [[-0.15, 0.25], [-0.3, 0.4], [-0.4, 0.05], [-0.4, 0.05]], s3: [[-0.05, 0.3], [-0.5, -0.1], [-0.6, -0.2], [-0.5, -0.2]], s4: [[-0.4, -0.08], [-0.6, -0.2], [-0.5, -0.2], [-0.6, -0.25]] }, D = {};
+for (const id in W) { const d = D[id] = diff(id, 0); ok(d.every((v, i) => v >= W[id][i][0] && v <= W[id][i][1]), G.part(id).jp + "　" + show(d)); }
+ok(D.s2[0] < D.s4[0] && D.s1[2] < D.s4[2] && D.s1[3] < D.s4[3], "専門のサスは、得意な場所でレース用より速い"); const a = diff("", -1), b = diff("", 1); ok(a[3] < 0 && a[2] < 0 && b[0] < 0 && a[0] > b[0] && a[3] < b[3], `調整1段：悪路側 ${show(a)} ／ カーブ側 ${show(b)}`);
+{ const S = sp(18), n = ["dirt", "asphalt", "sand", "snow", "wood"]; ok(S.soak === 0 && S.flat === 0 && S.belly === 0 && n.every(k => G.susG(S, k) === 1 && G.susV(S, k) === 1), "標準のサスでは、何も足さない"); const h = { body: "d3", battery: "b6" }; ok(sp(18, "s6").hop > 0.1 && sp(18, "s6", 0, h).hop < 0.05, "重い車には、硬いサスが合う"); }
+process.exit(bad ? 1 : 0);

@@ -7,9 +7,9 @@
   function tips(def, type) {
     const f = def.features || [], n = (t) => f.filter(x => x.type === t).length, sf = new Set([def.surf, ...f.filter(x => x.type === "surf").map(x => x.to)]), night = def.tm ? def.tm === "night" : G.VENUE_TIME[def.venue] === "night", o = [];
     if (def.wx === "rain") o.push(["t7", "雨だからね。食いつきが段ちがいだよ"]); if (def.venue === "snow") o.push(["t3", "氷と雪には、これがないと始まらないよ"]); if (type === "ko") o.push(["d6", "ぶつけ合いなら、トゲだね"], ["p4", "撃破をねらうなら、これで決まり"], ["p1", "角は、安くて頼りになるよ"]);
-    if (def.steep) o.push(["m1", "あの登り坂は、力のあるモーターで行きな"]); if (n("gap") || n("table") > 2) o.push(["w2", "ジャンプが多いから、着地で差がつくよ"], ["s1", "着地をやわらかく受け止めてくれるよ"]); if (n("tilt")) o.push(["m2", "ずっと全開のコースだからね"], ["w1", "速いカーブで、ぐっと食いつくよ"]);
+    if (def.steep) o.push(["m1", "あの登り坂は、力のあるモーターで行きな"]); if (n("gap") || n("table") > 2) o.push(["w2", "ジャンプが多いから、着地で差がつくよ"], ["s1", "着地をやわらかく受け止めてくれるよ"]); if (n("mogul")) o.unshift(["s1", "デコボコがあるんだ。これなら、ポンポン続けて跳べるよ"]); if (n("tilt")) o.push(["m2", "ずっと全開のコースだからね"], ["w1", "速いカーブで、ぐっと食いつくよ"]);
     if (def.wx === "fog") o.push(["l2", "霧の中でも、よく見えるようになるよ"]); if (night && def.wx !== "rain") o.push(["l1", "夜だからね。ずっと先まで見えるよ"]);
-    if (HARD.includes(def.surf) && def.wx !== "rain") o.push(["t2", "平らで固い道には、つるつるがいちばん"]); if (sf.has("mud") || sf.has("sand") || def.surf === "dirt") o.push(["t1", "土や砂を、しっかりつかむよ"]); o.push(["b2", "迷ったら、電池から強くするといいよ"], ["s2", "カーブが、見ちがえるように速くなるよ"], ["m3", "速さも加速も、そつなく上がる一品さ"]); return o;
+    if (HARD.includes(def.surf) && def.wx !== "rain") o.push(["t2", "平らで固い道には、つるつるがいちばん"], ["s2", "平らなカーブで、地面に吸いつくよ"]); if (sf.has("mud") || sf.has("sand") || def.surf === "dirt") o.push(["t1", "土や砂を、しっかりつかむよ"]); o.push(["b2", "迷ったら、電池から強くするといいよ"], ["s4", "どこを走っても、足もとが決まるよ"], ["m3", "速さも加速も、そつなく上がる一品さ"]); return o;
   }
   G.makeShop = function (H) {
     const { $, C, P, btn, ic, yen } = H; let hello = 0;

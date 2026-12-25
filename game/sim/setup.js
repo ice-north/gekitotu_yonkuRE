@@ -10,9 +10,9 @@
     // 走りのくせ（標準のまま乗れば、どの車も乱れない。パーツと調整の合い方で決まる）
     const w0 = S.weight, a0 = S.acc, r0 = S.rough, F = { hd: 0, dp: 0, sk: 0.2, sl: 0.3, ic: 0.3, wh: 0 };
     if (st) {
-      for (const s of G.SLOTS) { const p = G.part(st.parts[s.id]); if (!p) continue; mul(p.m || {}); S.rough += p.rough || 0; if (p.ty) S.tyre = p.ty; if (p.wet) S.wet = p.wet; if (p.x) Object.assign(S, p.x); const f = p.f || {}; for (const n in f) if (s.id === "tyre") F[n] = f[n]; else F[n] += f[n]; }
+      for (const s of G.SLOTS) { const p = G.part(st.parts[s.id]); if (!p) continue; mul(p.m || {}); S.rough += p.rough || 0; if (p.su) for (const n in p.su) S[n] += p.su[n]; if (p.ty) S.tyre = p.ty; if (p.wet) S.wet = p.wet; if (p.x) Object.assign(S, p.x); const f = p.f || {}; for (const n in f) if (s.id === "tyre") F[n] = f[n]; else F[n] += f[n]; }
       const t = st.tune || {}, g = t.gear || 0, s = t.susp || 0, b = t.bal || 0, w = t.mass || 0, a = t.amp || 0;
-      mul({ vmax: 1 + 0.011 * g, acc: (1 - 0.034 * g) * (1 - 0.022 * w), grip: (1 + 0.012 * s) * (1 - 0.012 * b), drift: 1 + 0.02 * b, charge: 1 + 0.05 * b, weight: 1 + 0.035 * w, bst: 1 + 0.09 * a, use: 1 + 0.09 * a }); S.rough -= 0.045 * s;
+      mul({ vmax: 1 + 0.011 * g, acc: (1 - 0.034 * g) * (1 - 0.022 * w), grip: (1 + 0.012 * s) * (1 - 0.012 * b), drift: 1 + 0.02 * b, charge: 1 + 0.05 * b, weight: 1 + 0.035 * w, bst: 1 + 0.09 * a, use: 1 + 0.09 * a }); S.rough -= 0.045 * s; S.soak -= 0.1 * s; S.flat += 0.008 * s;
       F.hd += 0.24 * s; F.sl += 0.1 * b; F.ic += 0.1 * b; F.wh += 0.12 * b - 0.14 * w; F.sk += 0.06 * w;
     }
     // 重い車ほど硬いサスが要る。硬すぎればはね、柔らかすぎれば底を打ってはねる
@@ -40,7 +40,8 @@
   G.fitOf = function (tr, S) {
     const on = new Set(); for (let i = 0; i < tr.N; i++) on.add(tr.surface(i * tr.ds, 0)); for (const f of tr.surfs || []) on.add(f.to); const has = (...n) => n.some(k => on.has(k)), lv = (v, a, b) => v < a ? 0 : v < b ? 1 : 2, o = [];
     const h = lv(S.hop, 0.06, 0.2); o.push({ k: "着地", l: h, t: ["ぴたっと決まる", "少しはねる", "大きくはねて、とまらない"][h], h: h ? S.hopBy > 0 ? "サスが硬すぎる。調整を「悪路」へ" : "サスが柔らかすぎる。調整を「カーブ」へ、またはおもりを軽く" : "" });
-    if (tr.moguls && tr.moguls.length) o.push({ k: "デコボコ", l: h, t: ["ポンポン跳べる", "少しはね返る", "はね返されて続かない"][h], h: h ? "足まわりを、上の「着地」と同じように直す" : "こぶの下り側へ降りると加速する" });
+    if (tr.moguls && tr.moguls.length) o.push({ k: "デコボコ", l: Math.max(h, S.belly > 0.5 ? 1 : 0), t: h ? ["", "少しはね返る", "はね返されて続かない"][h] : S.belly > 0.5 ? "腹をこすって失速する" : S.soak > 0.4 ? "続けて、よく伸びる" : "ポンポン跳べる", h: h ? "足まわりを、上の「着地」と同じように直す" : S.belly > 0.5 ? "車高の低いサスは、平らな道向き" : "こぶの下り側へ降りると加速する" });
+    if (S.belly > 0.5 || S.soak > 0.4 || S.flat > 0.03) { let c = 0; for (let i = 0; i < tr.N; i++) if (/asphalt|concrete|carpet|tatami|steel|wood/.test(tr.surface(i * tr.ds, 0))) c++; const f = c > tr.N * 0.5, r = !f; o.push({ k: "サス", l: S.belly > 0.5 && r && !f ? 1 : 0, t: S.belly > 0.5 ? f ? "平らなカーブに吸いつく" : "腹をこすって遅い" : S.soak > 0.4 ? r ? "荒れた道を吸いこむ" : S.flat > 0.03 ? "どこでも足もとが決まる" : "平らな道ではゆれる" : f ? "平らな道でふんばる" : "平らな道で生きる", h: "" }); }
     if (has("sand", "mud", "deep")) { const b = lv(S.bog, 0.06, 0.32); o.push({ k: has("deep") ? "深い雪" : has("sand") ? "砂" : "泥", l: b, t: ["走りぬける", "少しうまる", "足をとられて進まない"][b], h: b ? "溝の深いタイヤか太いタイヤに。おもりは軽く" : "" }); }
     const wet = tr.wet, ice = has("ice"); if (wet || ice) { const k = ice && !wet ? S.iceSkid : wet && ice ? Math.max(S.skid, S.iceSkid) : S.skid, b = lv(k, 0.25, 0.6); o.push({ k: wet ? "雨の道" : "氷", l: b, t: ["しっかり食いつく", "飛ばしすぎるとすべる", "すぐズルッとすべる"][b], h: b ? (wet ? "雨用のタイヤか、溝の深いタイヤに" : "びょう付きのタイヤに") + "。前後バランスは「グリップ」へ" : "" }); }
     const w = lv(S.whee, 0.05, 0.35); o.push({ k: "出足", l: w, t: ["まっすぐ飛び出す", "前輪が少し浮く", "前輪が浮いて曲がれない"][w], h: w ? "前を重くする。おもりを重く、大きいバンパーかウイングを" : "" });
@@ -50,7 +51,9 @@
   //   ty … 選んでいるコースの路面での、タイヤの食いつき（なければ1）。加速・カーブ・ドリフトに効く
   const R = (v, mid, half) => { const t = (v - mid) / half; return 50 + 50 * t / Math.cbrt(1 + Math.abs(t) ** 3); }, ln = (v, mid, half) => R(Math.log(v), Math.log(mid), half);
   G.STATS3 = ["最高速", "加速", "カーブ", "ドリフト", "悪路", "体当たり", "頑丈さ", "バッテリー"];
-  G.statsOf = (S, ty) => { ty = ty || 1; return [R(S.vmax, 17.2, 1.6), R(S.acc * ty, 13.2, 6), R(S.grip * ty * (1 + (S.df || 0) * 0.7), 23.8, 5.2), ln(S.drift * ty * (0.7 + 0.3 * S.charge), 28.2, 0.45), R(S.rough + ((S.land || 1) - 1) * 1.6, 0.72, 0.42), ln(S.power * (0.5 + 0.5 * S.push) * S.weight, 1.25, 0.65), ln(S.tough * S.weight, 1.04, 0.6), ln(S.charge * (0.6 + 0.4 * S.bst) / S.use, 1.05, 1.1)]; };
+  //   su … そのコースの路面での、サスの曲がる力（なければ、固い道と荒れた道の半々で見る）
+  G.statsOf = (S, ty, su) => { ty = ty || 1; su = su || (G.susG(S, "asphalt") + G.susG(S, "dirt")) / 2; return [R(S.vmax, 17.2, 1.6), R(S.acc * ty, 13.2, 6), R(S.grip * ty * su * (1 + (S.df || 0) * 0.7), 23.8, 5.2), ln(S.drift * ty * (0.7 + 0.3 * S.charge), 28.2, 0.45), R(S.rough + ((S.land || 1) - 1) * 1.6, 0.72, 0.42), ln(S.power * (0.5 + 0.5 * S.push) * S.weight, 1.25, 0.65), ln(S.tough * S.weight, 1.04, 0.6), ln(S.charge * (0.6 + 0.4 * S.bst) / S.use, 1.05, 1.1)]; };
   // そのコースを1周するあいだの、タイヤの食いつきの平均
+  G.susOn = (tr, S) => { if (!S.soak && !S.flat && !S.belly) return 1; let a = 0; for (let i = 0; i < tr.N; i++) a += G.susG(S, tr.surface(i * tr.ds, 0)); return a / tr.N; };
   G.tyreOn = function (tr, S) { const w = tr.wet ? S.wet || 1 : 1; if (!S.tyre) return w; let a = 0; for (let i = 0; i < tr.N; i++) a += S.tyre[tr.surface(i * tr.ds, 0)] || 1; return a / tr.N * w; };
 })(typeof window !== "undefined" ? (window.GAME = window.GAME || {}) : globalThis.GAME);

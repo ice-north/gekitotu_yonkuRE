@@ -11,7 +11,11 @@
     tackCost: 16, tackTime: 0.24, tackSide: 8.6, tackPush: 5.5, tackWait: 0.55, spinTime: 0.85,
   };
   // 性能（1〜9）→ 走りの数値
-// 重さが走りに効く分。中量級（重さ1.1）はすべて1で、軽いと左右の反対側へ動く。部品とおもりで変わった重さも効く
+  // サスペンションが路面で効く分。soak=吸い込み（荒れた道で速い） flat=ふんばり（固く平らな道で曲がる） belly=腹をこする（荒れた道で遅い）
+  //   どれも0なら1倍。g=曲がる力 v=最高速と加速
+  const RUF = { dirt: 0.7, stone: 0.5, snow: 0.8, grass: 1, sand: 1, mud: 1, deep: 1 }, FLT = { asphalt: 1, concrete: 1, carpet: 1, tatami: 1, steel: 0.8, wood: 0.6, stone: 0.3 };
+  G.susG = (S, n) => 1 + (S.soak * 0.05 - S.belly * 0.04) * (RUF[n] || 0) + S.flat * (FLT[n] || 0); G.susV = (S, n) => 1 + (S.soak * 0.018 - S.belly * 0.01) * (RUF[n] || 0) + (S.flat * 0.13 - Math.max(0, S.soak) * 0.009) * (FLT[n] || 0);
+  // 重さが走りに効く分。中量級（重さ1.1）はすべて1で、軽いと左右の反対側へ動く。部品とおもりで変わった重さも効く
   //   stop=ブレーキと惰性の効き turn=曲がり始めの速さ slip=曲がるときに外へ流れる分 jump=飛び出し air=空中の向き変え wind=横風 rough=悪路の押し切り lag=曲がり始めの遅れ（秒）
   const HF = new WeakMap(), HREF = 1.1; G.heft = function (S) {
     let q = HF.get(S); if (q && q.w === S.weight) return q; const h = Math.max(0.8, Math.min(1.4, (S.weight || HREF) / HREF)), turn = h ** -2.4;
@@ -19,7 +23,7 @@
   };
   G.carSpec = function (d) {
     return { vmax: 15.2 + d.speed * 0.26, acc: 9.2 + d.accel * 0.62, brake: 0.8 + d.brake * 0.04, rough: 0.35 + d.offroad * 0.065, grip: 17.5 + d.handling * 0.85, drift: 21.5 + d.handling * 0.7, weight: 0.8 + d.durability * 0.05, power: 0.8 + d.attack * 0.035,
-      charge: 1, use: 1, bst: 1, tough: 1, push: 1, tyre: null, hop: 0, hopBy: 1, bog: 0, skid: 0, iceSkid: 0, whee: 0 };   // たまりやすさ・ブーストの減り・ブーストの強さ・頑丈さ・押す力・タイヤ（路面ごとの食いつき）
+      charge: 1, use: 1, bst: 1, tough: 1, push: 1, tyre: null, hop: 0, hopBy: 1, bog: 0, skid: 0, iceSkid: 0, whee: 0, soak: 0, flat: 0, belly: 0 };   // たまりやすさ・ブーストの減り・ブーストの強さ・頑丈さ・押す力・タイヤ（路面ごとの食いつき）
   };
   G.newCar = function (spec) {
     return { spec, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, om: 0, steer: 0, drift: 0, B: 0, driftT: 0, driftLen: 0, ground: true, air: 0, battery: 40, boosting: false, surf: "dirt",
@@ -68,7 +72,7 @@
     const icy = c.surf === "ice", sl = c.ground ? Math.max(tr.wet ? S.skid + (c.surf === "puddle" ? 0.25 : 0) : 0, icy ? S.iceSkid : 0) : 0;
     if (sl > 0.2 && !c.drift && c.skidCd <= 0 && c.shove <= 0 && Math.abs(c.steer) > 0.5 && v > 19.5 * (1.12 - 0.5 * sl)) { c.load += dt; if (c.load > 0.22) { c.load = 0; c.skidT = 0.35 + 0.4 * sl; c.skidCd = c.skidT + 1.3; c.skidDir = Math.sign(c.steer); c.ev.push(["skid", sl]); } } else c.load = Math.max(0, c.load - dt * 2);
     const bogK = 1 - S.bog * 0.55 * c.sunk, skK = c.skidT > 0 ? 0.55 : 1;
-    const vmax = S.vmax * bogK * c.rubber * (1 + 0.055 * c.draft * (S.slip || 1)) * (c.flat > 0 ? 0.72 : 1) * press(sf.v) * (c.boosting ? 1 + (T.boostTop - 1) * S.bst : 1), ty = (S.tyre && S.tyre[c.surf] || 1) * (tr.wet ? S.wet || 1 : 1), acc = S.acc * (1 + 0.2 * c.draft * (S.slip || 1)) * press(sf.a) * bogK * skK * (c.boosting ? 1 + (T.boostAcc - 1) * S.bst : 1) * ty, grip = ty * rough(sf.g) * (1 + c.bank * 0.35) * (1 + c.tilt * 1.15) * (S.df ? 1 + S.df * Math.min(1.6, (v / 18) ** 2) : 1) * skK * (c.flat > 0 ? 0.6 : 1);
+    const sv = G.susV(S, c.surf), vmax = S.vmax * sv * bogK * c.rubber * (1 + 0.055 * c.draft * (S.slip || 1)) * (c.flat > 0 ? 0.72 : 1) * press(sf.v) * (c.boosting ? 1 + (T.boostTop - 1) * S.bst : 1), ty = (S.tyre && S.tyre[c.surf] || 1) * (tr.wet ? S.wet || 1 : 1), acc = S.acc * sv * (1 + 0.2 * c.draft * (S.slip || 1)) * press(sf.a) * bogK * skK * (c.boosting ? 1 + (T.boostAcc - 1) * S.bst : 1) * ty, grip = ty * G.susG(S, c.surf) * rough(sf.g) * (1 + c.bank * 0.35) * (1 + c.tilt * 1.15) * (S.df ? 1 + S.df * Math.min(1.6, (v / 18) ** 2) : 1) * skK * (c.flat > 0 ? 0.6 : 1);
     const push = (sp) => sp < vmax ? inp.thr * acc * (1 - (Math.max(0, sp) / vmax) ** 2) : -Math.min(9, (sp - vmax) * 2.4);
 
     if (c.ground && c.spinT > 0) {                               // スピン：くるっと1回転しながらすべる
@@ -169,11 +173,13 @@
         c.ev.push(["land", hit, c.air, clean]);
         // デコボコ：こぶの下り側や谷へきれいに降りると「ポン！」と前へ出る。続けるほど強い（4連で頭打ち）。上り側では少し失速するだけ
         const mg = tr.moguls.length ? tr.mogulAt(L.s) || tr.mogulAt(L.s - 7) : null; if (mg && c.air > 0.1) {
-          if (clean && slope < 0.05) { c.pops = Math.min(9, c.pops + 1); const up = v < vmax * 1.06 ? 0.65 + 0.3 * Math.min(4, c.pops) : 0; if (v > 1) { c.vx *= 1 + up / v; c.vz *= 1 + up / v; } c.battery = Math.min(100, c.battery + 1.5 * S.charge); c.ev.push(["pop", c.pops]); }
-          else if (slope > 0.1) { c.pops = 0; c.vx *= 0.975; c.vz *= 0.975; }
+          if (clean && slope < 0.05 + 0.12 * S.soak) { c.pops = Math.min(9, c.pops + 1); const up = v < vmax * 1.06 ? (0.65 + 0.3 * Math.min(4, c.pops)) * (1 + 0.9 * S.soak) * (1 - 0.7 * S.belly) : 0; if (v > 1) { c.vx *= 1 + up / v; c.vz *= 1 + up / v; } c.battery = Math.min(100, c.battery + 1.5 * S.charge); c.ev.push(["pop", c.pops]); }
+          else if (slope > 0.1) { c.pops = 0; const k = 1 - 0.025 * (1 - 0.6 * S.soak) - 0.03 * S.belly; c.vx *= k; c.vz *= k; }
         }
         if (!mg && c.air > 0.3 && clean) c.battery = Math.min(100, c.battery + Math.min(16, c.air * 18) * S.charge * (S.stab ? 1.4 : 1) * (S.hop > 0.05 ? 0.5 : 1));   // きれいな着地でバッテリー回復
         if (S.stab) { /* ジャンプ用ウイング：失速しない */ } else if (!clean) { const k = mg ? 0.95 : 0.85; c.vx *= k; c.vz *= k; } else if (hit > 9) { c.vx *= 0.95; c.vz *= 0.95; }
+        // サスの吸い込み：着地の勢いを前へ逃がす。腹をこする車は、大きな着地で失速する
+        if (!mg && c.air > 0.25 && clean && (S.soak || S.belly)) { const k = 1 + (v < vmax * 1.06 ? S.soak * 0.05 * Math.min(1, c.air / 0.7) : 0) - (hit > 3 ? S.belly * 0.035 : 0); c.vx *= k; c.vz *= k; }
         c.y = gy; c.vy = Math.max(0, slope * sp); c.ground = true; c.bump = hit;
         // サスが合わないと、はね返る（浮いているあいだは曲がれず、加速もできない）
         if (hit > 4.2 && S.hop > 0.05 && c.hops < 4) { c.hops++; c.vy = Math.max(0, slope * sp) + Math.min(6, hit * S.hop + 0.9); c.y += 0.02; c.ground = false; c.air = 0; c.vx *= 0.97; c.vz *= 0.97; c.ev.push(["hop", c.hops, S.hopBy]); } else c.hops = 0;

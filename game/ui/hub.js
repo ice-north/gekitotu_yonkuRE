@@ -11,7 +11,7 @@
   const seenIc = {}, ic = (id, cls) => `<img class="ic ${cls || ""}" data-ic="${id}" alt="" ${seenIc[id] ? `src="${seenIc[id]}"` : ""}>`; let icT = 0; function fillIcons() { clearTimeout(icT); const e = $("hub").querySelector("img[data-ic]:not([src])"); if (!e) return; const id = e.dataset.ic; seenIc[id] = seenIc[id] || P.icon(id); for (const q of $("hub").querySelectorAll(`img[data-ic="${id}"]:not([src])`)) q.src = seenIc[id]; icT = setTimeout(fillIcons, 0); }
   const face = () => { const c = C.car(); return c; };
   // 能力の表示。id のマシンが st の状態で、next があれば「変えたあと」と比べる。タイヤは、選んでいるコースの路面での効き目
-  const SV = G.makeStatView($("stats"), $("pops")), track = (cid) => trk[cid] = trk[cid] || new G.Track3(course(cid)), here = () => G.LEAGUES[lg].ev[ev][1], stat = (id, st) => { const S = G.specOf(id, st); return G.statsOf(S, G.tyreOn(track(here()), S)); };
+  const SV = G.makeStatView($("stats"), $("pops")), track = (cid) => trk[cid] = trk[cid] || new G.Track3(course(cid)), here = () => G.LEAGUES[lg].ev[ev][1], stat = (id, st) => { const S = G.specOf(id, st); return G.statsOf(S, G.tyreOn(track(here()), S), G.susOn(track(here()), S)); };
   const bars = (id, st, nx, nid) => SV.show({ id: id + here(), std: stat(id, null), now: stat(id, st), next: nx ? stat(nid == null ? id : nid, nx) : null });
   const pic = (id) => { if (!tr3[id]) { const c = document.createElement("canvas"); c.width = 216; c.height = 128; const x = c.getContext("2d"); x.scale(2, 2); P.shape2(x, new G.Track3(G.courseOf(id)), 108, 64, 7, 4, "#fff"); tr3[id] = c.toDataURL(); } return tr3[id]; }, course = (id) => G.courseOf(id);
 
