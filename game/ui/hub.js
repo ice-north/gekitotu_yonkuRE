@@ -120,7 +120,7 @@
   G.makeTip($("hub"), (b) => {
     if (!C.data) return ""; const { a, v } = b.dataset, i = a === "slot" || a === "aisle" ? G.SLOTS[v] : null; if (i) return G.slotCard(i, G.part(C.car().parts[i.id])); if (a !== "part" && a !== "spart") return "";
     const p = G.part(v), s = p ? p.slot : G.SLOTS[slot].id, on = G.part(C.car().parts[s]), c = C.car(), o = Object.assign({}, c.parts); if (p) o[s] = p.id; else delete o[s]; const x = stat(c.id, mine()), y = stat(c.id, { parts: o, tune: c.tune }), ch = G.statChips(y.map((q, k) => q - x[k])), sm = (on ? on.id : "") === (p ? p.id : "");
-    const more = sm ? `<p class="now">いま付けている</p>` : `<p class="now">いまの${on ? "<b>" + on.jp + "</b>" : "標準品"}から付け替えると</p><p class="chips">${ch || "能力の大きな変化はない"}</p>`; return p ? G.partCard(p, more) : `<h3>標準の${G.SLOTS[slot].jp}</h3><p>得意も弱点もない。どのコースでも、ふつうに走る。</p>${more}`;
+    const more = sm ? `<p class="now">いま付けている</p>` : `<p class="now">いまの${on ? "<b>" + on.jp + "</b>" : "標準品"}から付け替えると</p><p class="chips">${ch || (s === "elec" ? "性能の数字はそのまま。能力だけが変わる" : "能力の大きな変化はない")}</p>`; return p ? G.partCard(p, more) : `<h3>標準の${G.SLOTS[slot].jp}</h3><p>得意も弱点もない。どのコースでも、ふつうに走る。</p>${more}`;
   }, $("panel"));
   P.garage.bind($("turn"));
   G.hub = {
