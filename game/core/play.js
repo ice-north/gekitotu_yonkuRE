@@ -120,7 +120,7 @@
       if (mine) { shake = Math.max(shake, h * 0.45); if (h > 0.4) I3.rumble(h * 0.6, 120); kick = Math.max(kick, h * 0.75); jump.on = 0; if (e[2] > 0.45 && !mog) say(e[3] ? `ナイスジャンプ！ ${(c.prog - jump.x).toFixed(1)}m  バッテリー +${Math.round(Math.min(16, e[2] * 18))}` : "ななめ着地…", h > 1 && e[3] ? 2 : 0); }
     }
     // セッティングが合わないときの乱れ：何が起きたかと、わけを出す（わけは同じ種類につき1レース2回まで）
-    else if (e[0] === "hop") { fx.burst(c.x, c.y, c.z, 8, k, 0.7); v.b.vr += (Math.random() - 0.5) * 3; if (mine) { shake = Math.max(shake, 0.25); I3.rumble(0.35, 90); if (e[1] === 1) why("hop", "はねた！", e[2] > 0 ? "サスが硬すぎる" : "サスが柔らかすぎる"); } }
+    else if (e[0] === "hop") { fx.burst(c.x, c.y, c.z, 8, k, 0.7); v.b.vr += (Math.random() - 0.5) * 3; if (mine) { shake = Math.max(shake, 0.25); I3.rumble(0.35, 90); v.b.vr += (e[3] || 0) * 2.2; if (Math.abs(e[3] || 0) > 0.9) I3.rumble(0.6, 160); if (e[1] === 1) why("hop", Math.abs(e[3] || 0) > 0.7 ? "ハンドルを取られた！" : "はねた！", e[2] > 0 ? "サスが硬すぎる" : "サスが柔らかすぎる"); } }
     else if (e[0] === "bog") { fx.burst(c.x, c.y, c.z, 12, k, 0.9); if (mine) { I3.rumble(0.3, 300); why("bog", "足をとられた！", "タイヤか重さが合っていない"); } }
     else if (e[0] === "skid") { for (let i = 0; i < 12; i++) fx.puff(c.x, c.y + 0.15, c.z, c.vx * 0.25 + (Math.random() - 0.5) * 5, 0.7, c.vz * 0.25 + (Math.random() - 0.5) * 5, 0.4, 1, 0.45, "#e4f0f8", 0.5); if (mine) { shake = Math.max(shake, 0.2); I3.rumble(0.4, 200); why("skid", "ズルッ！", "飛ばしすぎ。タイヤも見直そう"); } }
     else if (e[0] === "wheelie") { fx.burst(c.x, c.y, c.z, 8, k, 0.8); if (mine) why("whee", "前輪が浮いた！", "前が軽すぎる"); }
