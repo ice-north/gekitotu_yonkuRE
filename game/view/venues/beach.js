@@ -8,7 +8,7 @@
       const w = x1 - x0 + 260, U = { t: { value: 0 }, s: { value: shore(tr, 0, z0) }, fogC: { value: new T.Color(sky) } };
       const g = new T.PlaneGeometry(w, 150); g.rotateX(-Math.PI / 2); const m = new T.Mesh(g, new T.ShaderMaterial({ uniforms: U, vertexShader: "varying vec3 p; varying float d; void main(){ vec4 w = modelMatrix * vec4(position, 1.); p = w.xyz; vec4 v = viewMatrix * w; d = -v.z; gl_Position = projectionMatrix * v; }",
         fragmentShader: `varying vec3 p; varying float d; uniform float t, s; uniform vec3 fogC;
-          void main(){ float sh = s + sin(p.x * .05) * 3.2 + sin(p.x * .13 + 1.) * 1.1, e = sh - p.z - 1.; vec2 q = p.xz;
+          void main(){ float sh = s + sin(p.x * .05) * 3.2 + sin(p.x * .13 + 1.) * 1.1, e = sh - p.z - 1.; if (e < -3.4) discard; vec2 q = p.xz;      // 岸より内側の、くぼんだ砂からは海をのぞかせない
             float a = sin(q.x * .55 + q.y * 1.3 + t * 1.3) + sin(q.x * -.8 + q.y * .9 - t * 1.1) + sin(q.x * .23 + q.y * 2.1 + t * 1.9) * .7, b = sin(q.x * 2.3 + t * 2.) * sin(q.y * 3.1 - t * 1.6) + a * .35;
             vec3 c = mix(vec3(${q[0]}), vec3(${q[1]}), smoothstep(0., 26., e)) + vec3(.05, .05, .045) * a * ${q[4] || '1.'}; c = max(c, vec3(0.)) + vec3(${q[2]}) * pow(max(0., b * .62), 5.);
             float f = e - 1.2 - sin(t * .8 + p.x * .12) * 1.3 + sin(p.x * 1.7 + t) * .22; c = mix(c, vec3(${q[3] || '.95, .9, .84'}), smoothstep(.9, 0., abs(f)) * .85 + smoothstep(1.6, 0., abs(f - 5.5 - a * .4)) * .22);

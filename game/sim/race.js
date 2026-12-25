@@ -30,7 +30,7 @@
 
   // inputs[i]：人間の操作 { steer, thr, brk, boost, tackle, item }（tackle と item は押した瞬間だけ true）
   P.step = function (inputs, dt) {
-    const tr = this.tr; this.t += dt; this.tick++;
+    const tr = this.tr; this.t += dt; this.tick++; tr.now = Math.max(0, this.t);
     const go = this.t >= 0; if (go && this.t - dt < 0) { send(this, "go"); for (const c of this.cars) { const early = c.ai ? this.rnd() < (G.aiTraits(c.ai).first ? 1 : G.aiTraits(c.ai).late ? 0 : 0.3) : c.thrAt > -0.5 && c.thrAt < -0.02; if (early) { c.free = 0.75; send(this, "launch", c.id); } } }
     if (this.tick % 30 === 1) this.rubber();
     for (const c of this.cars) {
@@ -164,7 +164,7 @@
   // レーダー：いま役に立つ物を選ぶ（傷ついたらテープ、後ろにいるなら加速、相手が近ければ混信、先頭ならネジか盾）
   const wish = (R, c, k) => { const near = R.cars.some(o => o !== c && o.dead <= 0 && Math.hypot(o.x - c.x, o.z - c.z) < 11), l = c.hp < 55 ? ["tape"] : c.rank > 0 ? near ? ["noise", "cell"] : ["cell"] : near ? ["noise", "shield"] : ["shield", "screws"], q = l.filter(n => KEYS.includes(n)); return q.length ? q[c.lastItem === q[0] && q[1] ? 1 : 0] : k; };
   P.drafts = function (dt) {
-    for (const c of this.cars) { let on = 0; if (c.dead <= 0 && c.speed > 9 && c.ground) for (const o of this.cars) { if (o === c || o.dead > 0 || o.spec.flash || o.speed < 8 || Math.abs(o.y - c.y) > 2) continue; const dx = o.x - c.x, dz = o.z - c.z, f = dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw), l = Math.abs(-dx * Math.cos(c.yaw) + dz * Math.sin(c.yaw)); if (f > 1.3 && f < 7.5 && l < 0.95) on = Math.max(on, 1 - (f - 1.3) / 9); } c.draft += (on - c.draft) * Math.min(1, 4 * dt); if (c.draft > 0.2 && !c.boosting) c.battery = Math.min(100, c.battery + 9 * c.draft * c.spec.charge * dt); }
+    for (const c of this.cars) { let on = 0; if (c.dead <= 0 && c.speed > 9 && c.ground) for (const o of this.cars) { if (o === c || o.dead > 0 || o.spec.flash || o.speed < 8 || Math.abs(o.y - c.y) > 2) continue; const dx = o.x - c.x, dz = o.z - c.z, f = dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw), l = Math.abs(-dx * Math.cos(c.yaw) + dz * Math.sin(c.yaw)); if (f > 1 && f < 6.5 && l < 1.3 && o.surf === "puddle" && o.ground && o.speed > 9) { if (c.spray <= 0) send(this, "spray", c.id); c.spray = 0.7; } if (f > 1.3 && f < 7.5 && l < 0.95) on = Math.max(on, 1 - (f - 1.3) / 9); } if (c.spray > 0) on = 0; c.draft += (on - c.draft) * Math.min(1, (c.spray > 0 ? 12 : 4) * dt);      /* 前の車のしぶきをかぶると、スリップストリームが切れる */ if (c.draft > 0.2 && !c.boosting) c.battery = Math.min(100, c.battery + 9 * c.draft * c.spec.charge * dt); }
   };
 
   // ===== アイテム =====

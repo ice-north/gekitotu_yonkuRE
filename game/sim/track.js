@@ -39,7 +39,10 @@
     const wet = []; if (def.river) { let on = false, best = 0, bd = 9; for (let i = 0; i < N; i++) { const d = this.riverD(this.x[i], this.z[i]); if (d < 3) { if (!on || d < bd) { best = i; bd = d; } on = true; } else if (on) { wet.push(best * ds); on = false; } } if (def.rev) wet.reverse(); }
     this.features = (def.features || []).map(f => { if (f.river) { const l = f.up + f.span + f.down; return Object.assign({}, f, { s0: (wet[f.river - 1] - l / 2 + len) % len, len: l }); } const l = f.type === "table" ? f.up + f.flat + f.down : f.type === "kicker" ? f.up : f.type === "gap" ? f.up + f.span + f.down : f.len, s = this.sAt(f.at); return Object.assign({}, f, { s0: def.rev ? (s - l + len) % len : s, len: l }); });
     const of = (...t) => this.features.filter(f => t.includes(f.type));
-    this.shapes = of("table", "kicker", "bumps", "gap", "mogul"); this.moguls = of("mogul"); this.gaps = of("gap"); this.tilts = of("tilt"); this.surfs = of("surf"); this.isles = of("isle"); this.pads = of("pad"); this.winds = of("wind"); this.bowls = of("bowl");
+    this.shapes = of("table", "kicker", "bumps", "gap", "mogul"); this.moguls = of("mogul"); this.gaps = of("gap"); this.tilts = of("tilt"); this.surfs = of("surf"); this.now = 0; this.isles = of("isle"); this.pads = of("pad"); this.winds = of("wind"); this.bowls = of("bowl");
+    // 水たまり。雨の日に自動で置いた水（rain）は、川のジャンプや元からある水に重なれば置かない
+    const own = this.surfs.filter(f => f.to === "puddle" && !f.rain), hits = (f, q) => { for (let d = -8; d < f.len + 4; d += 2) if (this.into(q, f.s0 + d + len) >= 0) return true; return false; };
+    this.water = own.concat(this.surfs.filter(f => f.rain && !this.gaps.concat(own).some(q => hits(f, q)))); this.surfs = this.water.concat(this.surfs.filter(f => f.to !== "puddle"));
     for (const f of this.isles) f.c = f.lat || 0;
     for (const f of this.tilts) { let k = 0; for (let d = 0; d < f.len; d += 2) k += this.curv[I(Math.round((f.s0 + d) / ds))]; f.sd = Math.sign(k) || 1; }      // 傾いたカーブ：どちらが内側か
     // 橋：下をほかの道が通る区間（前後に少し広げる）
@@ -88,11 +91,18 @@
   T.gapAt = function (s) { for (const f of this.gaps) { const d = this.into(f, s); if (d > f.up && d < f.up + f.span) return f; } return null; };
   // 傾いたカーブの、横の傾き（0〜）
   T.tiltAt = function (s) { for (const f of this.tilts) { const d = this.into(f, s); if (d >= 0) return f.h * smooth(Math.min(d, f.len - d) / 18) / (2 * this.lerpAt(this.half, s)); } return 0; };
-  T.surface = function (s, lat) {
+  // t＝レースの時刻。寄せては引く波（tide）は、時刻を渡したときだけ路面を水にする。dry＝水たまりを数えない
+  T.surface = function (s, lat, t, dry) {
     const half = this.lerpAt(this.half, s); if (Math.abs(lat) > half) return this.def.edge || "grass";
-    for (const f of this.surfs) if (this.into(f, s) >= 0 && (f.l0 == null || (lat >= f.l0 * half && lat <= f.l1 * half))) return f.to;
+    for (const f of this.surfs) { const d = this.into(f, s); if (d < 0 || (f.l0 != null && (lat < f.l0 * half || lat > f.l1 * half)) || dry && f.to === "puddle") continue; if (f.tide && (t == null || lat * f.sea < half * this.wash(f, d, t))) continue; return f.to; }
     return this.def.surf;
   };
+  // 波の先が、道幅（-1〜1、海の側が 1）のどこまで来ているか。区間の両はしでは浅い
+  T.wash = (f, d, t) => 1.05 - 2.15 * tide(f, t) * smooth(Math.min(d, f.len - d) / 7);
+  // 波がとどく割合（0＝引ききった 〜 1＝いちばん奥まで）。tide 秒でひとまわり
+  const tide = (f, t) => Math.max(0, Math.min(1, 0.3 + 0.8 * Math.sin(t / f.tide * Math.PI * 2))); G.tide = tide;
+  // その場所の水（なければ null）
+  T.waterAt = function (s, lat, t) { if (!this.water.length || this.surface(s, lat, t) !== "puddle") return null; const half = this.lerpAt(this.half, s); return this.water.find(f => this.into(f, s) >= 0 && (f.l0 == null || lat >= f.l0 * half && lat <= f.l1 * half)) || null; };
   // 分岐の島：道のり s での、島の中心と半幅。島がなければ null。先と後ろはくさび形に細くなる
   T.isleAt = function (s, pad) {
     for (const f of this.isles) { const p = pad || 0; let d = (s - f.s0 + p) % this.len; if (d < 0) d += this.len; d -= p; if (d > f.len + p) continue; const t = Math.min(d, f.len - d); return { f, c: f.c, w: t < 0 ? 0 : f.w * Math.min(1, t / 6.5), d }; }

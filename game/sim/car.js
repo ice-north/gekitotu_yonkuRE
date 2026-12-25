@@ -26,13 +26,15 @@
     let q = HF.get(S); if (q && q.w === S.weight) return q; const h = Math.max(0.8, Math.min(1.4, (S.weight || HREF) / HREF)), turn = h ** -2.4;
     q = { w: S.weight, h, stop: h ** -0.8, turn, slip: Math.max(0, h - 1) * 1.2, jump: h ** -0.55, air: 1 / h, wind: h ** -1.2, rough: (h - 1) * 0.35, lag: (1 / turn - 1) / T.yawResponse }; HF.set(S, q); return q;
   };
+  // 水たまりで、タイヤが水に浮く量（0〜1）。速いほど浮き、浮くと曲がれず止まれない。重い車と、雨に強いタイヤは浮きにくい
+  G.aqua = (S, v) => G.smooth01((v - (11.4 + (0.3 - S.skid) * 4.5 + (G.heft(S).h - 1) * 6)) / 5.5); const FLOAT = 0.74; G.aquaGrip = (S, v) => 1 - FLOAT * G.aqua(S, v);
   G.carSpec = function (d) {
     return { vmax: 15.2 + d.speed * 0.26, acc: 9.2 + d.accel * 0.62, brake: 0.8 + d.brake * 0.04, rough: 0.35 + d.offroad * 0.065, grip: 17.5 + d.handling * 0.85, drift: 21.5 + d.handling * 0.7, weight: 0.8 + d.durability * 0.05, power: 0.8 + d.attack * 0.035,
       charge: 1, use: 1, bst: 1, tough: 1, push: 1, tyre: null, hop: 0, hopBy: 1, bog: 0, skid: 0, iceSkid: 0, whee: 0, soak: 0, flat: 0, belly: 0 };   // たまりやすさ・ブーストの減り・ブーストの強さ・頑丈さ・押す力・タイヤ（路面ごとの食いつき）
   };
   G.newCar = function (spec) {
     return { spec, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, om: 0, steer: 0, drift: 0, B: 0, driftT: 0, driftLen: 0, ground: true, air: 0, battery: 40, boosting: false, surf: "dirt",
-      hp: 100, inv: 0, shove: 0, spinT: 0, spinDir: 0, jam: 0, flat: 0, tackT: 0, tackDir: 0, tackCd: 0, free: 0, draft: 0, rubber: 1, shield: 0, soft: 0, skidT: 0, skidCd: 0, skidDir: 1, load: 0, sunk: 0, whT: 0, whOk: 1, hops: 0, pops: 0, wade: 0, over: null, tilt: 0, dead: 0, clock: 0,
+      hp: 100, inv: 0, shove: 0, spinT: 0, spinDir: 0, jam: 0, flat: 0, tackT: 0, tackDir: 0, tackCd: 0, free: 0, draft: 0, rubber: 1, shield: 0, soft: 0, skidT: 0, skidCd: 0, skidDir: 1, load: 0, sunk: 0, aq: 0, inW: 0, spray: 0, whT: 0, whOk: 1, hops: 0, pops: 0, wade: 0, over: null, tilt: 0, dead: 0, clock: 0,
       loc: { i: 0, s: 0, lat: 0 }, prog: 0, lap: 0, pitch: 0, roll: 0, slope: 0, side: 0, bank: 0, speed: 0, u: 0, slip: 0, phi: 0, bump: 0, ev: [] };
   };
   G.placeCar = function (c, tr, s, lat) {
@@ -58,7 +60,7 @@
       if (c.wade <= 0) { const f = c.over, s0 = c.loc.s, s = (f.s0 + f.up + f.span + f.down * 0.7) % tr.len, b = Math.max(c.battery, 20); let d = s - s0; if (d < -tr.len / 2) d += tr.len; G.placeCar(c, tr, s, Math.max(-2.5, Math.min(2.5, c.loc.lat))); c.prog += d; c.battery = b; c.vx = Math.sin(c.yaw) * 7; c.vz = Math.cos(c.yaw) * 7; c.speed = 7; c.inv = 1.5; c.over = null; c.pitch = c.roll = 0; c.wade = 0; c.ev.push("refloat"); }
       return;
     }
-    c.clock += dt; for (const k of ["inv", "shove", "spinT", "jam", "flat", "tackT", "tackCd", "free", "shield", "soft", "skidT", "skidCd", "whT"]) if (c[k] > 0) c[k] = Math.max(0, c[k] - dt);
+    c.clock += dt; for (const k of ["inv", "shove", "spinT", "jam", "flat", "tackT", "tackCd", "free", "shield", "soft", "skidT", "skidCd", "whT", "spray", "inW"]) if (c[k] > 0) c[k] = Math.max(0, c[k] - dt);
     if (c.jam > 0) inp = Object.assign({}, inp, { steer: Math.max(-1, Math.min(1, inp.steer * 0.5 + Math.sin(c.clock * 11) * 0.3)) });
     if (c.spinT > 0) inp = { thr: 0, brk: 0, steer: 0, boost: false };
     const S = c.spec, H = G.heft(S), sf = tr.surf(c.surf), rough = (k) => k >= 1 ? k : k + (1 - k) * (S.rough - 0.35) * 0.9, press = (k) => k >= 1 ? k : Math.min(1, k + (1 - k) * (S.rough + H.rough - 0.35) * 0.9);   // 悪路に強い車は落ち込みが小さい
@@ -74,10 +76,12 @@
     // 砂・泥・深い雪に足をとられる：走り続けるほど沈む。固い路面に出ればもどる
     const soft = c.ground && (c.surf === "sand" || c.surf === "mud" || c.surf === "deep"), s0 = c.sunk; c.sunk = soft && S.bog > 0.06 ? Math.min(1, c.sunk + dt * (c.boosting ? 0.7 : 1.5)) : Math.max(0, c.sunk - dt * 2.5); if (c.sunk > 0.5 && s0 <= 0.5) c.ev.push(["bog", S.bog]);
     // ぬれた道と氷ですべる：速いまま大きくハンドルを切り続けると、後ろが流れる
-    const icy = c.surf === "ice", sl = c.ground ? Math.max(tr.wet ? S.skid + (c.surf === "puddle" ? 0.25 : 0) : 0, icy ? S.iceSkid : 0) : 0;
+    // 水たまり：速いまま入ると浮いて、ハンドルもブレーキも効かなくなる。まっすぐなら、速さはあまり落ちない。出てからも少しのあいだ残る
+    const pud = c.ground && c.surf === "puddle", af = pud && !c.wade ? G.aqua(S, v) : 0; c.aq += (af - c.aq) * Math.min(1, (af > c.aq ? 12 : 3.4) * dt); if (pud) { if (c.inW <= 0) c.ev.push(["water", v, af]); c.inW = 0.35; } if (c.aq < 0.002) c.aq = 0;
+    const icy = c.surf === "ice", sl = c.ground ? Math.max(tr.wet && c.aq < 0.15 ? S.skid : 0, icy ? S.iceSkid : 0) : 0;
     if (sl > 0.2 && !c.drift && c.skidCd <= 0 && c.shove <= 0 && Math.abs(c.steer) > 0.5 && v > 19.5 * (1.12 - 0.5 * sl)) { c.load += dt; if (c.load > 0.22) { c.load = 0; c.skidT = 0.35 + 0.4 * sl; c.skidCd = c.skidT + 1.3; c.skidDir = Math.sign(c.steer); c.ev.push(["skid", sl]); } } else c.load = Math.max(0, c.load - dt * 2);
     const bogK = 1 - S.bog * 0.55 * c.sunk, skK = c.skidT > 0 ? 0.55 : 1;
-    const sv = G.susV(S, c.surf), vmax = S.vmax * sv * bogK * c.rubber * (1 + 0.055 * c.draft * (S.slip || 1)) * (c.flat > 0 ? 0.72 : 1) * press(sf.v) * (c.boosting ? 1 + (T.boostTop - 1) * S.bst : 1), ty = (S.tyre && S.tyre[c.surf] || 1) * (tr.wet ? S.wet || 1 : 1), acc = S.acc * sv * (1 + 0.2 * c.draft * (S.slip || 1)) * press(sf.a) * bogK * skK * (c.boosting ? 1 + (T.boostAcc - 1) * S.bst : 1) * ty, grip = ty * G.susG(S, c.surf) * rough(sf.g) * (1 + c.bank * 0.35) * (1 + c.tilt * 1.15) * (S.df ? 1 + S.df * Math.min(1.6, (v / 18) ** 2) : 1) * skK * (c.flat > 0 ? 0.6 : 1);
+    const sv = G.susV(S, c.surf), vmax = S.vmax * sv * bogK * c.rubber * (1 + 0.055 * c.draft * (S.slip || 1)) * (c.flat > 0 ? 0.72 : 1) * press(pud ? sf.v + (0.985 - sf.v) * c.aq : sf.v) * (c.boosting ? 1 + (T.boostTop - 1) * S.bst : 1), ty = (S.tyre && S.tyre[c.surf] || 1) * (tr.wet || pud ? S.wet || 1 : 1), acc = S.acc * sv * (1 + 0.2 * c.draft * (S.slip || 1)) * press(pud ? sf.a + (0.94 - sf.a) * c.aq : sf.a) * bogK * skK * (c.boosting ? 1 + (T.boostAcc - 1) * S.bst : 1) * ty, grip = (1 - FLOAT * c.aq) * ty * G.susG(S, c.surf) * rough(sf.g) * (1 + c.bank * 0.35) * (1 + c.tilt * 1.15) * (S.df ? 1 + S.df * Math.min(1.6, (v / 18) ** 2) : 1) * skK * (c.flat > 0 ? 0.6 : 1);
     const push = (sp) => sp < vmax ? inp.thr * acc * (1 - (Math.max(0, sp) / vmax) ** 2) : -Math.min(9, (sp - vmax) * 2.4);
 
     if (c.ground && c.spinT > 0) {                               // スピン：くるっと1回転しながらすべる
@@ -190,7 +194,7 @@
         if (hit > 4.2 && S.hop > 0.05 && c.hops < 4) { c.hops++; c.vy = Math.max(0, slope * sp) + Math.min(6, hit * S.hop + 0.9); c.y += 0.02; c.ground = false; c.air = 0; c.vx *= 0.97; c.vz *= 0.97; const kick = G.hopKick(c, S, hit); c.om = Math.max(-2.1, Math.min(2.1, c.om + kick)); c.ev.push(["hop", c.hops, S.hopBy, kick]); } else c.hops = 0;
       }
     }
-    c.surf = tr.surface(L.s, L.lat); if (c.pops && !tr.mogulAt(L.s)) c.pops = 0;
+    c.surf = tr.surface(L.s, L.lat, tr.now); if (c.pops && !tr.mogulAt(L.s)) c.pops = 0;
     // 地面の傾き（前後・左右）
     if (c.ground) {
       const f1 = tr.height(L.s + e * fs, L.lat + e * fl), f0 = tr.height(L.s - e * fs, L.lat - e * fl), r1 = tr.height(L.s - 0.4 * fl, L.lat + 0.4 * fs), r0 = tr.height(L.s + 0.4 * fl, L.lat - 0.4 * fs);

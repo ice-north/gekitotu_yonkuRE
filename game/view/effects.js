@@ -1,7 +1,8 @@
 // game/view/effects.js - 土けむり・小石・火花・ブーストの炎・タイヤ痕
 (function (G) {
   // 路面ごとのはね：[色1, 色2, 量, 大きさ]
-  const SPLASH = { puddle: ["#dcecf6", "#a8c8dc", 80, 0.1], wet: ["#d4e2ec", "#a4bccc", 13, 0.05], mud: ["#4a3622", "#5d4326", 42, 0.12], grass: ["#7fa04a", "#97b75c", 24, 0.075], sand: ["#e2c48c", "#cfae74", 26, 0.08], snow: ["#ffffff", "#e3edf6", 26, 0.1], deep: ["#ffffff", "#e3edf6", 40, 0.13], ice: ["#dff4ff", "#a9dcf0", 22, 0.08] };
+  const SPLASH = { wet: ["#d4e2ec", "#a4bccc", 13, 0.05], mud: ["#4a3622", "#5d4326", 42, 0.12], grass: ["#7fa04a", "#97b75c", 24, 0.075], sand: ["#e2c48c", "#cfae74", 26, 0.08], snow: ["#ffffff", "#e3edf6", 26, 0.1], deep: ["#ffffff", "#e3edf6", 40, 0.13], ice: ["#dff4ff", "#a9dcf0", 22, 0.08] };
+  const WATER = G.WATER_TINT = { water: ["#e8f5fc", "#a9cfe2"], wave: ["#ffffff", "#bfe6ee"], mud: ["#8a6440", "#5f4227"], tea: ["#e8c06a", "#b57f26"] };      // 水の種類ごとの、しぶきの色
   G.makeEffects = function (scene) {
     const T = THREE, N = 700, pos = new Float32Array(N * 3), col = new Float32Array(N * 4), siz = new Float32Array(N), P = Array.from({ length: N }, () => ({ life: 0 })); let head = 0;
     const g = new T.BufferGeometry(); g.setAttribute("position", new T.BufferAttribute(pos, 3)); g.setAttribute("tint", new T.BufferAttribute(col, 4)); g.setAttribute("size", new T.BufferAttribute(siz, 1));
@@ -46,10 +47,12 @@
       sparks(x, y, z, n) { for (let i = 0; i < n; i++) fx.puff(x, y + 0.3, z, R() * 9, 1 + Math.random() * 4, R() * 9, 0.13, -0.15, 0.25 + Math.random() * 0.2, "#ffb040", 1, 5); },
       // 1台ぶん。o は車ごとの記録（前の輪の位置など）
       car(c, tr, o, dt) {
-        const f = [Math.sin(c.yaw), Math.cos(c.yaw)], rr = [-f[1], f[0]], dust = tr.surf(c.surf).dust, slide = c.ground ? Math.max(c.drift ? 0.55 : 0, Math.min(1, c.slip * 2.2)) * Math.min(1, c.speed / 8) : 0;
-        const SF = tr.surf(c.surf), sm = SF.smoke, dirty = SF.dirty == null ? 1 : SF.dirty, spl = tr.wet && !SPLASH[c.surf] ? SPLASH.wet : SPLASH[c.surf], spd = c.speed, v0 = o.v == null ? spd : o.v, push = Math.max(0, (spd - v0) / dt); o.v = spd; o.acc = (o.acc || 0) + (push - (o.acc || 0)) * Math.min(1, 6 * dt);
+        const f = [Math.sin(c.yaw), Math.cos(c.yaw)], rr = [-f[1], f[0]], dust0 = tr.surf(c.surf).dust, slide = c.ground ? Math.max(c.drift ? 0.55 : 0, Math.min(1, c.slip * 2.2)) * Math.min(1, c.speed / 8) : 0;
+        const SF = tr.surf(c.surf), sm = SF.smoke, dirty = SF.dirty == null ? 1 : SF.dirty, spl = tr.wet && !SPLASH[c.surf] && c.surf !== "puddle" ? SPLASH.wet : SPLASH[c.surf], spd = c.speed, pool = c.surf === "puddle" && c.ground ? WATER[(tr.waterAt(c.loc.s, c.loc.lat, tr.now) || {}).look] || WATER.water : null, v0 = o.v == null ? spd : o.v, push = Math.max(0, (spd - v0) / dt), dust = pool ? pool[0] : dust0; o.v = spd; o.acc = (o.acc || 0) + (push - (o.acc || 0)) * Math.min(1, 6 * dt);
         const kick = Math.min(1, o.acc / 9) * (spd < 11 ? 1 : 0.35), hard = c.ground ? Math.max(slide, kick, c.boosting ? 0.45 : 0) : 0, B = (sd, k) => [c.x - f[0] * (0.45 + (k || 0)) + rr[0] * 0.42 * sd, c.z - f[1] * (0.45 + (k || 0)) + rr[1] * 0.42 * sd];
         if (c.ground && spd > 1.5) {
+          // 水たまり：速いほど高く広いしぶき。浮いている間は、左右へ水の幕が上がる
+          if (pool) { o.wq = (o.wq || 0) + (spd * 3.2 + c.aq * 85) * dt * fx.dens; while (o.wq > 1) { o.wq--; const sd = Math.random() < 0.5 ? 1 : -1, k = Math.random(), [x, z] = B(sd, k * 0.4 - 0.5), up = 1.6 + (spd / 18) * 2.6 * Math.random() + c.aq * 2.4, l = 1.2 + (spd / 18) * 2.6 * k + c.aq * 3; fx.puff(x + rr[0] * sd * 0.2, c.y + 0.12, z + rr[1] * sd * 0.2, c.vx * 0.42 + rr[0] * sd * l, up, c.vz * 0.42 + rr[1] * sd * l, 0.16 + Math.random() * 0.16 + c.aq * 0.1, 0.75 + c.aq * 0.7, 0.32 + Math.random() * 0.26, pool[k < 0.6 ? 0 : 1], 0.62); } }
           // 1) 後ろに残る大きな煙
           o.q = (o.q || 0) + (Math.min(1, spd / 14) * 17 * sm + hard * 30 * Math.max(dirty, sm)) * dt;
           while (o.q > 1) { o.q--; const [x, z] = B(Math.random() < 0.5 ? 1 : -1, 0.15), k = 0.55 + hard * 0.75; fx.cloud(x, c.y + 0.18, z, c.vx * 0.12 + R() * 1.1, 0.5 + Math.random() * 0.6 + hard * 0.7, c.vz * 0.12 + R() * 1.1, 0.8 + hard * 0.55, 1.75 + hard * 1.5, 1.05 + Math.random() * 0.55 + hard * 0.6, dust, 0.33 * Math.min(1, sm) + hard * 0.26 * k); }

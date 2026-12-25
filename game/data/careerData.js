@@ -40,7 +40,7 @@
     { id: "s1", f: { hd: -0.35, dp: 0.2 }, slot: "susp", lg: 0, price: 700, jp: "ロングダンパー", good: "荒れた道とデコボコの専門", bad: "平らなカーブでゆれる", sp: "デコボコで続けて跳べる", m: { grip: 0.955 }, rough: 0.14, su: { soak: 1 } },
     { id: "s6", f: { hd: 0.62 }, slot: "susp", lg: 0, price: 700, jp: "ハードサス", good: "平らな道と押し合いでふんばる", bad: "荒れた道とジャンプではねる", m: { push: 1.14 }, rough: -0.12, su: { flat: 0.08 } },
     { id: "s2", f: { hd: 0.36 }, slot: "susp", lg: 1, price: 1500, jp: "ローダウンサス", good: "平らなカーブがとても速い", bad: "荒れた道と着地で腹をこする", m: { vmax: 1.003 }, rough: -0.2, su: { flat: 0.1, belly: 1 } },
-    { id: "s5", f: { hd: -0.48 }, slot: "susp", lg: 1, price: 1500, jp: "ソフトサス", good: "流しやすく、よくたまる", bad: "平らなカーブで遅い", m: { drift: 1.09, charge: 1.25, grip: 0.965 }, rough: 0.03, su: { soak: 0.12 } },
+    { id: "s5", f: { hd: -0.48 }, slot: "susp", lg: 1, price: 1500, jp: "ソフトサス", good: "流しやすく、よくたまる", bad: "平らなカーブで遅い", m: { drift: 1.09, charge: 1.25, grip: 0.95 }, rough: 0.03, su: { soak: 0.12 } },
     { id: "s3", f: { hd: 0, dp: 0.6 }, slot: "susp", lg: 2, price: 2600, jp: "オイルダンパー", good: "着地がなめらか。どこでも安定", bad: "重くて加速が鈍い", m: { grip: 1.01, acc: 0.95, weight: 1.04 }, rough: 0.1, su: { soak: 0.7 } },
     { id: "s4", f: { hd: 0.25, dp: 0.3 }, slot: "susp", lg: 3, price: 4000, jp: "レース用サス", good: "平らな道も荒れた道も速い", bad: "とても折れやすい", m: { grip: 1.01, tough: 0.88 }, rough: 0.08, su: { soak: 0.45, flat: 0.045 } },
     // ----- ボディ -----

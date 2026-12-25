@@ -2,7 +2,7 @@
 globalThis.GAME = {}; const G = globalThis.GAME, R = __dirname + "/../../"; require("vm").runInThisContext(require("fs").readFileSync(R + "src/data/cars.js", "utf8"));
 for (const f of ["data/carInfo.js", "data/courses.js", "data/careerData.js", "data/drivers.js", "sim/track.js", "sim/car.js", "sim/setup.js", "sim/driver.js", "sim/race.js"]) require(R + "game/" + f); const pilot = require("./pilot.cjs");
 let bad = 0; const ok = (c, m) => { console.log((c ? "OK  " : "NG  ") + m); if (!c) bad++; }, D = 1 / 120, IDS = G.COURSES3D.filter(c => c.features.some(f => f.type === "mogul")).map(c => c.id), T = {}, trk = (id) => T[id] = T[id] || new G.Track3(G.courseOf(id));
-ok(IDS.length === 4 && IDS.every(i => G.courseOf(i).ver === 2 && G.recId(G.courseOf(i + "_r")) === i + "_r#2") && G.recId(G.courseOf("garden1")) === "garden1", "4コースにあり、記録の名前が前と分かれている（" + IDS.join("・") + "）");
+ok(IDS.length === 4 && IDS.every(i => G.courseOf(i).ver >= 2 && G.recId(G.courseOf(i + "_r")) === i + "_r#" + G.courseOf(i).ver) && G.recId(G.courseOf("garden1")) === "garden1", "4コースにあり、記録の名前が前と分かれている（" + IDS.join("・") + "）");
 { const f = { len: 40, wave: 11, rows: 3 }, tr = trk(IDS[0]); let m = 0, step = 0; for (let d = 0; d <= 40; d += 0.25) for (let x = -1.2; x <= 1.2; x += 0.05) { const h = tr.mogul(f, d, x); m = Math.max(m, h); step = Math.max(step, Math.abs(tr.mogul(f, d + 0.25, x) - h)); } ok(m > 0.98 && m <= 1.0001 && step < 0.16 && tr.mogul(f, 20, -1 / 3) < 0.001 && tr.mogul(f, 20, 1) === 0 && Math.abs(tr.mogul(f, 16.5, 0) - tr.mogul(f, 22, 0)) > 0.9, "形：なめらかで、列の間と道のはしは平ら"); }
 // まっすぐ走り抜ける。lat … 横位置（-1〜1）
 function pass(id, S, lat, v0) {

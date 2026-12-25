@@ -125,6 +125,7 @@
     else if (e[0] === "skid") { for (let i = 0; i < 12; i++) fx.puff(c.x, c.y + 0.15, c.z, c.vx * 0.25 + (Math.random() - 0.5) * 5, 0.7, c.vz * 0.25 + (Math.random() - 0.5) * 5, 0.4, 1, 0.45, "#e4f0f8", 0.5); if (mine) { shake = Math.max(shake, 0.2); I3.rumble(0.4, 200); why("skid", "ズルッ！", "飛ばしすぎ。タイヤも見直そう"); } }
     else if (e[0] === "wheelie") { fx.burst(c.x, c.y, c.z, 8, k, 0.8); if (mine) why("whee", "前輪が浮いた！", "前が軽すぎる"); }
     else if (e[0] === "splash") { for (let i = 0; i < 34; i++) { const a = Math.random() * 6.28, q = 1 + Math.random() * 4; fx.puff(c.x, c.y + 0.3, c.z, Math.cos(a) * q, 4 + Math.random() * 7, Math.sin(a) * q, 0.34, 0.5, 0.7, i % 3 ? "#d8f0fa" : "#8fd0e8", 0.85, 9); } rv.ring(c.x, c.y + 0.25, c.z, 5, "#e6f7ff", 0.8); rv.ring(c.x, c.y + 0.25, c.z, 3, "#ffffff", 0.5); v.hit(9); if (mine) { shake = Math.max(shake, 0.6); jump.on = 0; I3.rumble(0.9, 300); say("ドボン！", 3); } }
+    else if (e[0] === "water") { const q = Math.min(1.3, e[1] / 18), W = G.WATER_TINT[(tr.waterAt(c.loc.s, c.loc.lat, tr.now) || {}).look] || G.WATER_TINT.water; for (let i = 0; i < 8 + q * 16; i++) { const a = Math.random() * 6.28, s = 1 + Math.random() * 3.5 * q; fx.puff(c.x, c.y + 0.15, c.z, c.vx * 0.35 + Math.cos(a) * s, 1.4 + Math.random() * 4 * q, c.vz * 0.35 + Math.sin(a) * s, 0.2 + Math.random() * 0.2, 0.7, 0.4 + Math.random() * 0.25, W[i % 3 ? 0 : 1], 0.75); } if (mine) { if (e[1] > 6) dash[c === me ? side || 0 : 0] = 1; I3.rumble(0.15 + e[2] * 0.4, 110 + e[2] * 160); shake = Math.max(shake, 0.12 * q); } }
     else if (e === "refloat") { rv.ring(c.x, c.y, c.z, 2, "#8fe3ff", 0.5); if (mine) say("岸にもどった", 0); }
     else if (e === "pad") { if (mine) I3.rumble(0.4, 160); for (let i = 0; i < 10; i++) fx.puff(c.x, c.y + 0.2, c.z, c.vx * 0.2 + (Math.random() - 0.5) * 6, 1 + Math.random() * 2, c.vz * 0.2 + (Math.random() - 0.5) * 6, 0.16, -0.2, 0.3, "#59d8ff", 1, 4); if (mine) say("加速パネル！", 1); }
     else if (e[0] === "wall") { const L = c.loc, n = [-L.tz * e[2], L.tx * e[2]]; fx.sparks(c.x + n[0] * 0.5, c.y, c.z + n[1] * 0.5, Math.min(12, 3 + e[1])); v.b.vr += e[2] * e[1] * 0.25; if (mine) shake = Math.max(shake, Math.min(0.55, e[1] * 0.05)); }
@@ -206,11 +207,11 @@
     drops(dt, 0, cam.aspect); paintTo(scene, cam); if (!job.demo) { hud(dt); if (!paused && dt > 0) G.raceSound.frame(dt, race, me, world); }
   }
   // レンズの水滴：雨のとき、どのカメラにも付く。車と進む先のまわりは空ける。2人対戦では画面ごとに別
-  const drip = [null, null], LP = new T.Vector3(); let lensNow = null;
+  const dash = [0, 0], drip = [null, null], LP = new T.Vector3(); let lensNow = null;
   function drops(dt, i, a) {
-    const k = RP ? RP.kind : cfg.cam, on = Q.post && cfg.lens && !job.demo && (V.rain || V.blizzard); lensNow = null; if (!on) { if (drip[i]) drip[i].clear(); return; }
+    const k = RP ? RP.kind : cfg.cam, on = Q.post && cfg.lens && !job.demo && (V.rain || V.blizzard || k === "seat" && (dash[i] || drip[i] && drip[i].drops.length)); lensNow = null; const hitW = dash[i]; dash[i] = 0; if (!on) { if (drip[i]) drip[i].clear(); return; }
     const m = drip[i] || (drip[i] = G.makeLens()), kind = V.blizzard ? "snow" : "rain", amt = 0.6 + 0.4 * Math.min(1, V.rain || 1), p = view.root.position, at = (x, y, z) => { LP.set(x, y, z).project(cam); return LP.z < 1 ? [(LP.x + 1) / 2 * a, (1 - LP.y) / 2] : [a / 2, 0.5]; };
-    if (k === "seat") { const pool = me.surf === "puddle" && me.ground && me.speed > 6, hit = pool && !m.pool; m.pool = pool; m.update(dt, a, a / 2, 0.58, kind, amt, "seat", a / 2, 0.42, Math.min(1, me.speed / 20), hit); }
+    if (k === "seat") { m.update(dt, a, a / 2, 0.58, kind, V.rain || V.blizzard ? amt : 0, "seat", a / 2, 0.42, Math.min(1, me.speed / 20), hitW); }
     else { const c = at(p.x, p.y + 0.4, p.z); if (k === "stand" || k === "side") m.update(dt, a, c[0], c[1], kind, amt); else { const q = tr.at(me.loc.s + Math.max(4, me.speed * 0.75), me.loc.lat * 0.5), f = at(q.x, q.y + 0.3, q.z); m.update(dt, a, c[0], c[1], kind, amt, "chase", f[0], f[1]); } }
     lensNow = m;
   }
@@ -237,7 +238,7 @@
   // n コマ目へ飛ぶ。先へ少しなら進めるだけ、もどるときは頭から計算し直す
   function seek(n) {
     n = Math.max(0, Math.min(RP.end, Math.round(n))); if (n < RP.n || !RP.race || n - RP.n > 600) race = tape.run(tr, n).race; else for (let i = RP.n; i < n; i++) { tape.play(race, RP.at, i); race.ev.length = 0; }
-    post.fin.uniforms.boost.value = 0; const fresh = RP.race !== race; RP.race = race; RP.n = n; acc = 0; race.cars.forEach((c, i) => { views[i].snap(c); views[i].save(c); }); if (fresh) rv.set(race); fx.reset(V); pops.length = 0; freeze = pinT = goT = msgT = 0; $("msg").className = "hud"; $("count").textContent = ""; $("feed").innerHTML = ""; $("cut").className = ""; cutT = 0; RP.dir.cut(); target();
+    post.fin.uniforms.boost.value = 0; jump.x = race.cars[RP.at].prog; jump.on = 0; const fresh = RP.race !== race; RP.race = race; RP.n = n; acc = 0; race.cars.forEach((c, i) => { views[i].snap(c); views[i].save(c); }); if (fresh) rv.set(race); fx.reset(V); pops.length = 0; freeze = pinT = goT = msgT = 0; $("msg").className = "hud"; $("count").textContent = ""; $("feed").innerHTML = ""; $("cut").className = ""; cutT = 0; RP.dir.cut(); target();
   }
   // いまのカメラの種類。おまかせのときは、見せ場に合わせて切り替える
   function shot() {

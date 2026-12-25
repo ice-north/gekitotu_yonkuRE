@@ -39,10 +39,28 @@
     for (const [x, z, , , dir, y] of V.poles || []) { const q = nearest(x, z); if (q[1] < tr.half[q[0]] + tr.runoff + 0.5) continue; const tall = clear(x, z, 5.6, 0.4), h = tall ? 5.4 : 1.5, y0 = Math.min(y, landY(x, z)); box("#3a4048", x, (y0 + y + h) / 2, z, 0.2, y + h - y0, 0.2); box("#2a2e36", x, y + h + 0.1, z, 0.8, 0.16, 0.8, dir); lit.push(["#ffd9a0", x, y + h - 0.1, z, 0.56, 0.26, 0.56, dir, 3.2]); }
     kit.glow(lit);
     // 水たまり：空と明かりを映す、うすい水の面
-    const pd = tr.surfs.filter(f => f.to === "puddle"); if (!pd.length) return; const p = [], c = [], ix = [], NL = 14, NW = 10;
-    for (const f of pd) { const o = p.length / 3; for (let i = 0; i <= NL; i++) for (let j = 0; j <= NW; j++) { const u = i / NL * 2 - 1, v = j / NW * 2 - 1, s = f.s0 + f.len * (i / NL), h = tr.lerpAt(tr.half, s), lat = (f.l0 + (f.l1 - f.l0) * j / NW) * h, q = tr.at(s, lat), w = 0.16 * Math.sin(s * 1.9 + lat * 1.3) + 0.1 * Math.sin(s * 3.1 - lat * 2.2), r = Math.sqrt(u * u + v * v) + w; p.push(q.x, q.y + 0.035, q.z); c.push(1, 1, 1, G.smooth01((1.02 - r) * 5)); } for (let i = 0; i < NL; i++) for (let j = 0; j < NW; j++) { const a = o + i * (NW + 1) + j, b = a + NW + 1; ix.push(a, b, a + 1, b, b + 1, a + 1); } }
-    const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(p, 3)); g.setAttribute("color", new T.Float32BufferAttribute(c, 4)); g.setAttribute("normal", new T.Float32BufferAttribute(p.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setIndex(ix);
-    const m = new T.Mesh(g, new T.MeshStandardMaterial({ color: mixC(V.sky, V.sunI < 1.6 ? "#39444e" : "#24303c", V.sunI < 1.6 ? 0.75 : 0.45), vertexColors: true, transparent: true, opacity: 0.86, roughness: 0.06, metalness: 0.25, envMapIntensity: 1.7, side: T.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.receiveShadow = true; root.add(m);
+    // 色で種類が分かるようにする。[水の色, 濃さ, さざ波の光の強さ]
+    V.waves = []; const night = V.sunI < 1.6, TINT = { water: ["#3f9ad0", 0.86, 0.6], mud: ["#a5713a", 0.95, 0.2], tea: ["#d8860f", 0.86, 0.5], wave: ["#3dbdd2", 0.88, 0.6] }, U = V.pool = { value: 0 };
+    const mat = (k) => { const m = new T.MeshStandardMaterial({ color: TINT[k][0], emissive: TINT[k][0], emissiveIntensity: night ? 0.2 : k === "mud" ? 0.16 : 0.34, vertexColors: true, transparent: true, opacity: TINT[k][1], roughness: 0.62, metalness: 0, envMapIntensity: 0.35, side: T.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), g = TINT[k][2] * (night ? 0.75 : 1);
+      // さざ波：網の目のような細い光が、ゆっくりゆれる
+      m.onBeforeCompile = (h) => { h.uniforms.pt = U; h.vertexShader = h.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 pw;").replace("#include <begin_vertex>", "#include <begin_vertex>\npw = position.xz;"); h.fragmentShader = h.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 pw; uniform float pt;").replace("#include <color_fragment>", `#include <color_fragment>
+        vec2 a = pw * 1.15 + vec2(sin(pw.y * 1.3 + pt * .9), sin(pw.x * 1.1 - pt * .7)) * .55; float n = sin(a.x + pt * .8) + sin(a.y * 1.2 - pt * .6) + sin((a.x + a.y) * .8 + pt * .5);
+        float l = smoothstep(.34, .0, abs(n)) * (.55 + .45 * sin(a.x * .6 - a.y * .5 + pt)); diffuseColor.rgb += l * ${g.toFixed(2)} * vec3(.85, .97, 1.);${k === "wave" ? " float fm = clamp((vColor.r - 1.) / 9., 0., 1.); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.), fm);" : ""}`); if (k === "wave") h.fragmentShader = h.fragmentShader.replace("#include <emissivemap_fragment>", "totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(.4), fm);"); }; m.customProgramCacheKey = () => "pool" + (k === "wave") + g.toFixed(2); return m; };
+    for (const look of ["water", "mud", "tea", "wave"]) {
+      const pd = tr.water.filter(f => (f.look || "water") === look); if (!pd.length) continue; const wave = look === "wave", p = [], c = [], ix = [], NL = wave ? 60 : 40, NW = wave ? 24 : 26;
+      for (const f of pd) { const o = p.length / 3, full = f.l0 == null, l0 = full ? -1 : f.l0, l1 = full ? 1 : f.l1; for (let i = 0; i <= NL; i++) for (let j = 0; j <= NW; j++) { const u = i / NL * 2 - 1, v = j / NW * 2 - 1, s = f.s0 + f.len * (i / NL), h = tr.lerpAt(tr.half, s) + (wave ? tr.runoff : 0), lat = (l0 + (l1 - l0) * j / NW) * h, q = tr.at(s, lat), w = 0.09 * Math.sin(s * 0.9 + lat * 1.1) + 0.06 * Math.sin(s * 1.7 - lat * 1.3), r = (full ? Math.pow(Math.abs(u) ** 5 + Math.abs(v) ** 14, 1 / 5) : Math.pow(Math.abs(u) ** 3.4 + Math.abs(v) ** 3.4, 1 / 3.4)) + w, e = G.smooth01((1.03 - r) * 11), rim = 1 + 0.55 * G.smooth01((r - 0.84) * 9); p.push(q.x, q.y + 0.035, q.z); c.push(rim, rim, rim, wave ? 0 : e); } for (let i = 0; i < NL; i++) for (let j = 0; j < NW; j++) { const a = o + i * (NW + 1) + j, b = a + NW + 1; ix.push(a, b, a + 1, b, b + 1, a + 1); } }
+      const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(p, 3)); g.setAttribute("color", new T.Float32BufferAttribute(c, 4)); g.setAttribute("normal", new T.Float32BufferAttribute(p.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setIndex(ix);
+      const m = new T.Mesh(g, mat(look)); m.receiveShadow = true; root.add(m); if (wave) V.waves.push({ f: pd[0], g, NL, NW });
+    }
+  };
+  // 寄せては引く波：とどいている所までを水にし、先に白い泡を立てる。引いたあとは、ぬれた跡が残る
+  const waves = (V, tr) => {
+    for (const w of V.waves || []) {
+      const { f, NL, NW } = w, t = tr.now || 0, a = w.g.attributes.color, back = G.tide(f, t + 0.1) < G.tide(f, t), C = a.array; for (let i = 0; i <= NL; i++) { const d = i / NL * f.len, s = f.s0 + d, h = tr.lerpAt(tr.half, s), W = h + tr.runoff, F = tr.wash(f, d, t) * h - 0.45 * Math.sin(s * 0.8 + t * 0.9) - 0.3 * Math.sin(s * 1.7 - t * 1.3), end = G.smooth01(Math.min(d, f.len - d) / 2.5); for (let j = 0; j <= NW; j++) {
+        const e = (j / NW * 2 - 1) * W * f.sea - F, k = (i * (NW + 1) + j) * 4, on = G.smooth01(e * 1.6 + 0.5) * end, foam = on * Math.max(G.smooth01(1 - Math.abs(e - 0.45) / 0.85), back ? 0 : 0.5 * G.smooth01(1 - Math.abs(e - 2.6 - 0.5 * Math.sin(s * 0.6)) / 0.45)), b = foam * 0.9;
+        C[k] = 1 + b * 15; C[k + 1] = 1 + b * 0.9; C[k + 2] = 1 + b * 0.6; C[k + 3] = Math.max(on * (0.72 + 0.28 * foam), 0.06 * end);
+      }       } a.needsUpdate = true;
+    }
   };
 
   // 走っているあいだの天気：雨つぶ・雪・もや・ヘッドライト・いなずま
@@ -71,6 +89,7 @@
       tick(dt, t, f, race, me, cue) {
         if (!V) return; U.t.value = t % 600; U.c.value.copy(f);
         if (beam) { const D = this.D = this.D || new T.Object3D(); D.rotation.order = "YXZ"; race.cars.forEach((c, i) => { if (c.dead > 0) D.scale.setScalar(0); else { const z = V.mist ? c.spec.fogsight || 1 : c.spec.sight || 1; D.scale.set(0.6 + z * 0.4, 1, z); beam.setColorAt(i, (this.K = this.K || new T.Color()).set(c.spec.amber ? "#ffc040" : "#ffffff").multiplyScalar(z < 1 ? 0.7 : 1)); D.position.set(c.x + Math.sin(c.yaw) * 0.5, c.y + 0.1, c.z + Math.cos(c.yaw) * 0.5); D.rotation.set(-(c.slope ? Math.atan(c.slope) : c.pitch || 0), c.yaw, 0); } D.updateMatrix(); if (i < beam.count) beam.setMatrixAt(i, D.matrix); }); beam.instanceMatrix.needsUpdate = true; if (beam.instanceColor) beam.instanceColor.needsUpdate = true; }
+        if (V.pool) V.pool.value = t % 600; waves(V, tr);
         for (const s of spots) { const F = [Math.sin(me.yaw), Math.cos(me.yaw)], z = me.spec.sight || 1; s.intensity = 70 * z; s.distance = 24 * z; s.position.set(me.x + F[0] * 0.4, me.y + 1, me.z + F[1] * 0.4); s.target.position.set(me.x + F[0] * 12, me.y - 0.6, me.z + F[1] * 12); }
         if (dt <= 0) return;
         if (V.rain) {      // 路面にはねる雨

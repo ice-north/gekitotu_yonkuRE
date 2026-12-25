@@ -28,7 +28,7 @@
   //   solo でなければ、レースのように、1周に4か所でぶつかって失速する（立ち上がりのよさが効いてくる）
   G.lapOf = function (tr, spec, solo) {
     const c = G.newCar(spec), dt = 1 / 90; G.placeCar(c, tr, 2, 0); c.prog = 2; let t = 0, t1 = 0, a = null, hit = 0.13;
-    for (let k = 0; t < 260; k++) { if (k % 3 === 0) { a = G.autoDrive(c, tr, 0.95); a.boost = a.boost && c.battery > (c.boosting ? 6 : 34); } G.stepCar3(c, a, tr, dt); c.ev.length = 0; t += dt; if (!solo && c.prog > hit * tr.len && c.ground) { hit += 0.25; c.vx *= 0.35; c.vz *= 0.35; } if (!t1 && c.prog > tr.len) t1 = t; if (c.prog > tr.len * 3) return (t - t1) / 2; }
+    for (let k = 0; t < 260; k++) { tr.now = t; if (k % 3 === 0) { a = G.autoDrive(c, tr, 0.95); a.boost = a.boost && c.battery > (c.boosting ? 6 : 34); } G.stepCar3(c, a, tr, dt); c.ev.length = 0; t += dt; if (!solo && c.prog > hit * tr.len && c.ground) { hit += 0.25; c.vx *= 0.35; c.vz *= 0.35; } if (!t1 && c.prog > tr.len) t1 = t; if (c.prog > tr.len * 3) return (t - t1) / 2; }
     return null;
   };
   // 組み上がりの性格に名前を付ける：標準の同じマシンと比べて、いちばん伸びた所と、2番目に伸びた所
@@ -43,6 +43,7 @@
     if (tr.moguls && tr.moguls.length) o.push({ k: "デコボコ", l: Math.max(h, S.belly > 0.5 ? 1 : 0), t: h ? ["", "少しはね返る", "はね返されて続かない"][h] : S.belly > 0.5 ? "腹をこすって失速する" : S.soak > 0.4 ? "続けて、よく伸びる" : "ポンポン跳べる", h: h ? "足まわりを、上の「着地」と同じように直す" : S.belly > 0.5 ? "車高の低いサスは、平らな道向き" : "こぶの下り側へ降りると加速する" });
     if (S.belly > 0.5 || S.soak > 0.4 || S.flat > 0.03) { let c = 0; for (let i = 0; i < tr.N; i++) if (/asphalt|concrete|carpet|tatami|steel|wood/.test(tr.surface(i * tr.ds, 0))) c++; const f = c > tr.N * 0.5, r = !f; o.push({ k: "サス", l: S.belly > 0.5 && r && !f ? 1 : 0, t: S.belly > 0.5 ? f ? "平らなカーブに吸いつく" : "腹をこすって遅い" : S.soak > 0.4 ? r ? "荒れた道を吸いこむ" : S.flat > 0.03 ? "どこでも足もとが決まる" : "平らな道ではゆれる" : f ? "平らな道でふんばる" : "平らな道で生きる", h: "" }); }
     if (has("sand", "mud", "deep")) { const b = lv(S.bog, 0.06, 0.32); o.push({ k: has("deep") ? "深い雪" : has("sand") ? "砂" : "泥", l: b, t: ["走りぬける", "少しうまる", "足をとられて進まない"][b], h: b ? "溝の深いタイヤか太いタイヤに。おもりは軽く" : "" }); }
+    if (tr.water && tr.water.length) { const a = G.aqua(S, 15.5), l = lv(a, 0.6, 0.93); o.push({ k: { mud: "泥水", tea: "お茶", wave: "波" }[tr.water[0].look] || "水たまり", l, t: ["飛ばしても、わりと曲がれる", "速いまま切ると、浮いて流れる", "すぐに浮いて、まったく曲がれない"][l], h: l ? "手前で緩めるか、まっすぐ抜ける。雨用のタイヤと重い車は浮きにくい" : "" }); }
     const wet = tr.wet, ice = has("ice"); if (wet || ice) { const k = ice && !wet ? S.iceSkid : wet && ice ? Math.max(S.skid, S.iceSkid) : S.skid, b = lv(k, 0.25, 0.6); o.push({ k: wet ? "雨の道" : "氷", l: b, t: ["しっかり食いつく", "飛ばしすぎるとすべる", "すぐズルッとすべる"][b], h: b ? (wet ? "雨用のタイヤか、溝の深いタイヤに" : "びょう付きのタイヤに") + "。前後バランスは「グリップ」へ" : "" }); }
     const w = lv(S.whee, 0.05, 0.35); o.push({ k: "出足", l: w, t: ["まっすぐ飛び出す", "前輪が少し浮く", "前輪が浮いて曲がれない"][w], h: w ? "前を重くする。おもりを重く、大きいバンパーかウイングを" : "" });
     { const q = G.heft(S).h, wind = tr.winds && tr.winds.length; o.push(q > 1.08 ? { k: "重い", l: q > 1.26 ? 1 : 0, t: q > 1.26 ? "とても止まりにくい" : "勢いで押し切る", h: "止まりにくく、外へふくらむ。早めにブレーキを" } : q < 0.94 ? { k: "軽い", l: wind ? 1 : 0, t: wind ? "横風に流される" : "きびきび動く", h: "すぐ止まれて、よく飛ぶ。悪路では速さを取られやすい" } : { k: "重さ", l: 0, t: "くせがない", h: "" }); } return o;

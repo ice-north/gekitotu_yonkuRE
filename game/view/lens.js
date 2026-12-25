@@ -28,7 +28,7 @@
       update(dt, a, cx, cy, n, amt, m, bx, by, wind, splash) {
         m = m || "stand"; Q = MODE[m]; ax = bx == null ? cx : bx; ay = by == null ? cy : by; wind = calm ? 0 : wind || 0; const MAX = Q.max, CLEAR = Q.clear;
         if (Math.abs(a - asp) > 0.01) { asp = a; const w = a >= 1 ? 640 : Math.round(512 * a), h = Math.round(w / a); e.width = w; e.height = h; tex.dispose(); L = []; kind = ""; }
-        if (kind !== n || mode !== m) { kind = n; mode = m; L = []; wipe = -1; wipeT = 12 + R() * 6; next = 0; for (let i = 0; i < (calm ? 8 : 16) * Q.rate * Math.max(0.6, asp); i++) spawn(cx, cy, true); tick = 1; }
+        if (kind !== n || mode !== m) { kind = n; mode = m; L = []; wipe = -1; wipeT = 12 + R() * 6; next = 0; for (let i = 0; amt > 0 && i < (calm ? 8 : 16) * Q.rate * Math.max(0.6, asp); i++) spawn(cx, cy, true); tick = 1; }
         dt = Math.min(dt, 0.1); if (dt > 0) {
           const max = calm ? 14 : 70; next -= dt * (calm ? 1.2 : 6) * Q.rate * amt * Math.max(0.6, asp / 1.5); while (next < 0) { next += 1; if (L.length < max && area < MAX * asp * 0.75) spawn(cx, cy); }
           if (splash && !calm) for (let i = 0; i < 9; i++) if (area < MAX * asp) spawn(cx, cy);
