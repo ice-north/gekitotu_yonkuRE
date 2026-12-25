@@ -10,6 +10,7 @@
       const q = e[2], my = c === me; if (q === "takeoff") { if (my && c.speed > 6 && c.vy > 2) se("jump", 0.9); } else if (q === "pad") se("pad", far); else if (q === "drift") { if (my) se("brake"); } else if (q === "driftEnd") { if (my && c.driftLen > 9) se("charge"); }
       else if (q[0] === "hop") { if (my) se("land", 0.5); } else if (q[0] === "skid") { if (my) se("brake"); } else if (q[0] === "bog") { if (my) se("wall", 0.4); } else if (q[0] === "wheelie") { if (my) se("jump", 0.6); }
       else if (q[0] === "water") { const p = Math.min(1.1, q[1] / 18) * (0.7 + 0.3 * q[2]); if (once(my ? "wat" : "wat2", my ? 0.2 : 0.5, T)) se("plash", my ? p : p * far); }
+      else if (q[0] === "shift") { if (my) se(q[1] ? "bump" : "land", q[1] ? 0.35 : 0.2); }
       else if (q[0] === "splash") { if (my) S.se("splash", 1); else se("splash", far * 0.8); } else if (q === "refloat") { if (my) S.se("respawn"); }
       else if (q[0] === "pop") { if (my) se("land", 0.3 + 0.07 * Math.min(4, q[1])); }
       else if (q[0] === "land") { const p = Math.min(1.2, q[1] / 9) * (race.tr.mogulAt(c.loc.s) ? 0.5 : 1); if (q[1] > 4.2 && (my || p * far > 0.3) && once(my ? "land" : "land2", my ? 0.3 : 0.7, T)) se("land", p * far); }
@@ -29,7 +30,7 @@
     venue(dt, race, me, world);
     if (race.t < 0) { const n = Math.ceil(-race.t); if (n !== count && n <= 3 && n > 0) S.se("beep"); count = n; } else count = 9; grind = Math.max(0, grind - dt);
     if (me.dead > 0) { S.engine(null); return; } let nr = null, nd = 14; for (const c of race.cars) if (c !== me && c.dead <= 0) { const d = Math.hypot(c.x - me.x, c.z - me.z); if (d < nd) { nd = d; nr = c; } }
-    S.engine({ v: me.speed, thr: me.ctl && me.ctl.thr > 0.1, boost: me.boosting, air: !me.ground, slip: me.drift ? 1 : me.ctl && me.ctl.brk > 0.3 && me.speed > 6 ? 0.5 : 0, grind: Math.min(1, grind / 0.12), surf: me.surf, motor: me.parts && me.parts.motor || "", tyre: me.parts && me.parts.tyre || "", wet: !!race.tr.wet, aq: me.aq || 0, near: nr && { v: nr.speed, k: 1 - nd / 14 } });
+    S.engine({ v: me.speed, thr: me.ctl && me.ctl.thr > 0.1, boost: me.boosting, air: !me.ground, slip: me.drift ? 1 : me.ctl && me.ctl.brk > 0.3 && me.speed > 6 ? 0.5 : 0, grind: Math.min(1, grind / 0.12), surf: me.surf, motor: me.parts && me.parts.motor || "", tyre: me.parts && me.parts.tyre || "", wet: !!race.tr.wet, aq: me.aq || 0, ratio: (me.spec.two ? me.gearN ? 0.82 : 1.3 : 1) * (1 + 0.16 * (me.wind || 0)), near: nr && { v: nr.speed, k: 1 - nd / 14 } });
     S.rate(!race.ko && race.laps > 1 && me.laps.length === race.laps - 1 && !me.fin ? 1.1 : 1);                                    // 最後の周は曲が速くなる
   }
   // 会場の音：近い物ほど大きく。world.sounds＝[{ k: 種類, x, z, r: 届く距離 }]、world.cues＝いま起きたこと

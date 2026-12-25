@@ -34,7 +34,7 @@
   };
   G.newCar = function (spec) {
     return { spec, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, om: 0, steer: 0, drift: 0, B: 0, driftT: 0, driftLen: 0, ground: true, air: 0, battery: 40, boosting: false, surf: "dirt",
-      hp: 100, inv: 0, shove: 0, spinT: 0, spinDir: 0, jam: 0, flat: 0, tackT: 0, tackDir: 0, tackCd: 0, free: 0, draft: 0, rubber: 1, shield: 0, soft: 0, skidT: 0, skidCd: 0, skidDir: 1, load: 0, sunk: 0, aq: 0, inW: 0, spray: 0, whT: 0, whOk: 1, hops: 0, pops: 0, wade: 0, burn: 0, regen: 0, over: null, tilt: 0, dead: 0, clock: 0,
+      hp: 100, inv: 0, shove: 0, spinT: 0, spinDir: 0, jam: 0, flat: 0, tackT: 0, tackDir: 0, tackCd: 0, free: 0, draft: 0, rubber: 1, shield: 0, soft: 0, skidT: 0, skidCd: 0, skidDir: 1, load: 0, sunk: 0, aq: 0, inW: 0, spray: 0, whT: 0, whOk: 1, hops: 0, pops: 0, wade: 0, burn: 0, regen: 0, flap: 0, flapS: 0, wind: 0, gearN: 0, shiftT: 0, over: null, tilt: 0, dead: 0, clock: 0,
       loc: { i: 0, s: 0, lat: 0 }, prog: 0, lap: 0, pitch: 0, roll: 0, slope: 0, side: 0, bank: 0, speed: 0, u: 0, slip: 0, phi: 0, bump: 0, ev: [] };
   };
   G.placeCar = function (c, tr, s, lat) {
@@ -60,7 +60,7 @@
       if (c.wade <= 0) { const f = c.over, s0 = c.loc.s, s = (f.s0 + f.up + f.span + f.down * 0.7) % tr.len, b = Math.max(c.battery, 20); let d = s - s0; if (d < -tr.len / 2) d += tr.len; G.placeCar(c, tr, s, Math.max(-2.5, Math.min(2.5, c.loc.lat))); c.prog += d; c.battery = b; c.vx = Math.sin(c.yaw) * 7; c.vz = Math.cos(c.yaw) * 7; c.speed = 7; c.inv = 1.5; c.over = null; c.pitch = c.roll = 0; c.wade = 0; if (c.spec.cata) c.free = 1.2; c.ev.push("refloat"); }
       return;
     }
-    c.clock += dt; for (const k of ["inv", "shove", "spinT", "jam", "flat", "tackT", "tackCd", "free", "shield", "soft", "skidT", "skidCd", "whT", "spray", "inW"]) if (c[k] > 0) c[k] = Math.max(0, c[k] - dt);
+    c.clock += dt; for (const k of ["inv", "shove", "spinT", "jam", "flat", "tackT", "tackCd", "free", "shield", "soft", "skidT", "skidCd", "whT", "spray", "inW", "shiftT"]) if (c[k] > 0) c[k] = Math.max(0, c[k] - dt);
     if (c.jam > 0) inp = Object.assign({}, inp, { steer: Math.max(-1, Math.min(1, inp.steer * 0.5 + Math.sin(c.clock * 11) * 0.3)) });
     if (c.spinT > 0) inp = { thr: 0, brk: 0, steer: 0, boost: false };
     const S = c.spec, H = G.heft(S), sf = tr.surf(c.surf), rough = (k) => k >= 1 ? k : k + (1 - k) * (S.rough - 0.35) * 0.9, press = (k) => k >= 1 ? k : Math.min(1, k + (1 - k) * (S.rough + H.rough - 0.35) * 0.9);   // 悪路に強い車は落ち込みが小さい
@@ -78,11 +78,19 @@
     const soft = c.ground && (c.surf === "sand" || c.surf === "mud" || c.surf === "deep"), s0 = c.sunk; c.sunk = soft && S.bog > 0.06 ? Math.min(1, c.sunk + dt * (c.boosting ? 0.7 : 1.5)) : Math.max(0, c.sunk - dt * 2.5); if (c.sunk > 0.5 && s0 <= 0.5) c.ev.push(["bog", S.bog]);
     // ぬれた道と氷ですべる：速いまま大きくハンドルを切り続けると、後ろが流れる
     // 水たまり：速いまま入ると浮いて、ハンドルもブレーキも効かなくなる。まっすぐなら、速さはあまり落ちない。出てからも少しのあいだ残る
-    const pud = c.ground && c.surf === "puddle", af = pud && !c.wade ? G.aqua(S, v) * (S.gyro ? 0.4 : 1) : 0; c.aq += (af - c.aq) * Math.min(1, (af > c.aq ? 12 : 3.4) * dt); if (pud) { if (c.inW <= 0) c.ev.push(["water", v, af]); c.inW = 0.35; } if (c.aq < 0.002) c.aq = 0;
+    const pud = c.ground && c.surf === "puddle", af = pud && !c.wade ? G.aqua(S, v) * (S.gyro ? 0.4 : 1) * (S.paddle ? 0.3 : 1) * (S.lift ? 0.5 : 1) : 0; c.aq += (af - c.aq) * Math.min(1, (af > c.aq ? 12 : 3.4) * dt); if (pud) { if (c.inW <= 0) c.ev.push(["water", v, af]); c.inW = 0.35; } if (c.aq < 0.002) c.aq = 0;
     const icy = c.surf === "ice", sl = c.ground ? Math.max(tr.wet && c.aq < 0.15 ? S.skid : 0, icy ? S.iceSkid : 0) : 0;
     if (sl > 0.2 && !S.gyro && !c.drift && c.skidCd <= 0 && c.shove <= 0 && Math.abs(c.steer) > 0.5 && v > 19.5 * (1.12 - 0.5 * sl)) { c.load += dt; if (c.load > 0.22) { c.load = 0; c.skidT = 0.35 + 0.4 * sl; c.skidCd = c.skidT + 1.3; c.skidDir = Math.sign(c.steer); c.ev.push(["skid", sl]); } } else c.load = Math.max(0, c.load - dt * 2);
+    // 動く部品：flap=可変ウイング（止まる・曲がるときに立つ） wind=踏み続けた伸び gearN=いまのギア trickle=自然にたまる電池
+    let vK = 1, aK = 1, gK = 1, bK = 1;
+    if (S.flap) { const up = inp.brk > 0.1 || Math.abs(c.steer) > 0.4 && v > 8, sd = Math.sign(c.steer); if (up && sd && c.flapS && sd !== c.flapS) c.flap = 0; if (up && sd) c.flapS = sd; c.flap = Math.max(0, Math.min(1, c.flap + (up ? 2.5 : -4) * dt)); vK *= 1 + 0.014 * (1 - c.flap); gK *= 1 + 0.085 * c.flap; bK = 1 + 0.35 * c.flap; }
+    if (S.bare) gK *= 1 - 0.26 * G.smooth01((v - 11) / 6);
+    if (S.windup) { c.wind = inp.thr > 0.85 && inp.brk < 0.05 && c.spinT <= 0 ? Math.min(1, c.wind + dt / 7) : Math.max(0, c.wind - dt * 3); vK *= 1 + 0.054 * c.wind; aK *= 1 + 0.08 * c.wind; }
+    if (S.two) { const n = c.gearN ? v < 9.5 ? 0 : 1 : v > 12.6 ? 1 : 0; if (n !== c.gearN) { c.gearN = n; if (inp.thr > 0.3) { c.shiftT = n ? 0.26 : 0.1; c.ev.push(["shift", n]); } } aK *= c.shiftT > 0 ? 0 : n ? 1 : 1.24; vK *= n ? 1.016 : 1; }
+    if (S.solar && tr.sun) c.battery = Math.min(100, c.battery + 1.2 * tr.sun * dt);
+    if (S.trickle) c.battery = Math.min(100, c.battery + S.trickle * dt);
     const bogK = 1 - S.bog * 0.55 * c.sunk, skK = c.skidT > 0 ? 0.55 : 1;
-    /* last=傷つくほど速い（残り70から効きはじめ、15で最大） */ const lk = S.last ? G.smooth01((70 - c.hp) / 55) : 0, sv = G.susV(S, c.surf), vmax = S.vmax * (1 + 0.065 * lk) * sv * bogK * c.rubber * (1 + 0.055 * c.draft * (S.slip || 1)) * (c.flat > 0 ? 0.72 : 1) * press(pud ? sf.v + (0.985 - sf.v) * c.aq : sf.v) * (c.boosting ? 1 + (T.boostTop - 1) * S.bst : 1), ty = (S.tyre && S.tyre[c.surf] || 1) * (tr.wet || pud ? S.wet || 1 : 1), acc = S.acc * (1 + 0.2 * lk) * sv * (1 + 0.2 * c.draft * (S.slip || 1)) * press(pud ? sf.a + (0.94 - sf.a) * c.aq : sf.a) * bogK * skK * (c.boosting ? 1 + (T.boostAcc - 1) * S.bst : 1) * ty, grip = (1 - FLOAT * c.aq) * ty * G.susG(S, c.surf) * rough(sf.g) * (1 + c.bank * 0.35) * (1 + c.tilt * 1.15) * (S.df ? 1 + S.df * Math.min(1.6, (v / 18) ** 2) : 1) * skK * (c.flat > 0 ? 0.6 : 1);
+    /* last=傷つくほど速い（残り70から効きはじめ、15で最大） */ const lk = S.last ? G.smooth01((70 - c.hp) / 55) : 0, sv = G.susV(S, c.surf), vmax = S.vmax * vK * (1 + 0.065 * lk) * sv * bogK * c.rubber * (1 + 0.055 * c.draft * (S.slip || 1)) * (c.flat > 0 ? 0.72 : 1) * press(pud ? sf.v + (0.985 - sf.v) * c.aq : S.paddle && soft ? sf.v + (1 - sf.v) * 0.45 : sf.v) * (c.boosting ? 1 + (T.boostTop - 1) * S.bst : 1), ty = (S.tyre && S.tyre[c.surf] || 1) * (tr.wet || pud ? S.wet || 1 : 1), acc = S.acc * aK * (1 + 0.2 * lk) * sv * (1 + 0.2 * c.draft * (S.slip || 1)) * press(pud ? sf.a + (0.94 - sf.a) * c.aq : sf.a) * bogK * skK * (c.boosting ? 1 + (T.boostAcc - 1) * S.bst : 1) * ty, grip = gK * (1 - FLOAT * c.aq) * ty * G.susG(S, c.surf) * rough(sf.g) * (1 + c.bank * 0.35) * (1 + c.tilt * 1.15) * (S.df ? 1 + S.df * Math.min(1.6, (v / 18) ** 2) : 1) * skK * (c.flat > 0 ? 0.6 : 1);
     const push = (sp) => sp < vmax ? inp.thr * acc * (1 - (Math.max(0, sp) / vmax) ** 2) : -Math.min(9, (sp - vmax) * 2.4);
 
     if (c.ground && c.spinT > 0) {                               // スピン：くるっと1回転しながらすべる
@@ -109,7 +117,7 @@
       } else {
         let a = push(u);
         if (inp.thr < 0.05 && Math.abs(u) > 0.05) a = -Math.sign(u) * Math.min(Math.abs(u) / dt, T.coast * H.stop * sf.drag);
-        if (inp.brk > 0.05) a = u > 0.4 ? -inp.brk * T.brake * S.brake * H.stop * grip : (u > -4.5 ? -inp.brk * 7 : 0);
+        if (inp.brk > 0.05) a = u > 0.4 ? -inp.brk * T.brake * S.brake * bK * H.stop * grip : (u > -4.5 ? -inp.brk * 7 : 0);
         // regen=ブレーキと惰性、下り坂の勢いを、電池にもどす
         c.regen = S.regen && u > 3 ? ((inp.brk > 0.05 ? inp.brk * 46 : inp.thr < 0.05 ? 16 : 0) + Math.min(14, Math.max(0, -c.slope - 0.03) * 70)) * Math.min(1, u / 12) : 0; if (c.regen) c.battery = Math.min(100, c.battery + c.regen * S.charge * dt);
         a -= Math.sign(u) * T.cornerScrub * c.steer * c.steer * Math.min(1, Math.abs(u) / 10);
@@ -145,9 +153,9 @@
       c.x -= nx * over; c.z -= nz * over; L.lat = lim * sd;
       const vn = c.vx * nx + c.vz * nz;
       if (vn > 0) {
-        c.vx -= nx * vn * 1.22; c.vz -= nz * vn * 1.22;
+        const wk = S.slide ? 0.12 : 1; c.vx -= nx * vn * (S.slide ? 1.04 : 1.22); c.vz -= nz * vn * (S.slide ? 1.04 : 1.22);
         // せり合い中は柵をこすっても失速しにくい
-        const keep = c.cl ? 1 - 0.12 * dt : 1 - Math.min(0.4, vn * 0.035) * (c.soft > 0 ? 0.35 : 1) - 0.35 * dt; c.vx *= keep; c.vz *= keep;
+        const keep = c.cl ? 1 - 0.12 * dt : 1 - (Math.min(0.4, vn * 0.035) * (c.soft > 0 ? 0.35 : 1) + 0.35 * dt) * wk; c.vx *= keep; c.vz *= keep;
         // 車の向きを柵に沿わせる
         const along = Math.atan2(L.tx, L.tz), back = Math.cos(c.yaw - along) < 0, diff = G.wrapPi((back ? along + Math.PI : along) - c.yaw);
         c.yaw += diff * Math.min(1, vn * 0.06) * Math.max(0, Math.min(1, (v - 5) / 5));   // 遅いときは沿わせない（ハンドルで抜け出せるように）

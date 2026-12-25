@@ -44,7 +44,7 @@
       const lap0 = Math.floor(c.prog / tr.len);
       G.stepCar3(c, q, tr, dt);
       for (const e of c.ev) {
-        if (e[0] === "wall") { const by = this.cars[c.hitBy], pushed = by && this.t - c.hitAt < 1; if (pushed && !c.cl && e[1] > 3) { this.damage(c, Math.min(16, e[1] * 1.7), by, "slam"); c.hitAt = -9; } else if (e[1] > 8.5) this.damage(c, (e[1] - 8.5) * 1.4, null, "crash"); }
+        if (e[0] === "wall") { const by = this.cars[c.hitBy], pushed = by && this.t - c.hitAt < 1; if (pushed && !c.cl && e[1] > 3) { this.damage(c, Math.min(16, e[1] * 1.7), by, "slam"); c.hitAt = -9; } else if (e[1] > 8.5) this.damage(c, (e[1] - 8.5) * (c.spec.slide ? 0.7 : 1.4), null, "crash"); }
         send(this, "car", c.id, e);
       }
       c.ev.length = 0;

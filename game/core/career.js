@@ -43,7 +43,7 @@
     open(l, e) { const L = G.LEAGUES[l]; if (!C.can(l)) return false; return e < L.ev.length - 1 || L.ev.every((_, i) => i === e || C.medal(l, i) > 0); },      // 最後の相手は、ほかの全部でメダルを取ると出てくる
     // ===== 買い物 =====
 // 本日の特売：もう売っている部品から、走ったレースの数で1品だけ決まる。買うと、次のレースを走るまで特売はなし
-    sale() { if (D.sold === D.stat.races) return null; const l = G.PARTS.filter(p => p.lg <= C.league() && p.price >= 700), p = l[(D.stat.races * 7 + 3) % l.length]; return p && !D.parts.includes(p.id) ? p.id : null; },
+    sale() { if (D.sold === D.stat.races) return null; const l = G.PARTS.filter(p => p.lg <= C.league() && p.price >= 700), p = l[(Math.imul(D.stat.races + 5, 2654435761) >>> 8) % l.length]; return p && !D.parts.includes(p.id) ? p.id : null; },
     price(id) { const p = G.part(id); return C.sale() === id ? Math.round(p.price * 0.75 / 50) * 50 : p.price; },
     // hold＝買うだけで、まだ付けない
     buyPart(id, hold) { const p = G.part(id); if (!p || D.parts.includes(id) || p.lg > C.league()) return false; const c = C.price(id); if (D.money < c) return false; if (C.sale() === id) D.sold = D.stat.races; D.money -= c; D.parts.push(id); if (hold) C.save(); else C.fit(id); return true; },

@@ -50,6 +50,7 @@
     m2: { base: 1.15, k: 1.62, saw: 0.8, gear: 1.25, hiss: 1.6, lp: 1.1, g: 0.86, lag: 0.45, beat: 1.004 },
     m6: { base: 0.92, k: 0.95, gear: 0.8, hiss: 1.3, turbo: 1 },
     m3: { base: 1.7, k: 1.12, saw: 0.62, gear: 0.9, hiss: 0.3, lp: 0.9, am: 0, g: 0.85, lag: 1.3, beat: 1, r: [2, 3], wave: "triangle" },
+    m7: { base: 0.86, k: 1.28, saw: 0.7, gear: 1.1, hiss: 0.9, lp: 1.2, am: 0.7, g: 0.9, lag: 0.8, beat: 1.003, r: [2, 4], wave: "triangle" },
     m4: { base: 0.8, k: 1.22, saw: 1.4, gear: 1.42, hiss: 1.2, lp: 1.5, am: 2.2, g: 0.46, lag: 1.4, beat: 1.021, r: [3.53, 6.18], punch: 0.6 },
   };
   // 走行音：路面ごと。low=地ひびき lf=その低さ grain=粒（ザラザラ）gf=粒の高さ hiss=こすれ（サー）hf=その高さ
@@ -69,6 +70,7 @@
     t5: { low: 0.42, lf: 1.9, grain: 0.5, hiss: 1.1, tick: 0.75, tread: 0.12, dig: 0.65, gfx: 1.4, pat: 1.5, stick: 0.12, kf: 2600, sq: 1.6 },      // 細い：シャー
     t6: { low: 2.1, lf: 0.52, grain: 0.75, hiss: 0.8, tick: 1.25, tread: 0.4, dig: 1, gfx: 0.85, pat: 0.8, sq: 0.6 },                // 幅広：ゴー
     t4: { low: 0.8, lf: 0.55, grain: 0.75, hiss: 0.7, tick: 0.5, tread: 0.04, dig: 0.6, gfx: 0.45, stick: 1.35, kf: 1500, sq: 0.9, rough: 0.25 },    // やわらかい：モソモソ、固い道ではペタッと吸いつく
+    t8: { low: 1.6, lf: 0.6, grain: 1.5, hiss: 0.8, tread: 1.35, dig: 2, gfx: 0.42, pat: 0.36, sq: 0.55, rough: 0.8, spray: 1.8 },      // 大きな羽根：バタバタ、ザバザバ
     t7: { low: 0.62, lf: 1.6, grain: 1.2, hiss: 1.5, tread: 0.8, dig: 0.9, gfx: 1.65, pat: 1.9, stick: 0.45, kf: 2300, sq: 1.15, rough: 0.3, spray: 1.7 },    // 細かい溝：ザラララ・ビィー
   };
   G.ROAD_VOICE = ROAD; G.TREAD_VOICE = TREAD; G.RACE_SOUND = Object.keys(STYLE); G.MOTOR_VOICE = VOICE;
@@ -99,7 +101,7 @@
         }
         const t = C.currentTime, S = (p, v, k) => p.setTargetAtTime(v, t, k || 0.045); const V = Object.assign({}, V0, VOICE[q.motor]);
         if (E.id !== (q.motor || "")) { E.id = q.motor || ""; E.o.forEach((o, i) => { S(o.vol, o.v0 * (i < 2 ? V.saw : V.gear)); if (i < 2) o.type = V.wave; }); S(E.ag.gain, 0.06 * V.am); E.w = E.pu = E.psh = 0; }
-        E.rpm += ((q.v * (q.air ? 1.25 : 1) * (q.boost ? 1.14 : 1) + (q.thr ? 2.5 : 0)) - E.rpm) * 0.22 * V.lag; E.j += (Math.random() - 0.5 - E.j) * 0.3;
+        E.rpm += ((q.v * (q.ratio || 1) * (q.air ? 1.25 : 1) * (q.boost ? 1.14 : 1) + (q.thr ? 2.5 : 0)) - E.rpm) * 0.22 * V.lag; E.j += (Math.random() - 0.5 - E.j) * 0.3;
         if (V.punch) { if (q.thr && !E.thr) E.pu = V.punch; E.pu *= 0.955; } E.thr = !!q.thr;
         if (V.turbo) { const b = E.w; E.w += ((q.boost ? 1 : 0) - E.w) * (q.boost ? 0.035 : 0.2); if (!q.boost && E.bo && b > 0.25) E.psh = 1; E.bo = !!q.boost; E.psh *= 0.93; }      // 笛が立ち上がり、終わりに「プシュッ」
         S(E.wg.gain, V.turbo ? M.g * 0.27 * E.w : 0, 0.03); if (V.turbo) S(E.wh.frequency, 900 + 2300 * E.w, 0.03);
