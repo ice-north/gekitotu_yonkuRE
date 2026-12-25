@@ -16,7 +16,7 @@
         const dy = Math.abs(tr.y[i] - tr.y[j]); if (dy < 3) add("bad", dy < 0.8 ? "道が重なっています（離すか、高さを3以上変えてください）" : "交差する道の高さの差が足りません（3以上必要）", i);
       }
     }
-    for (const f of tr.shapes) if (f.type !== "bumps") { const p = tr.I(Math.round((f.s0 + f.len) / tr.ds)); let c = 0; for (let k = 0; k < 14; k++) c = Math.max(c, Math.abs(tr.curv[tr.I(p + k)])); if (c > 0.075) add("warn", "ジャンプの着地がカーブです", p); const h = f.h / f.up; if (h > 0.62) add("bad", "ジャンプ台が急すぎます", tr.I(Math.round(f.s0 / tr.ds))); }
+    for (const f of tr.shapes) if (f.type !== "bumps" && f.type !== "mogul") { const p = tr.I(Math.round((f.s0 + f.len) / tr.ds)); let c = 0; for (let k = 0; k < 14; k++) c = Math.max(c, Math.abs(tr.curv[tr.I(p + k)])); if (c > 0.075) add("warn", "ジャンプの着地がカーブです", p); const h = f.h / f.up; if (h > 0.62) add("bad", "ジャンプ台が急すぎます", tr.I(Math.round(f.s0 / tr.ds))); }
     for (const f of tr.isles) { const p = tr.I(Math.round((f.s0 + f.len / 2) / tr.ds)), a = f.c - f.w + tr.half[p], b = tr.half[p] - f.c - f.w; if (Math.min(a, b) < 1.6) add("bad", "分岐の道が狭すぎます（幅を広げるか島を細く）", p); }
     { let c = 0; for (let k = -14; k < 8; k++) c = Math.max(c, Math.abs(tr.curv[tr.I(k)])); if (c > 0.06) add("warn", "スタート地点がカーブです", 0); if (tr.over[0] || tr.half[0] < 3.4) add("warn", "スタート地点の道幅は7以上がおすすめです", 0); }
     return { issues: out, tr, bad: out.some(o => o.lv === "bad") };

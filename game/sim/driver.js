@@ -29,7 +29,10 @@
     const v = Math.max(3, c.speed || 0), S = c.spec, k = skill || 1, L = c.loc, H = G.heft(S), lag = v * H.lag;      /* 重い車ほど、早めに曲がり、早めに止める */
     if (tr.isles.length) { const q = tr.isleAt(L.s, 9); if (q && (!c.ai || q.w > 0.3)) c.route = Math.sign(L.lat - q.c) === (q.f.short || 1) ? 1 : 0; }         // 島の横まで来たら、いまいる側を走る
     const ln = G.racingLine(tr, c.route), ahead = 2.6 + v * 0.3 + lag, sA = L.s + ahead;
-    const p = tr.at(sA, cl(tr.lerpAt(ln.lat, sA) + (off || 0), tr.lerpAt(ln.lo, sA) - 0.4, tr.lerpAt(ln.hi, sA) + 0.4));
+    let lane = tr.lerpAt(ln.lat, sA);
+    // デコボコ：うまい選手はこぶの列のまん中へ、堅実な選手は列の間へ寄る（人の手助けでは動かさない）
+    if (c.ai && tr.moguls.length) { const f = tr.mogulAt(L.s + ahead + 7) || tr.mogulAt(sA); if (f) { const h = tr.lerpAt(tr.half, sA), n = f.rows || 3, u = (L.lat / h + 1) / 2 * n, calm = c.ai.type === "solid"; lane = ((calm ? cl(Math.round(u), 1, n - 1) : cl(Math.floor(u), 0, n - 1) + 0.5) / n * 2 - 1) * h; } }
+    const p = tr.at(sA, cl(lane + (off || 0), tr.lerpAt(ln.lo, sA) - 0.4, tr.lerpAt(ln.hi, sA) + 0.4));
     const err = G.wrapPi(c.yaw - Math.atan2(p.x - c.x, p.z - c.z)) + (c.drift ? c.drift * c.B : 0), rg = (g) => g >= 1 ? g : g + (1 - g) * (S.rough - 0.35) * 0.9;
     let vt = 99, tight = 0;
     for (let d = 1; d < 30; d += 1.5) { const kk = Math.abs(tr.lerpAt(ln.curv, L.s + d)); if (d < 9) tight = Math.max(tight, kk); if (kk < 0.015) continue; const g = rg(tr.lerpAt(ln.g, L.s + d)) * (S.tyre ? S.tyre[ln.sf[Math.floor((L.s + d) / tr.ds) % tr.N]] || 1 : 1) * (tr.wet ? S.wet || 1 : 1), q0 = S.grip * g * 0.97 / kk * (tr.tilts.length ? 1 + tr.tiltAt(L.s + d) * 1.05 : 1), vc = Math.sqrt(S.df ? Math.min(q0 * (1 + S.df * 1.5), q0 / Math.max(0.4, 1 - q0 * S.df / 324)) : q0) * k; vt = Math.min(vt, Math.sqrt(vc * vc + 2 * 15 * H.stop * (S.airbrk || 1) * Math.min(1, g + 0.1) * Math.max(0, d - 2 - lag))); }

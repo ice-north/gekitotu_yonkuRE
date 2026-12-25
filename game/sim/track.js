@@ -39,7 +39,7 @@
     const wet = []; if (def.river) { let on = false, best = 0, bd = 9; for (let i = 0; i < N; i++) { const d = this.riverD(this.x[i], this.z[i]); if (d < 3) { if (!on || d < bd) { best = i; bd = d; } on = true; } else if (on) { wet.push(best * ds); on = false; } } if (def.rev) wet.reverse(); }
     this.features = (def.features || []).map(f => { if (f.river) { const l = f.up + f.span + f.down; return Object.assign({}, f, { s0: (wet[f.river - 1] - l / 2 + len) % len, len: l }); } const l = f.type === "table" ? f.up + f.flat + f.down : f.type === "kicker" ? f.up : f.type === "gap" ? f.up + f.span + f.down : f.len, s = this.sAt(f.at); return Object.assign({}, f, { s0: def.rev ? (s - l + len) % len : s, len: l }); });
     const of = (...t) => this.features.filter(f => t.includes(f.type));
-    this.shapes = of("table", "kicker", "bumps", "gap"); this.gaps = of("gap"); this.tilts = of("tilt"); this.surfs = of("surf"); this.isles = of("isle"); this.pads = of("pad"); this.winds = of("wind"); this.bowls = of("bowl");
+    this.shapes = of("table", "kicker", "bumps", "gap", "mogul"); this.moguls = of("mogul"); this.gaps = of("gap"); this.tilts = of("tilt"); this.surfs = of("surf"); this.isles = of("isle"); this.pads = of("pad"); this.winds = of("wind"); this.bowls = of("bowl");
     for (const f of this.isles) f.c = f.lat || 0;
     for (const f of this.tilts) { let k = 0; for (let d = 0; d < f.len; d += 2) k += this.curv[I(Math.round((f.s0 + d) / ds))]; f.sd = Math.sign(k) || 1; }      // 傾いたカーブ：どちらが内側か
     // 橋：下をほかの道が通る区間（前後に少し広げる）
@@ -57,6 +57,12 @@
   // 仕掛けが道の片側だけにあるとき（l0〜l1 は道幅に対する -1〜1）、その中なら1、外なら0
   const band = (f, lat, half) => { if (f.l0 == null) return 1; const a = f.l0 * half, b = f.l1 * half; return smooth(Math.min(lat - a, b - lat) / 0.35 + 0.5); };
 
+  // デコボコの形（0〜1）。x は横位置（-1〜1）。列のまん中が高く、列の間と道のはしは平ら。となりの列とは半分ずれる
+  T.mogul = function (f, d, x) {
+    const n = f.rows || 3, u = (x + 1) / 2 * n; if (u <= 0 || u >= n) return 0; const r = Math.floor(u), a = Math.sin((u - r) * Math.PI);
+    return a * a * 0.5 * (1 - Math.cos((d / f.wave + (r % 2) * 0.5) * Math.PI * 2)) * smooth(Math.min(d, f.len - d) / 2.4);
+  };
+  T.mogulAt = function (s) { for (const f of this.moguls) if (this.into(f, s) >= 0) return f; return null; };
   // 路面の高さ。lat は右が正
   T.height = function (s, lat) {
     let y = this.lerpAt(this.y, s);
@@ -73,6 +79,7 @@
       // 川：踏み切り台、川の上（板はない。車の計算では gapAt で落ちる）、着地の坂
       else if (f.type === "gap") y += w * f.h * (d < f.up ? (d / f.up) ** 1.35 : d < f.up + f.span ? 1 - 0.3 * (d - f.up) / f.span : 0.7 * (1 - smooth((d - f.up - f.span) / f.down)));
       else if (f.type === "kicker") y += w * f.h * (d / f.up) ** 1.35;
+      else if (f.type === "mogul") y += f.h * this.mogul(f, d, lat / half);
       else y += (f.l0 == null ? 1 : w) * f.h * 0.5 * (1 - Math.cos(d / f.wave * Math.PI * 2)) * Math.min(1, d, f.len - d);
     }
     return y;

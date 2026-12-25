@@ -5,6 +5,8 @@
 //   crates   : 部品箱（アイテム）の列 { at, n, l0, l1 }        props : 壊せる小物 { at, n, gap, lat, zig, kind }
 //   features : 仕掛け。at＝点の番号（小数で途中）。l0〜l1（-1〜1）を付けると、道の片側だけになる
 //     table  … 台形ジャンプ（up/flat/down の長さ、h の高さ）   kicker … 踏み切り台（up, h）
+//     mogul  … デコボコ（len, h, wave＝こぶの間隔, rows＝列の数）。列ごとに半分ずれた丸いこぶ。列の間は平ら
+//     ver（コースの指定）… 起伏を変えたら上げる。前の記録やゴーストと比べないため
 //     bumps  … 波板（len, h, wave）      surf … 路面を変える（len, to）      pad … 加速パネル（len）
 //     isle   … 分岐の島（len, w＝半幅, lat＝中心, short＝近道の側 -1左/1右）
 //     tilt   … 傾いたカーブ（len, h＝外側の高さ）    gap … 川（up, span＝川幅, down, h）。river＝何番目に川と出会う所か
@@ -84,7 +86,7 @@
       { type: "table", at: 10.45, up: 5, flat: 6, down: 7.5, h: 1.6 }, { type: "kicker", at: 18.4, up: 5, h: 1.3 },
     ],
   }, {
-    id: "beach2", start: 28, name: "防波堤ラン", sea: -42, tip: "砂浜、横風、桟橋の大ジャンプ", venue: "beach", laps: 3, surf: "asphalt", edge: "sand", runoff: 1.7, scale: 1.38, bank: 0.4,
+    id: "beach2", ver: 2, start: 28, name: "防波堤ラン", sea: -42, tip: "砂丘のデコボコ、横風、桟橋の大ジャンプ", venue: "beach", laps: 3, surf: "asphalt", edge: "sand", runoff: 1.7, scale: 1.38, bank: 0.4,
     pts: [
       [-50, 40, 0.4, 10], [-8, 42, 0.4, 10], [30, 37, 0.8, 9.6], [60, 38, 1.8, 9.4], [82, 22, 2.6, 9.4], [78, -4, 2.4, 9.4], [54, -14, 1.2, 9.4], [26, -9, 0.4, 9.8], [2, -17, 0, 9.8],
       [-10, -40, 0, 9.4], [-38, -50, 0.4, 9.4], [-72, -46, 0.8, 9.4], [-88, -22, 1.8, 9.2], [-74, -2, 2, 9.2], [-65, 13, 1.2, 9.4], [-73, 29, 0.6, 9.6],
@@ -92,13 +94,13 @@
     crates: [{ at: 0.45, n: 4 }, { at: 3.2, n: 3 }, { at: 7.6, n: 4 }, { at: 11.6, n: 3 }],
     props: [{ at: 5.3, n: 5, gap: 3, lat: 0.84, kind: "can" }, { at: 13.1, n: 5, gap: 3, lat: -0.84, kind: "cone" }],
     features: [
-      { type: "bumps", at: 1.3, len: 12, h: 0.12, wave: 2.4 }, { type: "wind", at: 2.5, len: 46, x: 0, z: 9 },
+      { type: "mogul", at: 0.95, len: 40, h: 0.65, wave: 11, rows: 3 }, { type: "surf", at: 0.9, len: 44, to: "sand" }, { type: "wind", at: 2.5, len: 46, x: 0, z: 9 },
       { type: "surf", at: 6.4, len: 52, to: "sand" }, { type: "table", at: 7.55, up: 4.6, flat: 3, down: 6, h: 1.2 },
       { type: "surf", at: 9.6, len: 62, to: "wood" }, { type: "table", at: 10.1, up: 5.4, flat: 7, down: 8, h: 2.1 }, { type: "wind", at: 10.0, len: 34, x: 0, z: 8 },
       { type: "kicker", at: 12.95, up: 4.6, h: 1.1 },
     ],
   }, {
-    id: "snow1", start: 23, name: "スノーフェスタ", arches: [0.75, 5.6, 13.6], tip: "すべる氷の上でせり合い", venue: "snow", laps: 3, surf: "snow", edge: "deep", runoff: 1.7, scale: 1.08,
+    id: "snow1", ver: 2, start: 23, name: "スノーフェスタ", arches: [0.75, 5.6, 13.6], tip: "すべる氷と、ポンポン跳べる雪のデコボコ", venue: "snow", laps: 3, surf: "snow", edge: "deep", runoff: 1.7, scale: 1.08,
     pts: [
       [-46, 43, 0, 10], [0, 43, 0, 10], [38, 45, 0, 10], [63, 31, 0.8, 9.6], [59, 8, 1.6, 9.4], [34, 0, 1.2, 9.4], [8, 8, 0.6, 9.4], [-15, 0, 0.2, 9.4], [-12, -20, 0, 9.6], [14, -29, 0, 9.8],
       [44, -29, 0.4, 9.8], [66, -45, 1.4, 9.6], [48, -65, 2.4, 9.4], [12, -61, 1.6, 9.4], [-20, -49, 0.6, 9.4], [-52, -56, 0.6, 9.4], [-75, -36, 1.8, 9.2], [-64, -11, 2.2, 9.2], [-46, 6, 1, 9.2], [-62, 26, 0.2, 9.6],
@@ -107,7 +109,7 @@
     props: [{ at: 3.3, n: 4, gap: 4, lat: 0.8, kind: "snowman" }, { at: 11.1, n: 5, gap: 4.5, lat: -0.3, zig: 1, kind: "snowman" }, { at: 16.6, n: 4, gap: 4, lat: 0.8, kind: "snowman" }],
     features: [
       { type: "table", at: 1.25, up: 5, flat: 4, down: 7, h: 1.6 }, { type: "surf", at: 8.6, len: 48, to: "ice" }, { type: "bowl", at: 11.3, len: 40, k: 1.4 },
-      { type: "bumps", at: 13.3, len: 16, h: 0.15, wave: 3 }, { type: "kicker", at: 14.2, up: 5, h: 1.3 }, { type: "surf", at: 17.6, len: 16, to: "ice", l0: -1, l1: 0.1 },
+      { type: "mogul", at: 12.35, len: 38, h: 0.65, wave: 11, rows: 3 }, { type: "kicker", at: 14.2, up: 5, h: 1.3 }, { type: "surf", at: 17.6, len: 16, to: "ice", l0: -1, l1: 0.1 },
     ],
   }, {
     id: "snow2", start: 36, name: "こおった池", arches: [0.25, 5.3, 16.2], tip: "氷の近道と雪の道、立体交差", venue: "snow", laps: 3, surf: "snow", edge: "deep", runoff: 1.7, scale: 1.06,
@@ -147,7 +149,7 @@
       { type: "kicker", at: 13.5, up: 4.4, h: 1.05 }, { type: "bumps", at: 19.6, len: 14, h: 0.13, wave: 2.6 },
     ],
   }, {
-    id: "site1", start: 32, name: "ダンプ街道", tip: "土砂の山の3連ジャンプと、鉄板の直線", venue: "site", rings: [6.25, 6.5, 6.75], laps: 3, surf: "dirt", edge: "sand", runoff: 1.6, scale: 0.92,
+    id: "site1", ver: 2, start: 32, name: "ダンプ街道", tip: "3連ジャンプと鉄板の直線、ゴール前のデコボコ", venue: "site", rings: [6.25, 6.5, 6.75], laps: 3, surf: "dirt", edge: "sand", runoff: 1.6, scale: 0.92,
     pts: [
       [-50, 46, 0, 10], [0, 48, 0, 10], [46, 46, 0, 10], [78, 34, 1, 9.8], [88, 8, 2.2, 9.6], [70, -12, 2, 9.4], [42, -10, 0.8, 9.4], [20, -22, 0, 9.6], [24, -46, 0, 9.8], [52, -56, 0.4, 10], [80, -68, 1.2, 9.8], [66, -92, 1.4, 9.8], [26, -92, 0.6, 10],
       [-18, -86, 0, 10], [-58, -82, 0, 10], [-86, -62, 0.8, 9.6], [-76, -36, 1.8, 9.4], [-46, -28, 1.2, 9.4], [-36, -4, 0.2, 9.4], [-60, 10, 0, 9.4], [-88, 16, 0, 9.6], [-86, 38, 0, 9.6],
@@ -155,7 +157,7 @@
     crates: [{ at: 0.7, n: 4 }, { at: 5.5, n: 3 }, { at: 10.2, n: 4 }, { at: 16.3, n: 3 }],
     props: [{ at: 2.8, n: 5, gap: 3, lat: -0.82, kind: "cone" }, { at: 9.2, n: 5, gap: 4, lat: 0.32, zig: 1, kind: "helmet" }, { at: 18.5, n: 4, gap: 3, lat: 0.8, kind: "barrier" }],
     features: [
-      { type: "table", at: 1.35, up: 5, flat: 3, down: 6.4, h: 1.5 }, { type: "bumps", at: 7.1, len: 14, h: 0.15, wave: 2.6 }, { type: "surf", at: 8.2, len: 26, to: "mud" },
+      { type: "table", at: 1.35, up: 5, flat: 3, down: 6.4, h: 1.5 }, { type: "mogul", at: 21.35, len: 37, h: 0.65, wave: 11, rows: 3 }, { type: "surf", at: 8.2, len: 26, to: "mud" },
       { type: "surf", at: 11.7, len: 74, to: "steel" }, { type: "pad", at: 12.3, len: 3, l0: -0.35, l1: 0.35 },
       { type: "table", at: 13.55, up: 4.4, flat: 2.6, down: 5.6, h: 1.35 }, { type: "table", at: 13.95, up: 4.6, flat: 2.8, down: 5.8, h: 1.5 }, { type: "kicker", at: 17.1, up: 4.6, h: 1.15 },
     ],
@@ -220,14 +222,14 @@
       { type: "table", at: 11.7, up: 5.4, flat: 7, down: 8, h: 2 }, { type: "kicker", at: 21.2, up: 4.6, h: 1.1 },
     ],
   }, {
-    id: "hill1", start: 24, name: "峠ごえ", tip: "長い大登坂と、一気の大下り。重い車は登りで苦しく、下りで速い", venue: "mountain", steep: 2.1, signs: [[3.0, "登り坂", "アクセル全開", "#b8652c"], [6.6, "峠", "標高22", "#3a6b3a"], [10.4, "急な下り坂", "飛ばしすぎ注意", "#b83028"]], laps: 3, surf: "dirt", edge: "grass", runoff: 1.6, scale: 1.1, bank: 0.7,
+    id: "hill1", ver: 2, start: 24, name: "峠ごえ", tip: "長い大登坂と、一気の大下り。山道のデコボコもある。重い車は登りで苦しく、下りで速い", venue: "mountain", steep: 2.1, signs: [[3.0, "登り坂", "アクセル全開", "#b8652c"], [6.6, "峠", "標高22", "#3a6b3a"], [10.4, "急な下り坂", "飛ばしすぎ注意", "#b83028"]], laps: 3, surf: "dirt", edge: "grass", runoff: 1.6, scale: 1.1, bank: 0.7,
     pts: [
       [-46, 67, 0, 10], [-6, 68, 0, 10], [38, 65, 0, 10], [68, 48, 0.6, 10.6], [76, 16, 6, 11.8], [74, -14, 16, 11.8], [62, -42, 21, 11], [36, -54, 22, 9.8], [12, -44, 22, 9.6], [-12, -50, 22, 9.8], [-42, -58, 21.4, 10],
       [-70, -46, 17, 10], [-80, -16, 7, 10], [-72, 12, 0.6, 10], [-48, 18, 0, 9.6], [-28, 2, 0.6, 9.4], [-8, -8, 1.6, 9.4], [18, -8, 2, 9.4], [36, 8, 1, 9.4], [24, 28, 0.2, 9.4], [-8, 32, 0, 9.4], [-42, 35, 0, 9.4], [-70, 38, 0, 9.6], [-74, 58, 0, 9.8],
     ],
     crates: [{ at: 1.2, n: 4 }, { at: 7.4, n: 3 }, { at: 13.6, n: 4 }, { at: 19.7, n: 3 }],
     props: [{ at: 8.6, n: 5, gap: 3, lat: -0.82, kind: "can" }, { at: 16.6, n: 5, gap: 3, lat: 0.8, kind: "can" }],
-    features: [{ type: "kicker", at: 9.7, up: 4.6, h: 1.0 }, { type: "bumps", at: 14.6, len: 14, h: 0.14, wave: 2.6 }, { type: "pad", at: 3.1, len: 3, l0: -0.4, l1: 0.4 }],
+    features: [{ type: "kicker", at: 9.7, up: 4.6, h: 1.0 }, { type: "mogul", at: 14.55, len: 44, h: 0.65, wave: 11, rows: 3 }, { type: "pad", at: 3.1, len: 3, l0: -0.4, l1: 0.4 }],
   }, {
     id: "river1", start: 20, name: "渓流ジャンプ", tip: "川を4回飛び越える。スピードが足りないとドボン", venue: "mountain", river: { w: 8, pts: [[6, -140], [-6, -90], [4, -52], [-4, -18], [5, 16], [-3, 50], [6, 90], [-4, 140]] }, laps: 3, surf: "dirt", edge: "grass", runoff: 1.6, scale: 1, bank: 0.7,
     pts: [
@@ -266,6 +268,8 @@
   // ===== 天気と時間 =====
   //   コースの名前のうしろに ~rain ~fog ~day ~dusk ~night を付けて指定する（例 beach2_r~rain~night）。指定がなければ、その会場のいつもの天気と時間
   //   雨は路面がすべり、水たまりができる（雪の広場では吹雪）。霧と時間は見え方だけ。室内では天気は変わらない
+  // 記録をしまう名前：起伏を変えたコースは、前の記録と分ける
+  G.recId = (d) => d.ver ? d.id + "#" + d.ver : d.id;
   G.WX_JP = { rain: "雨", fog: "霧", snow: "ふぶき" }; G.TM_JP = { day: "昼", dusk: "夕方", night: "夜" };
   G.VENUE_TIME = { garden: "day", gym: "night", beach: "dusk", snow: "day", room: "day", site: "dusk", roof: "night", festival: "night", mountain: "day", stadium: "dusk" }; G.INDOOR = { gym: 1, room: 1 };
   const skies = {}; G.withSky = function (d, wx, tm) {

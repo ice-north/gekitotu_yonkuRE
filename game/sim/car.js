@@ -23,7 +23,7 @@
   };
   G.newCar = function (spec) {
     return { spec, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, om: 0, steer: 0, drift: 0, B: 0, driftT: 0, driftLen: 0, ground: true, air: 0, battery: 40, boosting: false, surf: "dirt",
-      hp: 100, inv: 0, shove: 0, spinT: 0, spinDir: 0, jam: 0, flat: 0, tackT: 0, tackDir: 0, tackCd: 0, free: 0, draft: 0, rubber: 1, shield: 0, soft: 0, skidT: 0, skidCd: 0, skidDir: 1, load: 0, sunk: 0, whT: 0, whOk: 1, hops: 0, wade: 0, over: null, tilt: 0, dead: 0, clock: 0,
+      hp: 100, inv: 0, shove: 0, spinT: 0, spinDir: 0, jam: 0, flat: 0, tackT: 0, tackDir: 0, tackCd: 0, free: 0, draft: 0, rubber: 1, shield: 0, soft: 0, skidT: 0, skidCd: 0, skidDir: 1, load: 0, sunk: 0, whT: 0, whOk: 1, hops: 0, pops: 0, wade: 0, over: null, tilt: 0, dead: 0, clock: 0,
       loc: { i: 0, s: 0, lat: 0 }, prog: 0, lap: 0, pitch: 0, roll: 0, slope: 0, side: 0, bank: 0, speed: 0, u: 0, slip: 0, phi: 0, bump: 0, ev: [] };
   };
   G.placeCar = function (c, tr, s, lat) {
@@ -159,7 +159,7 @@
     if (c.ground) {
       const vyG = (gy - c.y) / dt;                                 // 地面に沿ったときの上下の速さ
       const fall = c.vy - T.gravity * dt;
-      if (vyG < fall - 1.2 && c.vy > 0.8) { c.ground = false; c.air = 0; c.vy = fall * (tr.gaps.length ? Math.max(0.98, H.jump) : H.jump); c.y += c.vy * dt; c.ev.push("takeoff"); }
+      if (vyG < fall - (tr.moguls.length && tr.mogulAt(L.s) ? 0.1 : 1.2) && c.vy > 0.8) { c.ground = false; c.air = 0; c.vy = fall * (tr.gaps.length ? Math.max(0.98, H.jump) : H.jump); c.y += c.vy * dt; c.ev.push("takeoff"); }
       else { c.vy = Math.max(-12, Math.min(12, vyG)); c.y = gy; }
     } else {
       c.y += c.vy * dt;
@@ -167,14 +167,19 @@
         const g2 = tr.height(L.s + 0.4 * fs, L.lat + 0.4 * fl), slope = (g2 - gy) / 0.4, sp = c.vx * Math.sin(c.yaw) + c.vz * Math.cos(c.yaw), hit = slope * sp - c.vy;
         const ang = Math.abs(G.wrapPi(Math.atan2(c.vx, c.vz) - c.yaw)), clean = ang < 0.3;
         c.ev.push(["land", hit, c.air, clean]);
-        if (c.air > 0.3 && clean) c.battery = Math.min(100, c.battery + Math.min(16, c.air * 18) * S.charge * (S.stab ? 1.4 : 1) * (S.hop > 0.05 ? 0.5 : 1));   // きれいな着地でバッテリー回復
-        if (S.stab) { /* ジャンプ用ウイング：失速しない */ } else if (!clean) { c.vx *= 0.85; c.vz *= 0.85; } else if (hit > 9) { c.vx *= 0.95; c.vz *= 0.95; }
+        // デコボコ：こぶの下り側や谷へきれいに降りると「ポン！」と前へ出る。続けるほど強い（4連で頭打ち）。上り側では少し失速するだけ
+        const mg = tr.moguls.length ? tr.mogulAt(L.s) || tr.mogulAt(L.s - 7) : null; if (mg && c.air > 0.1) {
+          if (clean && slope < 0.05) { c.pops = Math.min(9, c.pops + 1); const up = v < vmax * 1.06 ? 0.65 + 0.3 * Math.min(4, c.pops) : 0; if (v > 1) { c.vx *= 1 + up / v; c.vz *= 1 + up / v; } c.battery = Math.min(100, c.battery + 1.5 * S.charge); c.ev.push(["pop", c.pops]); }
+          else if (slope > 0.1) { c.pops = 0; c.vx *= 0.975; c.vz *= 0.975; }
+        }
+        if (!mg && c.air > 0.3 && clean) c.battery = Math.min(100, c.battery + Math.min(16, c.air * 18) * S.charge * (S.stab ? 1.4 : 1) * (S.hop > 0.05 ? 0.5 : 1));   // きれいな着地でバッテリー回復
+        if (S.stab) { /* ジャンプ用ウイング：失速しない */ } else if (!clean) { const k = mg ? 0.95 : 0.85; c.vx *= k; c.vz *= k; } else if (hit > 9) { c.vx *= 0.95; c.vz *= 0.95; }
         c.y = gy; c.vy = Math.max(0, slope * sp); c.ground = true; c.bump = hit;
         // サスが合わないと、はね返る（浮いているあいだは曲がれず、加速もできない）
         if (hit > 4.2 && S.hop > 0.05 && c.hops < 4) { c.hops++; c.vy = Math.max(0, slope * sp) + Math.min(6, hit * S.hop + 0.9); c.y += 0.02; c.ground = false; c.air = 0; c.vx *= 0.97; c.vz *= 0.97; c.ev.push(["hop", c.hops, S.hopBy]); } else c.hops = 0;
       }
     }
-    c.surf = tr.surface(L.s, L.lat);
+    c.surf = tr.surface(L.s, L.lat); if (c.pops && !tr.mogulAt(L.s)) c.pops = 0;
     // 地面の傾き（前後・左右）
     if (c.ground) {
       const f1 = tr.height(L.s + e * fs, L.lat + e * fl), f0 = tr.height(L.s - e * fs, L.lat - e * fl), r1 = tr.height(L.s - 0.4 * fl, L.lat + 0.4 * fs), r0 = tr.height(L.s + 0.4 * fl, L.lat - 0.4 * fs);

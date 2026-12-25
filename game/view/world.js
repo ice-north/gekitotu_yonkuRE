@@ -38,13 +38,14 @@
 
     // ===== 路面 =====
     {
-      const step = 0.5, n = Math.round(tr.len / step), cols = tr.isles.length || V.fine ? 43 : 19, col2 = (j, half, W) => { if (!V.flat) return (j / (cols - 1) * 2 - 1) * W; const c = (cols - 1) / 2, k = Math.abs(j - c), l = k <= c - 2 ? k / (c - 2) * half : k === c - 1 ? half + 0.03 : W; return j < c ? -l : l; }, pos = [], cc = [], uv = [], idx = [], c = new T.Color(), k2 = new T.Color(), parts = bridges.map(() => []);
+      const step = 0.5, n = Math.round(tr.len / step), cols = tr.isles.length || V.fine || tr.moguls.length ? 43 : 19, col2 = (j, half, W) => { if (!V.flat) return (j / (cols - 1) * 2 - 1) * W; const c = (cols - 1) / 2, k = Math.abs(j - c), l = k <= c - 2 ? k / (c - 2) * half : k === c - 1 ? half + 0.03 : W; return j < c ? -l : l; }, pos = [], cc = [], uv = [], idx = [], c = new T.Color(), k2 = new T.Color(), parts = bridges.map(() => []);
       for (let i = 0; i <= n; i++) {
         const s = (i % n) * tr.len / n, half = tr.lerpAt(tr.half, s), W = half + tr.runoff + 0.25;
         for (let j = 0; j < cols; j++) {
           const lat = col2(j, half, W), p = tr.at(s, lat), q = Math.abs(lat) - half, nz = noise(p.x * 0.9, p.z * 0.9), nb = noise(p.x * 0.23 + 9, p.z * 0.23);
           const S = SURF[tr.surface(s + (nz - 0.5) * 3, Math.max(-half + 0.01, Math.min(half - 0.01, lat)))]; c.set(S[0]).lerp(k2.set(S[1]), nz).lerp(k2.set(S[2]), nb * 0.6); if (V.road) V.road(c, s, lat, half, tr);
           const line = Math.exp(-(((lat - Math.max(-1, Math.min(1, tr.lerpAt(tr.curv, s) * 14)) * half * 0.42) / (half * 0.42)) ** 2)); c.multiplyScalar(1 - line * 0.16);   // よく走る所は踏み固められて濃い
+          for (const f of tr.moguls) { const d = tr.into(f, s); if (d < 0) continue; const m = tr.mogul(f, d, lat / half), e0 = G.smooth01(Math.min(d, f.len - d) / 3) * G.smooth01((half - Math.abs(lat)) / 0.8); c.multiplyScalar(1 + e0 * (m * 0.62 - 0.36)); c.b *= 1 + e0 * (1 - m) * 0.1; }      // こぶの頂上は明るく、谷は暗く
           const e = V.flat ? (q > 0.02 ? 1.17 : 0) : G.smooth01((q + 0.5 + (nz - 0.5) * 1.6) / 1.3); if (e > 0) c.lerp(k2.set(SURF[edgeS][nb > 0.5 ? 0 : 1]), e * 0.85); c.multiplyScalar(lit(p.x, p.z)); if (V.tone) V.tone(c, p.x, p.z);
           pos.push(p.x, p.y, p.z); cc.push(c.r, c.g, c.b); uv.push(p.x * 0.13, p.z * 0.13);
         }

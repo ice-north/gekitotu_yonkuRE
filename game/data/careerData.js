@@ -143,6 +143,6 @@
   G.EVENT_JP = { race: "レース", time: "タイムアタック", ko: "撃破数勝負", duel: "一騎打ち", final: "決勝" };
   G.PRIZE = [1200, 800, 500, 200];                 // 金・銀・銅・メダルなし
   // 標準のマシンが1周にかかる秒数（タイムアタックの目標のもと）
-  G.PAR = { garden1: 35.8, garden2: 35.5, gym1: 36.2, gym2: 36.0, beach1: 38.1, beach2: 35.0, snow1: 37.7, snow2: 36.4, fest1: 36.5, room2_r: 39.2, hill1: 44.8, river1_r: 37.5, roof1: 35.4 };
+  G.PAR = { garden1: 35.8, garden2: 35.5, gym1: 36.2, gym2: 36.0, beach1: 38.1, beach2: 35.9, snow1: 37.7, snow2: 36.4, fest1: 36.5, room2_r: 39.2, hill1: 44.8, river1_r: 37.5, roof1: 35.4 };
   G.TT = [[1.02, 1.08, 1.17], [0.98, 1.04, 1.11], [0.945, 0.99, 1.06], [0.915, 0.96, 1.03], [0.905, 0.95, 1.02]];     // リーグごとの 金・銀・銅
 })(typeof window !== "undefined" ? (window.GAME = window.GAME || {}) : globalThis.GAME);

@@ -10,7 +10,8 @@
       const q = e[2], my = c === me; if (q === "takeoff") { if (my && c.speed > 6 && c.vy > 2) se("jump", 0.9); } else if (q === "pad") se("pad", far); else if (q === "drift") { if (my) se("brake"); } else if (q === "driftEnd") { if (my && c.driftLen > 9) se("charge"); }
       else if (q[0] === "hop") { if (my) se("land", 0.5); } else if (q[0] === "skid") { if (my) se("brake"); } else if (q[0] === "bog") { if (my) se("wall", 0.4); } else if (q[0] === "wheelie") { if (my) se("jump", 0.6); }
       else if (q[0] === "splash") { if (my) S.se("splash", 1); else se("splash", far * 0.8); } else if (q === "refloat") { if (my) S.se("respawn"); }
-      else if (q[0] === "land") { const p = Math.min(1.2, q[1] / 9); if (q[1] > 4.2 && (my || p * far > 0.3) && once(my ? "land" : "land2", my ? 0.3 : 0.7, T)) se("land", p * far); }
+      else if (q[0] === "pop") { if (my) se("land", 0.3 + 0.07 * Math.min(4, q[1])); }
+      else if (q[0] === "land") { const p = Math.min(1.2, q[1] / 9) * (race.tr.mogulAt(c.loc.s) ? 0.5 : 1); if (q[1] > 4.2 && (my || p * far > 0.3) && once(my ? "land" : "land2", my ? 0.3 : 0.7, T)) se("land", p * far); }
       else if (q[0] === "wall") { if (q[1] > H + 0.6 && (my || q[1] * far > 2.5) && once(my ? "wall" : "wall2", my ? 0.4 : 0.9, T)) se("wall", Math.min(1.1, 0.25 + q[1] * 0.08) * far); if (my) grind = Math.max(grind, 0.12); }
     }
     else if (k === "go") S.se("go"); else if (k === "launch") { if (c === me) se("pad"); } else if (k === "tackle") se("tackle", far);
