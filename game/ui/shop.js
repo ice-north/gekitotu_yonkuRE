@@ -19,8 +19,8 @@
       pick() { const D = C.data; for (const [id, why] of tips(H.course(H.here()), H.type())) { const p = G.part(id); if (p && !D.parts.includes(id) && p.lg <= C.league()) return [id, why]; } return null; },
       // 棚1枚ぶんの品物
       item(o) {
-        const tag = o.lock ? `<span class="wait">入荷待ち<small>${o.lock}から</small></span>` : o.own ? `<span class="sold">お買い上げ<br>ずみ</span>` : `<span class="tag${o.sale ? " sale" : ""}">${o.sale ? `<s>${o.old.toLocaleString()}</s>` : ""}<b>${o.price.toLocaleString()}</b>G</span>`;
-        return btn(o.act, o.id, `${o.sale ? `<i class="rb hot">特売</i>` : o.tip ? `<i class="rb tip">おすすめ</i>` : o.fresh && !o.own && !o.lock ? `<i class="rb">新入荷</i>` : ""}${ic(o.icon)}<em>${o.name}</em>${tag}`, `it ${o.on ? "on " : ""}${o.lock ? "lock2 " : ""}${o.own ? "own2 " : ""}${!o.lock && !o.own && C.data.money < o.price ? "dear" : ""}`);
+        const tag = o.lock ? `<span class="wait">入荷待ち<small>${o.lock}から</small></span>` : o.own ? `<span class="sold">お買い上げ<br>ずみ</span><span class="have">持っている</span>` : `<span class="tag${o.sale ? " sale" : ""}">${o.sale ? `<s>${o.old.toLocaleString()}</s>` : ""}<b>${o.price.toLocaleString()}</b>G</span>`;
+        return btn(o.act, o.id, `${o.sale ? `<i class="rb hot">特売</i>` : o.tip ? `<i class="rb tip">おすすめ</i>` : o.fresh && !o.own && !o.lock ? `<i class="rb">新入荷</i>` : ""}<span class="card">${ic(o.icon)}<em>${o.name}</em>${tag}</span>`, `it ${o.on ? "on " : ""}${o.lock ? "lock2 " : ""}${o.own ? "own2 " : ""}${!o.lock && !o.own && C.data.money < o.price ? "dear" : ""}`);
       },
       draw(aisle, id) {
         const D = C.data, lg = C.league(), rec = S.pick(), sale = C.sale(), car = aisle === "car", list = car ? G.CARS.map((_, i) => i).sort((a, b) => G.CAR_INFO[a].lg - G.CAR_INFO[b].lg || G.CAR_INFO[a].price - G.CAR_INFO[b].price || a - b) : G.PARTS.filter(p => p.slot === G.SLOTS[aisle].id).sort((a, b) => a.lg - b.lg || a.price - b.price);
@@ -33,9 +33,15 @@
           <div class="rack${car ? " wide" : ""}">${goods.join("")}</div></div>`;
         // カウンター：選んだ品のくわしい説明と、買うボタン
         const info = p ? `<div class="ctr">${H.rev(p)}<b>${p.jp}<q>${p.kind}</q></b><p><i class="gd">○ ${p.good}</i><i class="bd">× ${p.bad}</i></p><p class="chips">${p.sp ? `<i class="sp">★ ${p.sp}</i>` : ""}${H.chips(p)}</p></div>` : I ? `<div class="ctr"><b>${G.CAR_JP[id]}<q>${I.drive === 2 ? "後輪駆動" : "四輪駆動"}・${I.cls}量級</q></b><p>${H.soul(id)}</p><p class="chips">${H.carChips(id)}</p></div>` : "";
-        $("foot").innerHTML = info + (!(p || I) ? btn("tab", "race", "レースを選ぶ", "go") : own ? btn("x", 0, "持っています", "go", "disabled") : l > lg ? btn("x", 0, `${G.LEAGUES[l].jp}に進むと入荷します`, "go", "disabled") : btn(car ? "sbuyc" : "sbuy", id, D.money < price ? `お金が足りません（あと ${yen(price - D.money)}）` : `${yen(price)} で買う`, "go", D.money < price ? "disabled" : ""));
+        $("foot").innerHTML = info + (!(p || I) ? btn("tab", "race", "レースを選ぶ", "go") : own ? btn("x", 0, "持っています", "go", "disabled") : l > lg ? btn("x", 0, `${G.LEAGUES[l].jp}に進むと入荷します`, "go", "disabled") : btn(car ? "sbuyc" : "sbuy", id, D.money < price ? `お金が足りません（あと ${yen(price - D.money)}）` : `買う（${yen(price)}）`, "go buy", D.money < price ? "disabled" : ""));
       },
       greet() { hello++; },
+      // 買う前の確認：最初に選ばれているのは「やめる」。開いてすぐの押し込みは受け付けないので、連打しても買わない
+      ask(o, done) {
+        const e = $("buyfx"), m = C.data.money, t0 = performance.now(); e.innerHTML = `<div class="ask" role="dialog" aria-modal="true" aria-labelledby="askh"><h2 id="askh">${o.car ? "このマシン" : "この品"}を買いますか？</h2><div class="it2"><img src="${P.icon(o.icon)}" alt=""><div><b>${o.name}</b><q>${o.kind}</q><p>${o.text}</p></div></div><dl><div><dt>値段</dt><dd>${o.old ? `<s>${yen(o.old)}</s> ` : ""}<strong>${yen(o.price)}</strong></dd></div><div><dt>所持金</dt><dd>${yen(m)} → 残り <strong>${yen(m - o.price)}</strong></dd></div></dl><div class="act"><button class="no" data-y="">やめる</button><button class="yes" data-y="1">買う</button></div></div>`;
+        e.hidden = false; S.open = true; e.querySelector(".no").focus({ preventScroll: true }); S.end = (y) => { e.hidden = true; e.innerHTML = ""; S.open = false; S.end = null; done(!!y); };
+        e.onclick = (ev) => { if (performance.now() - t0 < 350 || !S.end) return; const q = ev.target.closest("button"); if (q) S.end(q.dataset.y); else if (!ev.target.closest(".ask")) S.end(""); };
+      },
       // 買った！：品物が光の中に出て、紙ふぶき。所持金は数字がくるくる減る
       cheer(icon, name, from, yes, no, done) {
         const e = $("buyfx"), quiet = matchMedia("(prefers-reduced-motion:reduce)").matches; e.innerHTML = `<div class="rays"></div>${quiet ? "" : `<div class="conf">${[...Array(36)].map((_, i) => `<i style="left:${(i * 37) % 100}%;background:${["#ffd23a", "#e0483c", "#3aa0e8", "#4cc06a", "#ff8ab0", "#ffffff"][i % 6]};animation-delay:${(i % 9) * 0.07}s;animation-duration:${1.5 + (i % 5) * 0.22}s"></i>`).join("")}</div>`}<div class="got"><h2>お買い上げ！</h2><img src="${P.icon(icon)}" alt=""><b>${name}</b><p>残り <span class="cnt">${from.toLocaleString()}</span> G</p><div class="act"><button data-y="1">${yes}</button><button data-y="">${no}</button></div></div>`; e.hidden = false; S.open = true; if (G.sound) G.sound.se("cash");
