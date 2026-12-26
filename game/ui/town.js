@@ -3,7 +3,7 @@
   const $ = (id) => document.getElementById(id), C = G.career, T = G.town, P = G.play, PL = G.TOWN, yen = (n) => n.toLocaleString("ja-JP") + " G", fmt = P.fmt, WX = { "": "晴れ", rain: "雨", fog: "霧" }, MED = ["", "銅", "銀", "金"];
   const KIND = { race: "レース", ko: "撃破数勝負", time: "タイムアタック", duel: "一騎打ち" }, RULE = { race: "3周。3位までに入賞", ko: "100秒間で撃破の多い順", time: "3周走り、いちばん速い1周で決まる", duel: "1対1で3周" };
   const M = new Proxy({}, { get: (_, k) => P.map[k] });      // 町の模型は、はじめて町に入るときに作る
-  let sel = "home", now = null, sure = "", note = "", noteT = 0, talk = null, sheet = "", last = -1, box = [0, 0, 0, 0], tight = false;
+  let sel = "home", now = null, sure = "", note = "", noteT = 0, talk = null, sheet = "", last = -1, box = [0, 0, 0, 0], tight = false, goT = 0, from = null;      // goT=車が出発するまで from=会話や予定表を開いたボタン
   const btn = (a, v, h, c, more) => `<button data-t="${a}" data-v="${v}" class="${c || ""}" ${more || ""}>${h}</button>`, hearts = (k) => { const n = T.lv(k); return `<i class="hts" aria-label="なかよし度${n}">${"♥".repeat(n)}<s>${"♥".repeat(5 - n)}</s></i>`; }, wx = (w, snow) => `<i class="wx ${w || "sun"}">${snow && w === "rain" ? "雪" : WX[w]}</i>`;
   // 絵は、画面を出したあとに1枚ずつ作る
   const seen = {}, pic = (id, c) => `<img class="${c || ""}" data-pic="${id}" alt="" ${seen[id] ? `src="${seen[id]}"` : ""}>`; let picT = 0;
@@ -51,9 +51,22 @@
     if (end) { if (g) { const p = G.part(g.id); more = `<div class="gift">${pic(g.id)}<p>${g.money ? `<b>${p.jp}</b>はもう持っているので、お礼に ${yen(g.money)} をもらった` : `<b>${p.jp}</b>をもらった！<small>○ ${p.good}<br>× ${p.bad}</small>`}</p></div>`; act = g.money ? btn("say", "", "ありがとう", "go", "data-first") : btn("wear", g.id, "さっそく付ける", "go", "data-first") + btn("say", "", "しまっておく"); } else if (q.paint) more = `<div class="gift"><i class="sw" style="background:${T.hue(k)}"></i><p><b>${d.jp}の色</b>の塗装を教えてもらった！<small>ガレージの「色」で使えます</small></p></div>`; if (q.up) more += `<p class="up">${d.jp}と「${G.TOWN_LV_JP[q.up]}」になった</p>`; }
     $("t_talk").innerHTML = `<div class="bx">${pic("@" + k + (q.gift || q.up ? ":win" : ""))}<div><h3>${d.jp}${hearts(k)}</h3><p class="ln">${q.lines[q.i]}</p>${more}<div class="act">${act}</div></div></div>`; $("t_talk").hidden = false;
   }
+  // ----- 十字キー：地図の札・右の板・上の帯の3つを行き来する -----
+  const onMark = () => $("t_map").querySelector(".on"), zone = () => ["t_map", "t_panel", "t_top"].find(i => $(i).contains(document.activeElement)) || "", first = () => $("t_body").querySelector("[data-first]") || $("t_body").querySelector("button"), put = (b) => { if (!b) return false; b.style.visibility = ""; b.focus({ preventScroll: true }); return true; };
+  // 札を選ぶ：動かしただけで板も変わる。車は、少し止まったら向かう
+  function hover(k) {
+    if (noteT > 0) noteT = 0.001;      // 「月曜の昼」などの表示が、矢印にかぶらないように
+    if (k !== sel) { sel = k; note = sure = ""; panel(); $("t_panel").scrollTop = 0; fill(); lay(); M.look(k); goT = 0.3; for (const b of $("t_map").children) b.classList.toggle("on", b.dataset.v === k); }
+    put(onMark());
+  }
+  // 地図の中で、押した向きのいちばん近い場所。札の大きさではなく、町の中の位置で決める
+  function toward(dx, dy) {
+    const [x0, y0] = M.where(sel), as = innerWidth / innerHeight; let best = null, bs = 1e9; for (const k in PL) { if (k === sel) continue; const [x, y] = M.where(k), X = (x - x0) * as, Y = y - y0, f = dx ? X * dx : Y * dy, c = Math.abs(dx ? Y : X); if (f < 0.012 || c > f * 2.6) continue; const s = f + c * 1.6; if (s < bs) { bs = s; best = k; } } return best;
+  }
+  const leave = () => { if (goT > 0) { goT = 0; M.go(sel, () => { }); } M.skip(); };
   function draw(f) {
-    const a = document.activeElement, keep = a && a.dataset && a.dataset.t ? [a.dataset.t, a.dataset.v] : null; now = T.now(); top(); marks(); panel(); $("t_sheet").hidden = !sheet; if (sheet) $("t_sheet").innerHTML = `<div class="bx">${sheet === "plan" ? plan() : folk()}<div class="act">${btn("sheet", "", "とじる", "go", "data-first")}</div></div>`; $("t_talk").hidden = true; if (talk) say(); fill(); lay();
-    const root = talk ? $("t_talk") : sheet ? $("t_sheet") : $("town"), b = !f && keep && root.querySelector(`[data-t="${keep[0]}"][data-v="${keep[1]}"]`) || root.querySelector("[data-first]") || $("t_map").querySelector(".on"); if (b) b.focus({ preventScroll: true });
+    const a = document.activeElement, keep = a && a.dataset && a.dataset.t ? [a.dataset.t, a.dataset.v] : null; now = T.now(); top(); marks(); panel(); $("t_sheet").hidden = !sheet; if (sheet) $("t_sheet").innerHTML = `<div class="bx">${sheet === "plan" ? plan() : folk()}<div class="act">${btn("sheet", "", "とじる", "go", "data-first")}</div></div>`; else $("t_sheet").innerHTML = ""; $("t_talk").hidden = true; if (talk) say(); else $("t_talk").innerHTML = ""; fill(); lay();
+    const root = talk ? $("t_talk") : sheet ? $("t_sheet") : $("town"), b = !f && keep && root.querySelector(`[data-t="${keep[0]}"][data-v="${keep[1]}"]`) || (root === $("town") ? !f && from && root.querySelector(`[data-t="${from[0]}"][data-v="${from[1]}"]`) || onMark() : root.querySelector("[data-first]")); if (root === $("town")) from = null; if (b) b.focus({ preventScroll: true });
   }
   // 地図の、板にかくれない範囲
   function lay() { const w = innerWidth, h = innerHeight, t = $("t_top").getBoundingClientRect(), p = $("t_panel").getBoundingClientRect(); tight = p.width > w * 0.7; box = tight ? [0, t.bottom, w, p.top] : [0, t.bottom, p.left, h]; }
@@ -61,24 +74,28 @@
   const solo = (p) => { const c = C.car(); P.run({ type: "solo", course: T.course(p, T.data.day, T.data.slot), noItems: true, laps: 999, rivals: [], me: { id: c.id, spec: C.spec(), color: c.color || null, name: "あなた", parts: Object.assign({}, c.parts) }, town: { practice: 1, place: p } }); };
   const rest = (n) => { T.pass(n); note = ""; look(); draw(); tell(when(T.data.day, T.data.slot)); }, look = () => M.sky(T.data.slot, T.sky());
   const ACT = {
-    go: v => { note = ""; sel = v; M.go(v, () => { }); draw(); }, home: () => P.show("home"), sheet: v => { sheet = v; draw(true); }, hub: v => { M.skip(); G.hub.enter(v); },
-    race: v => { M.skip(); P.run(T.event(now.races[v], P.seed())); }, job: v => { M.skip(); P.run(T.jobEvent(now.jobs[v], P.seed())); }, solo: v => { M.skip(); solo(v); }, spar: v => { M.skip(); const p = PL[sel].venue ? sel : T.RACE.map(k => [Math.hypot(PL[k].x - PL[sel].x, PL[k].z - PL[sel].z), k]).sort((a, b) => a[0] - b[0])[0][1]; P.run(T.event({ type: "duel", spar: 1, who: [v], place: p, course: T.course(p, T.data.day, T.data.slot) }, P.seed())); },
-    talk: v => { talk = Object.assign(T.talk(v), { i: 0 }); draw(true); }, say: () => { if (++talk.i >= talk.lines.length) talk = null; draw(!!talk); }, wear: v => { C.fit(v); talk = null; note = G.part(v).jp + " を付けた！"; mine(); draw(); },
-    rest: v => { const D = T.data; if (T.sunday() && D.slot < 2 && D.slot + +v > 1 && sure !== "rest" + v) { sure = "rest" + v; note = `きょうは${T.nextCup().name}の日です。もう一度押すと、出ないで休みます。`; draw(); return; } sure = ""; rest(+v); }, tocup: () => { const c = T.nextCup(); rest((c.d - T.data.day) * 3 + 1 - T.data.slot); sel = c.place; M.go(sel, () => { }); draw(true); },
+    go: v => { note = ""; sel = v; goT = 0; M.go(v, () => { }); draw(); }, home: () => P.show("home"), sheet: v => { if (v) from = ["sheet", v]; sheet = v; draw(!!v); }, hub: v => { leave(); G.hub.enter(v); },
+    race: v => { leave(); P.run(T.event(now.races[v], P.seed())); }, job: v => { leave(); P.run(T.jobEvent(now.jobs[v], P.seed())); }, solo: v => { leave(); solo(v); }, spar: v => { leave(); const p = PL[sel].venue ? sel : T.RACE.map(k => [Math.hypot(PL[k].x - PL[sel].x, PL[k].z - PL[sel].z), k]).sort((a, b) => a[0] - b[0])[0][1]; P.run(T.event({ type: "duel", spar: 1, who: [v], place: p, course: T.course(p, T.data.day, T.data.slot) }, P.seed())); },
+    talk: v => { from = ["talk", v]; talk = Object.assign(T.talk(v), { i: 0 }); draw(true); }, say: () => { if (++talk.i >= talk.lines.length) talk = null; draw(!!talk); }, wear: v => { C.fit(v); talk = null; note = G.part(v).jp + " を付けた！"; mine(); draw(); },
+    rest: v => { const D = T.data; if (T.sunday() && D.slot < 2 && D.slot + +v > 1 && sure !== "rest" + v) { sure = "rest" + v; note = `きょうは${T.nextCup().name}の日です。もう一度押すと、出ないで休みます。`; draw(); return; } sure = ""; rest(+v); }, tocup: () => { const c = T.nextCup(); rest((c.d - T.data.day) * 3 + 1 - T.data.slot); sel = c.place; goT = 0; M.go(sel, () => { }); draw(true); },
   };
-  $("town").addEventListener("click", (e) => { const b = e.target.closest("button[data-t]"); if (!b || b.disabled) return; if (b.dataset.t !== "rest") sure = ""; ACT[b.dataset.t](b.dataset.v); });
+  $("town").addEventListener("click", (e) => { const b = e.target.closest("button[data-t]"); if (!b || b.disabled) return; if (b.dataset.t !== "rest") sure = ""; ACT[b.dataset.t](b.dataset.v); if (b.dataset.t === "go" && document.body.classList.contains("bykey")) put(first()); });      // キーとパッドの決定は、板の中へ進む
   const mine = () => { const c = C.car(); M.set(c.id, c.color, c.parts); };
   G.townUI = {
     open() {
       if (!C.data) C.load(); if (!T.data) T.load(); if (!C.data) return G.hub.enter("car"); const first = !T.data; if (first) { T.fresh(); talk = { who: "sakura", i: 0, lines: ["ようこそ、この町へ！ わたしはサクラ。ここでは、みんなラジコンで走ってるの", "ふだんは、あちこちで草レースをやってるよ。日曜の昼は、大会の日！", "賞金で部品をそろえて、大会にそなえよう。町の人と仲よくなると、いいことがあるかもね"], up: 0, gift: null }; }
       sheet = first ? "" : sheet; mine(); look(); const t = T.data.day * 3 + T.data.slot; if (last < 0) M.place(sel); draw(true); if (last >= 0 && t !== last) tell(when(T.data.day, T.data.slot)); last = t;
     },
-    back() { if (talk) { talk = null; draw(); return true; } if (sheet) { sheet = ""; draw(); return true; } return false; }, get modal() { return talk ? $("t_talk") : sheet ? $("t_sheet") : null; }, reset() { talk = null; sheet = ""; sel = "home"; last = -1; },
+    back() { if (talk) { talk = null; draw(); return true; } if (sheet) { sheet = ""; draw(); return true; } if (document.body.classList.contains("bykey") && zone() !== "t_map") return put(onMark()); return false; },
+    // 十字キー。地図の中はここで動かし、板と帯の中は、動ける先のボタンを返す
+    step(dx, dy) { const z = zone(); if (!z) { put(onMark()); return null; } if (z === "t_map") { const k = toward(dx, dy); if (k) hover(k); else if (tight ? dy > 0 : dx > 0) put(first()); else if (dy < 0) put($("t_top").querySelector("button")); return null; } return [...$(z).querySelectorAll("button:not([disabled])")]; },
+    // 板や帯のはしまで来たとき
+    edge(dx, dy) { const z = zone(); if (z === "t_top" ? dy > 0 : tight ? dy < 0 : dx < 0) put(onMark()); else if (z === "t_panel" && dy < 0) put($("t_top").querySelector("nav button")); }, get modal() { return talk ? $("t_talk") : sheet ? $("t_sheet") : null; }, reset() { talk = from = null; goT = 0; sheet = ""; sel = "home"; last = -1; },
     // 毎コマ：模型を動かし、印を場所に合わせる
     update(dt, w, h) {
-      M.update(dt, w, h, box); if (noteT > 0 && (noteT -= dt) <= 0) $("t_note").className = ""; const W = box[2] - box[0], Hh = box[3] - box[1], q = [];
+      if (goT > 0 && (goT -= dt) <= 0) M.go(sel, () => { }); M.update(dt, w, h, box); if (noteT > 0 && (noteT -= dt) <= 0) $("t_note").className = ""; const W = box[2] - box[0], Hh = box[3] - box[1], q = [];
       for (const b of $("t_map").children) { const [x, y] = M.where(b.dataset.v), X = x * w, Y = y * h, off = X < box[0] - 10 || X > box[2] + 10 || Y < box[1] || Y > box[3] + 20; b.style.visibility = off ? "hidden" : ""; if (!off) q.push([b, X, Y]); }
-      for (const [b, X, Y] of q) { const bw = b.offsetWidth / 2 + 3; b.style.transform = `translate(${Math.max(box[0] + bw, Math.min(box[2] - bw, X))}px,${Math.max(box[1] + b.offsetHeight + 3, Y)}px) translate(-50%,-100%)`; }
+      for (const [b, X, Y] of q) { const on = b.classList.contains("on"), k = on ? 1.14 : 1, bw = b.offsetWidth * k / 2 + 5, up = on && document.body.classList.contains("bykey") ? 40 : 5; b.style.transform = `translate(${Math.max(box[0] + bw, Math.min(box[2] - bw, X))}px,${Math.max(box[1] + b.offsetHeight * k + up, Y)}px) translate(-50%,-100%)${on ? ` scale(${k})` : ""}`; }
     }, lay,
     // 仕事のあと
     worked(o, w, t) {
