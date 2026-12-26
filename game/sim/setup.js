@@ -39,7 +39,7 @@
   // いまの組み立てが、そのコースでどう乱れるかの見立て。l＝0 よい 1 すこし 2 はげしい  t＝何が起きるか  h＝直し方
   G.fitOf = function (tr, S) {
     const on = new Set(); for (let i = 0; i < tr.N; i++) on.add(tr.surface(i * tr.ds, 0)); for (const f of tr.surfs || []) on.add(f.to); const has = (...n) => n.some(k => on.has(k)), lv = (v, a, b) => v < a ? 0 : v < b ? 1 : 2, o = [];
-    const h = lv(S.hop, 0.06, 0.2); o.push({ k: "着地", l: h, t: ["ぴたっと決まる", "はねて、ハンドルを取られる", "大きくはねて、まっすぐ走れない"][h], h: h ? S.hopBy > 0 ? "サスが硬すぎる。調整を「悪路」へ" : "サスが柔らかすぎる。調整を「カーブ」へ、またはおもりを軽く" : "" });
+    const h = lv(S.hop, 0.06, 0.2); o.push({ k: "着地", l: h, t: ["ぴたっと決まる", "はねる。斜めに降りると、ハンドルを取られる", "大きくはねる。斜めに降りると、強くハンドルを取られる"][h], h: h ? S.hopBy > 0 ? "サスが硬すぎる。調整を「悪路」へ" : "サスが柔らかすぎる。調整を「カーブ」へ、またはおもりを軽く" : "" });
     if (tr.moguls && tr.moguls.length) o.push({ k: "デコボコ", l: Math.max(h, S.belly > 0.5 ? 1 : 0), t: h ? ["", "少しはね返る", "はね返されて続かない"][h] : S.belly > 0.5 ? "腹をこすって失速する" : S.soak > 0.4 ? "続けて、よく伸びる" : "ポンポン跳べる", h: h ? "足まわりを、上の「着地」と同じように直す" : S.belly > 0.5 ? "車高の低いサスは、平らな道向き" : "こぶの下り側へ降りると加速する" });
     if (S.belly > 0.5 || S.soak > 0.4 || S.flat > 0.03) { let c = 0; for (let i = 0; i < tr.N; i++) if (/asphalt|concrete|carpet|tatami|steel|wood/.test(tr.surface(i * tr.ds, 0))) c++; const f = c > tr.N * 0.5, r = !f; o.push({ k: "サス", l: S.belly > 0.5 && r && !f ? 1 : 0, t: S.belly > 0.5 ? f ? "平らなカーブに吸いつく" : "腹をこすって遅い" : S.soak > 0.4 ? r ? "荒れた道を吸いこむ" : S.flat > 0.03 ? "どこでも足もとが決まる" : "平らな道ではゆれる" : f ? "平らな道でふんばる" : "平らな道で生きる", h: "" }); }
     if (has("sand", "mud", "deep")) { const b = lv(S.bog, 0.06, 0.32); o.push({ k: has("deep") ? "深い雪" : has("sand") ? "砂" : "泥", l: b, t: ["走りぬける", "少しうまる", "足をとられて進まない"][b], h: b ? "溝の深いタイヤか太いタイヤに。おもりは軽く" : "" }); }

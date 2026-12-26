@@ -15,11 +15,11 @@
   //   どれも0なら1倍。g=曲がる力 v=最高速と加速
   const RUF = { dirt: 0.7, stone: 0.5, snow: 0.8, grass: 1, sand: 1, mud: 1, deep: 1 }, FLT = { asphalt: 1, concrete: 1, carpet: 1, tatami: 1, steel: 0.8, wood: 0.6, stone: 0.3 };
   G.susG = (S, n) => 1 + (S.soak * 0.05 - S.belly * 0.04) * (RUF[n] || 0) + S.flat * (FLT[n] || 0); G.susV = (S, n) => 1 + (S.soak * 0.018 - S.belly * 0.01) * (RUF[n] || 0) + (S.flat * 0.13 - Math.max(0, S.soak) * 0.009) * (FLT[n] || 0);
-  // 弾んだときに、ハンドルを取られる強さ（＋で左へ −で右へ、向きが回る速さ）。強く弾むほど、軽いほど大きい。傾いた所へ降りると低い側へ、平らなら左右どちらかへ振られる
-  //   どちらへ振られるかは走った道のりから決めるので、同じ走りなら必ず同じになる（リプレイのため）
-  G.hopKick = function (c, S, hit) {
-    const r = Math.sin(c.prog * 12.9898) * 43758.5453, side = (r - Math.floor(r)) * 2 - 1, d = Math.max(-1, Math.min(1, side * 0.8 + c.side * 1.6)); return (Math.sign(d) || 1) * (0.45 + 0.55 * Math.abs(d)) * Math.min(1, S.hop / 0.25) * Math.min(1.4, 0.55 + hit * 0.075) * G.heft(S).air * (1 - 0.6 * Math.max(0, Math.min(1, S.soak))) * (c.hops > 1 ? 1.2 : 2.3);
-  };
+  // 弾んだときに、ハンドルを取られる強さ（＋で左へ −で右へ、向きが回る速さ）。サスが合わない車（hop）が、斜めに降りたときだけ取られる
+  //   slip＝進む向きと車の向きの差。6度までは「まっすぐ」で、まったく取られない。22度でいちばん強い。車が斜めになっている側へ、さらに回る
+  //   強く弾むほど、軽いほど大きい。吸い込みのよいサスは小さい
+  const STRAIGHT = 0.105, CROOKED = 0.384; G.crook = (slip) => Math.max(0, Math.min(1, (Math.abs(slip) - STRAIGHT) / (CROOKED - STRAIGHT)));
+  G.hopKick = (c, S, hit, slip) => S.hop > 0.05 ? Math.sign(slip) * G.crook(slip) * Math.min(1, S.hop / 0.25) * Math.min(1.4, 0.55 + hit * 0.075) * G.heft(S).air * (1 - 0.6 * Math.max(0, Math.min(1, S.soak))) * (c.hops > 1 ? 1.5 : 3.3) : 0;
   // 重さが走りに効く分。中量級（重さ1.1）はすべて1で、軽いと左右の反対側へ動く。部品とおもりで変わった重さも効く
   //   stop=ブレーキと惰性の効き turn=曲がり始めの速さ slip=曲がるときに外へ流れる分 jump=飛び出し air=空中の向き変え wind=横風 rough=悪路の押し切り lag=曲がり始めの遅れ（秒）
   const HF = new WeakMap(), HREF = 1.1; G.heft = function (S) {
@@ -199,7 +199,7 @@
       c.y += c.vy * dt;
       if (c.y <= gy) {
         const g2 = tr.height(L.s + 0.4 * fs, L.lat + 0.4 * fl), slope = (g2 - gy) / 0.4, sp = c.vx * Math.sin(c.yaw) + c.vz * Math.cos(c.yaw), hit = slope * sp - c.vy;
-        const ang = Math.abs(G.wrapPi(Math.atan2(c.vx, c.vz) - c.yaw)), clean = ang < (S.gyro ? 0.55 : 0.3);
+        const slip = v > 1 ? G.wrapPi(Math.atan2(c.vx, c.vz) - c.yaw) : 0, ang = Math.abs(slip), clean = ang < (S.gyro ? 0.55 : 0.3);
         c.ev.push(["land", hit, c.air, clean]);
         // デコボコ：こぶの下り側や谷へきれいに降りると「ポン！」と前へ出る。続けるほど強い（4連で頭打ち）。上り側では少し失速するだけ
         const mg = tr.moguls.length ? tr.mogulAt(L.s) || tr.mogulAt(L.s - 7) : null; if (mg && c.air > 0.1) {
@@ -212,7 +212,7 @@
         if (!mg && c.air > 0.25 && clean && (S.soak || S.belly)) { const k = 1 + (v < vmax * 1.06 ? S.soak * 0.05 * Math.min(1, c.air / 0.7) : 0) - (hit > 3 ? S.belly * 0.035 : 0); c.vx *= k; c.vz *= k; }
         c.y = gy; c.vy = Math.max(0, slope * sp); c.ground = true; c.bump = hit;
         // サスが合わないと、はね返る（浮いているあいだは曲がれず、加速もできない）
-        if (hit > 4.2 && S.hop > 0.05 && c.hops < 4) { c.hops++; c.vy = Math.max(0, slope * sp) + Math.min(6, hit * S.hop + 0.9); c.y += 0.02; c.ground = false; c.air = 0; c.vx *= 0.97; c.vz *= 0.97; const kick = G.hopKick(c, S, hit) * (S.gyro ? 0.12 : 1); c.om = Math.max(-2.1, Math.min(2.1, c.om + kick)); c.ev.push(["hop", c.hops, S.hopBy, kick]); } else c.hops = 0;
+        if (hit > 4.2 && S.hop > 0.05 && c.hops < 4) { c.hops++; c.vy = Math.max(0, slope * sp) + Math.min(6.4, hit * S.hop * 1.2 + 1.3); c.y += 0.02; c.ground = false; c.air = 0; c.vx *= 0.985; c.vz *= 0.985; const kick = G.hopKick(c, S, hit, slip) * (S.gyro ? 0.12 : 1); c.om = Math.max(-3.4, Math.min(3.4, c.om + kick)); c.ev.push(["hop", c.hops, S.hopBy, kick]); } else c.hops = 0;
       }
     }
     c.surf = tr.surface(L.s, L.lat, tr.now); if (c.pops && !tr.mogulAt(L.s)) c.pops = 0;
