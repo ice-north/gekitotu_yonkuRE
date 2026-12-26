@@ -10,8 +10,9 @@
   function clean(q) {
     if (!q || q.v !== 1) return null; const f = {}, talk = {}, pts = {}, L = (l, ok) => (Array.isArray(l) ? l : []).filter((x, i, a) => ok(x) && a.indexOf(x) === i), who = (x) => WHO.includes(x);
     for (const k of WHO) { const a = int(q.f && q.f[k], 0, 99, 0), b = int(q.talk && q.talk[k], -1, 1e6, -1), c = int(q.pts && q.pts[k], 0, 999, 0); if (a) f[k] = a; if (b >= 0) talk[k] = b; if (c) pts[k] = c; }
-    return { v: 1, seed: int(q.seed, 1, 1e9, 1), day: int(q.day, 0, 1e5, 0), slot: int(q.slot, 0, 2, 0), rank: int(q.rank, 0, LAST, 0), slack: int(q.slack, 0, 10, 0), lost: int(q.lost, 0, 10, 0), f, talk, pts, gift: L(q.gift, who), paint: L(q.paint, who), cup: (Array.isArray(q.cup) ? q.cup : []).filter(x => x && Number.isInteger(x.d) && [0, 1, 2, 3].includes(x.m)).map(x => ({ d: x.d, m: x.m })).slice(-60), champ: !!q.champ };
+    return { v: 1, seed: int(q.seed, 1, 1e9, 1), day: int(q.day, 0, 1e5, 0), slot: int(q.slot, 0, 2, 0), rank: int(q.rank, 0, LAST, 0), slack: int(q.slack, 0, 10, 0), lost: int(q.lost, 0, 10, 0), f, talk, pts, gift: L(q.gift, who), paint: L(q.paint, who), cup: (Array.isArray(q.cup) ? q.cup : []).filter(x => x && Number.isInteger(x.d) && [0, 1, 2, 3].includes(x.m)).map(x => ({ d: x.d, m: x.m })).slice(-60), champ: !!q.champ, job: who(q.job) ? q.job : "" };
   }
+  const PLv = (p) => !!G.TOWN[p].venue, MUL = [1, 1.4, 1.9, 2.5];
   const T = G.town = {
     KEY, RACE, WHO, get data() { return D; }, clean,
     load() { const s = store(); try { D = s ? clean(JSON.parse(s.getItem(KEY))) : D; } catch (e) { D = null; } return D; },
@@ -45,7 +46,7 @@
       if (cup) {
         // 大会：週の大会は、町のだれかが5人。月末は、点の多い4人と、町の強い人
         const boss = ["sakura", "tetsu", "nagisa", "himuro"][D.rank]; let l = mix(WHO.filter(k => !G.DRIVERS[k].boss), rnd("cupwho", d)); if (cup.final) l = [...l.sort((a, b) => (D.pts[b] || 0) - (D.pts[a] || 0)).slice(0, 4), boss]; else l = l.slice(0, 5);
-        for (const k in at) at[k] = at[k].filter(x => !l.includes(x)); at[cup.place] = l; races[cup.place] = Object.assign({ type: "race", who: l }, cup); return { at, races, cup };
+        for (const k in at) at[k] = at[k].filter(x => !l.includes(x)); at[cup.place] = l; races[cup.place] = Object.assign({ type: "race", who: l }, cup); return { at, races, jobs: {}, cup };
       }
       // 草レース：場所は2〜3か所。そこにいる人が出て、足りない分は近くに住む人が来る
       const spots = mix(RACE, r).sort((a, b) => (at[b].length > 0 ? 1 : 0) - (at[a].length > 0 ? 1 : 0)), n = r() < 0.5 ? 2 : 3;
@@ -54,7 +55,13 @@
         if (type === "duel" && !at[p].length) at[p].push(near(p).shift()); if (type === "race" || type === "ko") while (at[p].length < 5) at[p].push(near(p).shift());
         races[p] = { type, course, place: p, who: type === "time" ? [] : type === "duel" ? at[p].slice(0, 1) : at[p].slice(0, 5) };
       }
-      return { at, races, cup: null };
+      return { at, races, jobs: T.jobs(at, races, d, s), cup: null };
+    },
+    // 仕事：草レースのない場所にいる人が頼む。1〜2か所で、種類はちがう。前に頼んだ人と同じ種類は、ほかにあれば出さない。乱数は別の種なので、人やレースの並びは変わらない
+    jobs(at, races, d, s) {
+      const r = rnd("job", d, s), was = D.job && G.TOWNFOLK[D.job].job.kind, out = {}, kinds = [], l = mix(Object.keys(at).filter(p => !races[p] && at[p].length), r).flatMap(p => mix(at[p], r).map(k => [p, k])).sort((a, b) => (G.TOWNFOLK[a[1]].job.kind === was) - (G.TOWNFOLK[b[1]].job.kind === was)), n = r() < 0.45 ? 1 : 2, far = mix(RACE.filter(p => !races[p]), r);
+      for (const [p, k] of l) { const J = G.TOWNFOLK[k].job; if (Object.keys(out).length >= n) break; if (out[p] || kinds.includes(J.kind) || k === D.job && l.length > 1) continue; const to = PLv(p) ? p : far.find(q => !out[q]) || far[0]; kinds.push(J.kind); out[p] = { place: p, to, who: k, kind: J.kind, what: J.what, course: T.course(to, d, s) }; }
+      return out;
     },
     // 話す：1日1回だけ、なかよし度が上がる
     talk(k) {
@@ -78,9 +85,14 @@
       if (R.type === "time") return Object.assign(o, { noItems: true, times: C.times(lv, G.recId ? R.course.split("~")[0] : R.course, sl) }); if (R.type === "ko") Object.assign(o, { ko: 100, laps: 99, dmg: 1.7 });
       if (R.type === "duel") { const X = G.DRIVERS[R.who[0]], B = G.RIVALS[R.who[0]]; o.who = { key: R.who[0], jp: X.jp, win: B ? B.win : X.say.hit, lose: B ? B.lose : X.say.lose }; } return o;
     },
+    // ===== 仕事の組み立て =====
+    pay: (g) => Math.round(G.TOWN_JOB_PAY[g] * MUL[D.rank] / 10) * 10,
+    jobEvent(J, seed) { const me = C.car(), r = rnd("work", D.day, D.slot, J.place); return { type: "job", course: J.course, laps: 1, seed, noItems: true, me: { id: me.id, spec: C.spec(), color: me.color || null, name: "あなた", parts: Object.assign({}, me.parts) }, rivals: [], work: { kind: J.kind, seed: 1 + Math.floor(r() * 1e6) }, town: { job: J, place: J.place } }; },
+    // w＝終わった仕事（sim/job.js）、t＝かかった秒数
+    jobDone(o, w, t) { const k = o.town.job.who, g = w.grade(), fast = g > 0 && t <= w.quick, base = T.pay(g), kb = fast ? Math.round(base * 0.15 / 10) * 10 : 0, a = T.lv(k); T.like(k, 2); D.job = k; C.data.money = Math.min(9999999, C.data.money + base + kb); C.data.stat.earned += base + kb; C.save(); T.pass(1); return { grade: g, base, kb, ups: T.lv(k) > a ? [[k, T.lv(k)]] : [] }; },
     // 終わったレースの記録。all＝全員の成績（大会の点に使う）
     finish(o, r, all) {
-      const t = o.town, m = C.judge(o, r), mul = [1, 1.4, 1.9, 2.5][D.rank], big = t.final ? 5 : t.cup ? 2.4 : t.spar ? 0.45 : 1, base = Math.round(G.TOWN_PRIZE[3 - m] * mul * big / 10) * 10, kb = Math.round(Math.min(12, r.kos) * 25 * mul / 10) * 10, ups = [], was = D.rank, champ0 = D.champ;
+      const t = o.town, m = C.judge(o, r), mul = MUL[D.rank], big = t.final ? 5 : t.cup ? 2.4 : t.spar ? 0.45 : 1, base = Math.round(G.TOWN_PRIZE[3 - m] * mul * big / 10) * 10, kb = Math.round(Math.min(12, r.kos) * 25 * mul / 10) * 10, ups = [], was = D.rank, champ0 = D.champ;
       for (const v of o.rivals) { const a = T.lv(v.drv); T.like(v.drv, t.spar ? 2 : t.cup ? 2 : 1); if (T.lv(v.drv) > a) ups.push([v.drv, T.lv(v.drv)]); }
       if (t.cup) { D.cup.push({ d: D.day, m }); if (!t.final) for (const x of all || []) if (x.drv) D.pts[x.drv] = (D.pts[x.drv] || 0) + Math.max(0, 6 - x.rank); if (m === 3) D.lost = 0; else D.lost = Math.min(10, D.lost + 1); if (t.final && m === 3) { if (D.rank < LAST) { D.rank++; D.slack = 0; } else D.champ = true; } }
       else if (!t.spar) D.slack = m ? Math.max(0, D.slack - (m === 3 ? 2 : 1)) : Math.min(10, D.slack + 1);
