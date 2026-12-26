@@ -28,7 +28,7 @@
   //   solo でなければ、レースのように、1周に4か所でぶつかって失速する（立ち上がりのよさが効いてくる）
   G.lapOf = function (tr, spec, solo) {
     const c = G.newCar(spec), dt = 1 / 90; G.placeCar(c, tr, 2, 0); c.prog = 2; let t = 0, t1 = 0, a = null, hit = 0.13;
-    for (let k = 0; t < 260; k++) { tr.now = t; if (k % 3 === 0) { a = G.autoDrive(c, tr, 0.95); a.boost = a.boost && c.battery > (c.boosting ? 6 : 34); } G.stepCar3(c, a, tr, dt); c.ev.length = 0; t += dt; if (!solo && c.prog > hit * tr.len && c.ground) { hit += 0.25; c.vx *= 0.35; c.vz *= 0.35; } if (!t1 && c.prog > tr.len) t1 = t; if (c.prog > tr.len * 3) return (t - t1) / 2; }
+    for (let k = 0; t < 260; k++) { tr.now = t; if (k % 3 === 0) { a = G.autoDrive(c, tr, 0.95); a.boost = a.boost && c.battery > (c.boosting ? spec.rescue ? -1 : 6 : 34); } G.stepCar3(c, a, tr, dt); c.ev.length = 0; t += dt; if (!solo && c.prog > hit * tr.len && c.ground) { hit += 0.25; c.vx *= 0.35; c.vz *= 0.35; } if (!t1 && c.prog > tr.len) t1 = t; if (c.prog > tr.len * 3) return (t - t1) / 2; }
     return null;
   };
   // 組み上がりの性格に名前を付ける：標準の同じマシンと比べて、いちばん伸びた所と、2番目に伸びた所

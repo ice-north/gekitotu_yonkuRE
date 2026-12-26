@@ -23,6 +23,7 @@
         const lean = c.cl ? (c.cl.a === c ? 1 : -1) * (c.cl.sd || 0) : 0; this.ln = (this.ln || 0) + (lean - (this.ln || 0)) * Math.min(1, 9 * dt); const jit = c.cl ? (Math.random() - 0.5) * 0.045 : 0;
         const up = c.ground ? 0 : Math.max(-0.1, Math.min(0.16, c.vy * 0.018)); this.up = (this.up || 0) + (up - (this.up || 0)) * Math.min(1, 10 * dt);
         u.body.rotation.set(b.p - this.up, jit * 0.5, b.r + this.ln * 0.13 + jit); if (u.parts && u.parts.spin) u.parts.elec.rotation.y += dt * 5;      // ジャイロは回る
+        if (u.parts && u.parts.lamp) u.parts.lamp.visible = c.res !== 0;      // 緊急チャージ：まだ使えるあいだは緑に光る
         if (u.parts && u.parts.flap) u.parts.wing.rotation.x = 0.12 - 0.62 * (c.flap || 0);      // 可変ウイングが起きる
         u.body.position.y = u.ride + b.h + (c.cl ? Math.random() * 0.8 : 0);
         spin += (c.ground ? c.u : c.u + 16) * dt / 0.156;                                        // 空中ではタイヤが空転

@@ -7,9 +7,10 @@
     const k = e[0], c = race.cars[e[1]], o = race.cars[e[2]], p2 = this.p2, T = race.t, H = S.kit ? S.kit.hit : 2.2; if (p2 && (c === p2 || o === p2) && c !== me && o !== me) me = p2;
     const mine = c === me || o === me, far = c ? c === me ? 1 : near(c) * 0.45 : 0.3, two = mine ? 1 : far, src = c === me && o && o.x != null ? o : c, pan = src && src !== me && src.x != null ? (src.x - me.x) / 16 : 0, se = (n, v) => S.se(n, v == null ? 1 : v, pan);
     if (k === "car") {
-      const q = e[2], my = c === me; if (q === "takeoff") { if (my && c.speed > 6 && c.vy > 2) se("jump", 0.9); } else if (q === "pad") se("pad", far); else if (q === "drift") { if (my) se("brake"); } else if (q === "driftEnd") { if (my && c.driftLen > 9) se("charge"); }
+      const q = e[2], my = c === me; if (q === "takeoff") { if (my && c.speed > 6 && c.vy > 2) se("jump", 0.9); } else if (q === "pad") se("pad", far); else if (q === "drift") { if (my) se("brake"); } else if (q === "driftEnd") { if (my && c.driftLen > 9 && !c.spec.dturbo) se("charge"); }
       else if (q[0] === "hop") { if (my) se("land", 0.5); } else if (q[0] === "skid") { if (my) se("brake"); } else if (q[0] === "bog") { if (my) se("wall", 0.4); } else if (q[0] === "wheelie") { if (my) se("jump", 0.6); }
       else if (q[0] === "water") { const p = Math.min(1.1, q[1] / 18) * (0.7 + 0.3 * q[2]); if (once(my ? "wat" : "wat2", my ? 0.2 : 0.5, T)) se("plash", my ? p : p * far); }
+      else if (q[0] === "dturbo") se("pad", (my ? 0.5 : far * 0.4) + q[1] * 0.4 * far); else if (q === "rescue") { se("charge", my ? 1.2 : far); if (my) se("pad", 0.5); }
       else if (q[0] === "shift") { if (my) se(q[1] ? "bump" : "land", q[1] ? 0.35 : 0.2); }
       else if (q[0] === "splash") { if (my) S.se("splash", 1); else se("splash", far * 0.8); } else if (q === "refloat") { if (my) S.se("respawn"); }
       else if (q[0] === "pop") { if (my) se("land", 0.3 + 0.07 * Math.min(4, q[1])); }

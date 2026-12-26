@@ -28,13 +28,14 @@
   };
   // 水たまりで、タイヤが水に浮く量（0〜1）。速いほど浮き、浮くと曲がれず止まれない。重い車と、雨に強いタイヤは浮きにくい
   G.aqua = (S, v) => G.smooth01((v - (11.4 + (0.3 - S.skid) * 4.5 + (G.heft(S).h - 1) * 6)) / 5.5); const FLOAT = 0.74; G.aquaGrip = (S, v) => 1 - FLOAT * G.aqua(S, v);
+  G.turboT = (c) => Math.min(1.7, 0.42 + c.driftLen / 33);      // ドリフトターボ：いま離すと、何秒飛び出すか
   G.carSpec = function (d) {
     return { vmax: 15.2 + d.speed * 0.26, acc: 9.2 + d.accel * 0.62, brake: 0.8 + d.brake * 0.04, rough: 0.35 + d.offroad * 0.065, grip: 17.5 + d.handling * 0.85, drift: 21.5 + d.handling * 0.7, weight: 0.8 + d.durability * 0.05, power: 0.8 + d.attack * 0.035,
       charge: 1, use: 1, bst: 1, tough: 1, push: 1, tyre: null, hop: 0, hopBy: 1, bog: 0, skid: 0, iceSkid: 0, whee: 0, soak: 0, flat: 0, belly: 0 };   // たまりやすさ・ブーストの減り・ブーストの強さ・頑丈さ・押す力・タイヤ（路面ごとの食いつき）
   };
   G.newCar = function (spec) {
     return { spec, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, om: 0, steer: 0, drift: 0, B: 0, driftT: 0, driftLen: 0, ground: true, air: 0, battery: 40, boosting: false, surf: "dirt",
-      hp: 100, inv: 0, shove: 0, spinT: 0, spinDir: 0, jam: 0, flat: 0, tackT: 0, tackDir: 0, tackCd: 0, free: 0, draft: 0, rubber: 1, shield: 0, soft: 0, skidT: 0, skidCd: 0, skidDir: 1, load: 0, sunk: 0, aq: 0, inW: 0, spray: 0, whT: 0, whOk: 1, hops: 0, pops: 0, wade: 0, burn: 0, regen: 0, flap: 0, flapS: 0, wind: 0, gearN: 0, shiftT: 0, over: null, tilt: 0, dead: 0, clock: 0,
+      hp: 100, inv: 0, shove: 0, spinT: 0, spinDir: 0, jam: 0, flat: 0, tackT: 0, tackDir: 0, tackCd: 0, free: 0, draft: 0, rubber: 1, shield: 0, soft: 0, skidT: 0, skidCd: 0, skidDir: 1, load: 0, sunk: 0, aq: 0, inW: 0, spray: 0, whT: 0, whOk: 1, hops: 0, pops: 0, wade: 0, burn: 0, regen: 0, flap: 0, flapS: 0, wind: 0, gearN: 0, shiftT: 0, turCd: 0, res: 1, resLap: -1, over: null, tilt: 0, dead: 0, clock: 0,
       loc: { i: 0, s: 0, lat: 0 }, prog: 0, lap: 0, pitch: 0, roll: 0, slope: 0, side: 0, bank: 0, speed: 0, u: 0, slip: 0, phi: 0, bump: 0, ev: [] };
   };
   G.placeCar = function (c, tr, s, lat) {
@@ -60,7 +61,7 @@
       if (c.wade <= 0) { const f = c.over, s0 = c.loc.s, s = (f.s0 + f.up + f.span + f.down * 0.7) % tr.len, b = Math.max(c.battery, 20); let d = s - s0; if (d < -tr.len / 2) d += tr.len; G.placeCar(c, tr, s, Math.max(-2.5, Math.min(2.5, c.loc.lat))); c.prog += d; c.battery = b; c.vx = Math.sin(c.yaw) * 7; c.vz = Math.cos(c.yaw) * 7; c.speed = 7; c.inv = 1.5; c.over = null; c.pitch = c.roll = 0; c.wade = 0; if (c.spec.cata) c.free = 1.2; c.ev.push("refloat"); }
       return;
     }
-    c.clock += dt; for (const k of ["inv", "shove", "spinT", "jam", "flat", "tackT", "tackCd", "free", "shield", "soft", "skidT", "skidCd", "whT", "spray", "inW", "shiftT"]) if (c[k] > 0) c[k] = Math.max(0, c[k] - dt);
+    c.clock += dt; for (const k of ["inv", "shove", "spinT", "jam", "flat", "tackT", "tackCd", "free", "shield", "soft", "skidT", "skidCd", "whT", "spray", "inW", "shiftT", "turCd"]) if (c[k] > 0) c[k] = Math.max(0, c[k] - dt);
     if (c.jam > 0) inp = Object.assign({}, inp, { steer: Math.max(-1, Math.min(1, inp.steer * 0.5 + Math.sin(c.clock * 11) * 0.3)) });
     if (c.spinT > 0) inp = { thr: 0, brk: 0, steer: 0, boost: false };
     const S = c.spec, H = G.heft(S), sf = tr.surf(c.surf), rough = (k) => k >= 1 ? k : k + (1 - k) * (S.rough - 0.35) * 0.9, press = (k) => k >= 1 ? k : Math.min(1, k + (1 - k) * (S.rough + H.rough - 0.35) * 0.9);   // 悪路に強い車は落ち込みが小さい
@@ -72,6 +73,8 @@
     // 電子装備の特性：over=電池が空でも、ボディを削ってブーストを続ける（残り12で止まる）
     const was = c.boosting; c.burn = S.over && c.free <= 0 && inp.boost && inp.thr > 0.1 && c.hp > 12 && (c.boosting ? c.battery <= 0 || c.burn && c.battery < 25 : c.battery <= 6) ? 1 : 0; c.boosting = c.burn > 0 || c.free > 0 || (!!inp.boost && c.battery > 0 && (c.boosting || c.battery > 6) && inp.thr > 0.1);
     if (c.burn) c.hp = Math.max(12, c.hp - 8.5 / S.tough * dt); else if (c.boosting && c.free <= 0) c.battery = Math.max(0, c.battery - T.boostUse * S.use * dt);
+    // rescue=使い切った瞬間に、電池が3分の1ほどもどる。1周に1回（周が変わると、また使える）
+    if (S.rescue) { const lap = Math.max(0, Math.floor(c.prog / tr.len)); if (!c.res && lap > c.resLap) c.res = 1; if (c.res && inp.boost && inp.thr > 0.1 && c.free <= 0 && c.battery <= (c.boosting ? 0 : 6)) { c.battery = 36; c.res = 0; c.resLap = lap; c.ev.push("rescue"); } }
     // 前輪が浮く：出足が強すぎる車が、遅い所からブーストや全開で飛び出したとき
     if (S.whee > 0.04 && c.ground && inp.thr > 0.7) { if (v < 2.5) c.whOk = 1; if (c.whT <= 0 && (c.boosting && !was && v < 14 || c.whOk && v > 3 && v < 7)) { c.whT = 0.3 + S.whee * 0.7; c.whOk = 0; c.drift = 0; c.ev.push(["wheelie", c.whT]); } }
     // 砂・泥・深い雪に足をとられる：走り続けるほど沈む。固い路面に出ればもどる
@@ -110,10 +113,14 @@
         c.vx = Math.sin(phi) * nv; c.vz = Math.cos(phi) * nv;
         const ny = phi - d * c.B; c.om = -G.wrapPi(ny - c.yaw) / dt; c.yaw = ny;
         const gain = Math.max(0, c.B - 0.2) * nv * T.driftCharge * S.charge * (S.regen ? 0.5 : 1) * dt; c.driftLen += gain;
-        c.battery = Math.min(100, c.battery + gain);
+        if (!S.dturbo) c.battery = Math.min(100, c.battery + gain);
         // 終わり：遅くなった・逆にハンドルを切った・しばらくハンドルを戻した（一瞬ゆるめただけでは切れない）
         c.rel = st < 0.12 && inp.brk < 0.3 ? (c.rel || 0) + dt : 0;
-        if (nv < 5.5 || c.shove > 0.05 || c.rel > 0.2 || (st < -0.35 && c.driftT > 0.12)) { c.drift = 0; c.ev.push("driftEnd"); }
+        if (nv < 5.5 || c.shove > 0.05 || c.rel > 0.2 || (st < -0.35 && c.driftT > 0.12)) {
+          // dturbo=自分で終えたドリフトの長さのぶん、飛び出す（途切れたとき・短いとき・出した直後は出ない）
+          if (S.dturbo && c.driftT > 0.45 && c.turCd <= 0 && nv >= 5.5 && c.shove <= 0.05 && !c.cl) { const t = G.turboT(c); c.free = Math.max(c.free, t); c.turCd = t + 0.5; c.ev.push(["dturbo", t]); }
+          c.drift = 0; c.ev.push("driftEnd");
+        }
       } else {
         let a = push(u);
         if (inp.thr < 0.05 && Math.abs(u) > 0.05) a = -Math.sign(u) * Math.min(Math.abs(u) / dt, T.coast * H.stop * sf.drag);
