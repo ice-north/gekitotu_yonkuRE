@@ -1,0 +1,89 @@
+// game/ui/town.js - ストーリーの町の画面：地図の印・場所の案内・会話・予定表・なかま帳・レースのあと
+(function (G) {
+  const $ = (id) => document.getElementById(id), C = G.career, T = G.town, P = G.play, PL = G.TOWN, yen = (n) => n.toLocaleString("ja-JP") + " G", fmt = P.fmt, WX = { "": "晴れ", rain: "雨", fog: "霧" }, MED = ["", "銅", "銀", "金"];
+  const KIND = { race: "レース", ko: "撃破数勝負", time: "タイムアタック", duel: "一騎打ち" }, RULE = { race: "3周。3位までに入賞", ko: "100秒間で撃破の多い順", time: "3周走り、いちばん速い1周で決まる", duel: "1対1で3周" };
+  const M = new Proxy({}, { get: (_, k) => P.map[k] });      // 町の模型は、はじめて町に入るときに作る
+  let sel = "home", now = null, sure = "", note = "", noteT = 0, talk = null, sheet = "", last = -1, box = [0, 0, 0, 0], tight = false;
+  const btn = (a, v, h, c, more) => `<button data-t="${a}" data-v="${v}" class="${c || ""}" ${more || ""}>${h}</button>`, hearts = (k) => { const n = T.lv(k); return `<i class="hts" aria-label="なかよし度${n}">${"♥".repeat(n)}<s>${"♥".repeat(5 - n)}</s></i>`; }, wx = (w, snow) => `<i class="wx ${w || "sun"}">${snow && w === "rain" ? "雪" : WX[w]}</i>`;
+  // 絵は、画面を出したあとに1枚ずつ作る
+  const seen = {}, pic = (id, c) => `<img class="${c || ""}" data-pic="${id}" alt="" ${seen[id] ? `src="${seen[id]}"` : ""}>`; let picT = 0;
+  function fill() { clearTimeout(picT); const e = $("town").querySelector("img[data-pic]:not([src])"); if (!e || P.screen() !== "town") return; const id = e.dataset.pic; seen[id] = seen[id] || P.icon(id); for (const q of $("town").querySelectorAll("img[data-pic]")) if (q.dataset.pic === id) q.src = seen[id]; picT = setTimeout(fill, 0); }
+  const shape = {}, pathOf = (id) => { const k = id.split("~")[0]; if (!shape[k]) { const c = document.createElement("canvas"); c.width = 216; c.height = 128; const x = c.getContext("2d"); x.scale(2, 2); P.shape2(x, new G.Track3(G.courseOf(k)), 108, 64, 7, 4, "#fff"); shape[k] = c.toDataURL(); } return shape[k]; };
+  const when = (d, s) => `${T.month(d) + 1}か月目・${T.week(d) + 1}週　${G.TOWN_DOW[T.dow(d)]}曜の${G.TOWN_SLOT[s]}`;
+  // ----- 上の帯：日付・天気・お金・次の大会まで -----
+  function top() {
+    const D = T.data, c = T.nextCup(), left = c.d - D.day, soon = left === 0 ? D.slot === 0 ? "このあと、昼から" : "いま受付中" : `あと${left}日`;
+    $("t_top").innerHTML = `<div class="day"><b>${T.month() + 1}<small>か月目</small> ${T.week() + 1}<small>週</small> ${G.TOWN_DOW[T.dow()]}<small>曜</small></b><span>${G.TOWN_SLOT.map((n, i) => `<i class="${i === D.slot ? "on" : i < D.slot ? "past" : ""}">${n}</i>`).join("")}</span>${wx(T.sky())}</div>${btn("sheet", "plan", `<small>${c.name}（${PL[c.place].jp}）</small><b>${soon}</b>`, "next" + (left < 2 ? " hot" : ""))}<p class="money">${yen(C.data.money)}</p><nav>${btn("sheet", "plan", "予定表")}${btn("sheet", "folk", "なかま帳")}${btn("home", "", "タイトル")}</nav>`;
+  }
+  // ----- 地図の印 -----
+  function marks() {
+    $("t_map").innerHTML = Object.keys(PL).map(k => { const r = now.races[k], w = now.at[k]; return btn("go", k, `${r ? `<em class="${r.name ? "cup" : r.type}">${r.name || KIND[r.type]}</em>` : ""}<b>${PL[k].jp}</b><b class="s">${PL[k].s}</b>${w.length ? `<span>${w.slice(0, 3).map(q => pic("@" + q)).join("")}${w.length > 3 ? `<u>+${w.length - 3}</u>` : ""}</span>` : ""}`, (k === sel ? "on" : "") + (r ? " has" : ""), `aria-label="${PL[k].jp}${r ? "　" + (r.name || KIND[r.type]) : ""}${w.length ? "　" + w.length + "人" : ""}"`); }).join("");
+  }
+  // ----- 選んでいる場所の案内 -----
+  const raceCard = (r) => { const d = G.courseOf(r.course), o = T.event(r, 1), cup = !!r.name; return `<section class="race ${cup ? "cup" : ""}"><h3>${r.name || "草レース"}<small>${KIND[r.type]}</small></h3><div class="crs"><img src="${pathOf(r.course)}" alt=""><p><b>${d.name}</b><small>${d.tip}</small></p></div><p class="rule">${r.final ? "3周。優勝すると、来月から相手が一段強くなり、お店の品も増える" : RULE[r.type]}${o.times ? `<br>${o.times.map((t, i) => "金銀銅"[i] + " " + fmt(t)).join("　")}` : ""}</p>${r.who.length ? `<ul class="who">${r.who.map(k => `<li>${pic("@" + k)}<span>${G.DRIVERS[k].jp}</span></li>`).join("")}</ul>` : ""}<p class="prize">1位 <b>${yen(Math.round(G.TOWN_PRIZE[0] * [1, 1.4, 1.9, 2.5][T.data.rank] * (r.final ? 5 : cup ? 2.4 : 1) / 10) * 10)}</b></p>${btn("race", r.place, cup ? "大会に出る" : "出場する", "go", "data-first")}</section>`; };
+  function panel() {
+    const p = PL[sel], r = now.races[sel], w = now.at[sel], D = T.data, cup = now.cup, fans = cup && cup.place === sel ? T.WHO.filter(k => T.lv(k) >= 5 && !r.who.includes(k)) : []; let h = `<h2>${p.jp}</h2>${note ? `<p class="note" role="status">${note}</p>` : ""}`;
+    if (r) h += raceCard(r);
+    if (fans.length) h += `<p class="fans">応援に来ている：${fans.map(k => G.DRIVERS[k].jp).join("・")}</p>`;
+    if (sel === "home") h += `<div class="do">${btn("hub", "part", "ガレージに入る", "go", "data-first")}${btn("rest", 1, sure === "rest1" ? "大会に出ないで休む" : `${D.slot < 2 ? G.TOWN_SLOT[D.slot + 1] + "まで" : "明日の朝まで"}休む`)}${D.slot < 2 ? btn("rest", 3 - D.slot, sure === "rest" + (3 - D.slot) ? "大会に出ないで休む" : "明日の朝まで休む") : ""}${T.dow() === 6 && D.slot > 0 ? "" : btn("tocup", "", "大会の時間まで休む")}</div><p class="tip">レースを1回走ると、時間が1つ進みます。買い物・整備・おしゃべりでは進みません。</p>`;
+    if (sel === "shop") h += `<div class="do">${btn("hub", "shop", "お店に入る", "go", "data-first")}</div>`;
+    if (w.length) h += `<h4>ここにいる人</h4><ul class="here">${w.map(k => { const q = G.DRIVERS[k], done = D.talk[k] === D.day; return `<li>${pic("@" + k)}<div><b>${q.jp}</b>${hearts(k)}<small>${q.job}</small></div>${btn("talk", k, done ? "また話す" : "話す", done ? "" : "new")}${p.venue || !cup ? btn("spar", k, "ひと勝負") : ""}</li>`; }).join("")}</ul>`; else if (!r && sel !== "home" && sel !== "shop") h += `<p class="tip">いまは、だれもいません。</p>`;
+    if (p.venue) h += `<div class="do">${btn("solo", sel, "ここで練習する")}</div><p class="tip">練習では、時間は進みません。きょうは「${G.courseOf(T.course(sel, D.day, D.slot)).name}」です。</p>`;
+    $("t_body").innerHTML = h;
+  }
+  // ----- 予定表 -----
+  function plan() {
+    const D = T.data, m0 = T.month() * 28, c = T.nextCup(); let h = `<h2>${T.month() + 1}か月目の予定</h2><div class="cal">${G.TOWN_DOW.map(d => `<b>${d}</b>`).join("")}`;
+    for (let i = 0; i < 28; i++) { const d = m0 + i, q = T.sunday(d) ? T.cupAt(d) : null, res = q && D.cup.find(x => x.d === d), s = [0, 1, 2].map(j => T.sky(d, j)), w = q ? s[1] : s.find(x => x) || ""; h += `<div class="${d === D.day ? "today" : d < D.day ? "past" : ""}${q ? " cup" : ""}"><small>${i + 1}日</small>${wx(w, q && PL[q.place].venue === "snow")}${q ? `<b>${q.name}</b><span>${PL[q.place].jp}</span>${res ? `<em class="m${res.m}">${res.m ? MED[res.m] + "メダル" : "入賞ならず"}</em>` : ""}` : ""}</div>`; }
+    const cd = G.courseOf(c.course), sf = [...new Set([cd.surf, ...cd.features.filter(f => f.type === "surf").map(f => f.to)])].map(s => G.SURFACES[s].jp).join("・"), rk = Object.entries(D.pts).sort((a, b) => b[1] - a[1]).slice(0, 4);
+    return h + `</div><div class="nx"><img src="${pathOf(c.course)}" alt=""><p><b>次は ${c.name}：${cd.name}</b><br>${PL[c.place].jp}・路面は${sf}<br>${cd.tip}</p></div>${rk.length ? `<p class="tip">町の大会には、今月の成績のよい人が出てきます。いまの上位：${rk.map(([k, v]) => `${G.DRIVERS[k].jp}（${v}点）`).join("・")}</p>` : ""}`;
+  }
+  // ----- なかま帳 -----
+  function folk() {
+    const at = {}; for (const p in now.at) for (const k of now.at[p]) at[k] = p; const met = T.WHO.filter(k => T.data.f[k]).sort((a, b) => (T.data.f[b] - T.data.f[a]) || G.DRIVERS[a].age - G.DRIVERS[b].age), un = T.WHO.length - met.length;
+    return `<h2>なかま帳<small>${met.length} / ${T.WHO.length}人</small></h2>${met.length ? `<ul class="folk">${met.map(k => { const q = G.DRIVERS[k], g = T.data.gift.includes(k); return `<li>${pic("@" + k)}<div><b>${q.jp}</b>${hearts(k)}<small>${G.TOWN_LV_JP[T.lv(k)]}・${q.job}</small><p>${q.ex}</p>${at[k] ? `<p class="at">いま：${PL[at[k]].jp}</p>` : ""}${g ? `<p class="gv">もらった物：${G.part(G.TOWNFOLK[k].gift).jp}</p>` : ""}</div></li>`; }).join("")}</ul>` : ""}<p class="tip">${un ? `まだ会っていない人が${un}人います。` : "町のみんなに会いました。"}いっしょに走る、話す、ひと勝負をすると仲よくなります。友だちになると、部品をくれます。</p>`;
+  }
+  // ----- 会話 -----
+  function say() {
+    const q = talk, k = q.who, d = G.DRIVERS[k], g = q.gift, end = q.i >= q.lines.length - 1; let more = "", act = btn("say", "", end ? "またね" : "つぎへ", "go", "data-first");
+    if (end) { if (g) { const p = G.part(g.id); more = `<div class="gift">${pic(g.id)}<p>${g.money ? `<b>${p.jp}</b>はもう持っているので、お礼に ${yen(g.money)} をもらった` : `<b>${p.jp}</b>をもらった！<small>○ ${p.good}<br>× ${p.bad}</small>`}</p></div>`; act = g.money ? btn("say", "", "ありがとう", "go", "data-first") : btn("wear", g.id, "さっそく付ける", "go", "data-first") + btn("say", "", "しまっておく"); } else if (q.paint) more = `<div class="gift"><i class="sw" style="background:${T.hue(k)}"></i><p><b>${d.jp}の色</b>の塗装を教えてもらった！<small>ガレージの「色」で使えます</small></p></div>`; if (q.up) more += `<p class="up">${d.jp}と「${G.TOWN_LV_JP[q.up]}」になった</p>`; }
+    $("t_talk").innerHTML = `<div class="bx">${pic("@" + k + (q.gift || q.up ? ":win" : ""))}<div><h3>${d.jp}${hearts(k)}</h3><p class="ln">${q.lines[q.i]}</p>${more}<div class="act">${act}</div></div></div>`; $("t_talk").hidden = false;
+  }
+  function draw(f) {
+    const a = document.activeElement, keep = a && a.dataset && a.dataset.t ? [a.dataset.t, a.dataset.v] : null; now = T.now(); top(); marks(); panel(); $("t_sheet").hidden = !sheet; if (sheet) $("t_sheet").innerHTML = `<div class="bx">${sheet === "plan" ? plan() : folk()}<div class="act">${btn("sheet", "", "とじる", "go", "data-first")}</div></div>`; $("t_talk").hidden = true; if (talk) say(); fill(); lay();
+    const root = talk ? $("t_talk") : sheet ? $("t_sheet") : $("town"), b = !f && keep && root.querySelector(`[data-t="${keep[0]}"][data-v="${keep[1]}"]`) || root.querySelector("[data-first]") || $("t_map").querySelector(".on"); if (b) b.focus({ preventScroll: true });
+  }
+  // 地図の、板にかくれない範囲
+  function lay() { const w = innerWidth, h = innerHeight, t = $("t_top").getBoundingClientRect(), p = $("t_panel").getBoundingClientRect(); tight = p.width > w * 0.7; box = tight ? [0, t.bottom, w, p.top] : [0, t.bottom, p.left, h]; }
+  const tell = (s) => { $("t_note").textContent = s; $("t_note").className = "on"; noteT = 2.6; };
+  const solo = (p) => { const c = C.car(); P.run({ type: "solo", course: T.course(p, T.data.day, T.data.slot), noItems: true, laps: 999, rivals: [], me: { id: c.id, spec: C.spec(), color: c.color || null, name: "あなた", parts: Object.assign({}, c.parts) }, town: { practice: 1, place: p } }); };
+  const rest = (n) => { T.pass(n); note = ""; look(); draw(); tell(when(T.data.day, T.data.slot)); }, look = () => M.sky(T.data.slot, T.sky());
+  const ACT = {
+    go: v => { note = ""; sel = v; M.go(v, () => { }); draw(); }, home: () => P.show("home"), sheet: v => { sheet = v; draw(true); }, hub: v => { M.skip(); G.hub.enter(v); },
+    race: v => { M.skip(); P.run(T.event(now.races[v], P.seed())); }, solo: v => { M.skip(); solo(v); }, spar: v => { M.skip(); const p = PL[sel].venue ? sel : T.RACE.map(k => [Math.hypot(PL[k].x - PL[sel].x, PL[k].z - PL[sel].z), k]).sort((a, b) => a[0] - b[0])[0][1]; P.run(T.event({ type: "duel", spar: 1, who: [v], place: p, course: T.course(p, T.data.day, T.data.slot) }, P.seed())); },
+    talk: v => { talk = Object.assign(T.talk(v), { i: 0 }); draw(true); }, say: () => { if (++talk.i >= talk.lines.length) talk = null; draw(!!talk); }, wear: v => { C.fit(v); talk = null; note = G.part(v).jp + " を付けた！"; mine(); draw(); },
+    rest: v => { const D = T.data; if (T.sunday() && D.slot < 2 && D.slot + +v > 1 && sure !== "rest" + v) { sure = "rest" + v; note = `きょうは${T.nextCup().name}の日です。もう一度押すと、出ないで休みます。`; draw(); return; } sure = ""; rest(+v); }, tocup: () => { const c = T.nextCup(); rest((c.d - T.data.day) * 3 + 1 - T.data.slot); sel = c.place; M.go(sel, () => { }); draw(true); },
+  };
+  $("town").addEventListener("click", (e) => { const b = e.target.closest("button[data-t]"); if (!b || b.disabled) return; if (b.dataset.t !== "rest") sure = ""; ACT[b.dataset.t](b.dataset.v); });
+  const mine = () => { const c = C.car(); M.set(c.id, c.color, c.parts); };
+  G.townUI = {
+    open() {
+      if (!C.data) C.load(); if (!T.data) T.load(); if (!C.data) return G.hub.enter("car"); const first = !T.data; if (first) { T.fresh(); talk = { who: "sakura", i: 0, lines: ["ようこそ、この町へ！ わたしはサクラ。ここでは、みんなラジコンで走ってるの", "ふだんは、あちこちで草レースをやってるよ。日曜の昼は、大会の日！", "賞金で部品をそろえて、大会にそなえよう。町の人と仲よくなると、いいことがあるかもね"], up: 0, gift: null }; }
+      sheet = first ? "" : sheet; mine(); look(); const t = T.data.day * 3 + T.data.slot; if (last < 0) M.place(sel); draw(true); if (last >= 0 && t !== last) tell(when(T.data.day, T.data.slot)); last = t;
+    },
+    back() { if (talk) { talk = null; draw(); return true; } if (sheet) { sheet = ""; draw(); return true; } return false; }, get modal() { return talk ? $("t_talk") : sheet ? $("t_sheet") : null; }, reset() { talk = null; sheet = ""; sel = "home"; last = -1; },
+    // 毎コマ：模型を動かし、印を場所に合わせる
+    update(dt, w, h) {
+      M.update(dt, w, h, box); if (noteT > 0 && (noteT -= dt) <= 0) $("t_note").className = ""; const W = box[2] - box[0], Hh = box[3] - box[1], q = [];
+      for (const b of $("t_map").children) { const [x, y] = M.where(b.dataset.v), X = x * w, Y = y * h, off = X < box[0] - 10 || X > box[2] + 10 || Y < box[1] || Y > box[3] + 20; b.style.visibility = off ? "hidden" : ""; if (!off) q.push([b, X, Y]); }
+      for (const [b, X, Y] of q) { const bw = b.offsetWidth / 2 + 3; b.style.transform = `translate(${Math.max(box[0] + bw, Math.min(box[2] - bw, X))}px,${Math.max(box[1] + b.offsetHeight + 3, Y)}px) translate(-50%,-100%)`; }
+    }, lay,
+    // 結果の画面
+    reward(o, r, all) {
+      const q = T.finish(o, r, all), t = o.town, W = o.who; $("rh").textContent = o.type === "time" ? (q.medal ? MED[q.medal] + "メダル！" : "目標にとどかず") : o.type === "duel" ? W.jp + (q.medal ? "に勝った！" : "に負けた") : q.champ ? "町のチャンピオン！" : r.rank === 0 ? t.cup ? t.name + " 優勝！" : "優勝！" : `${r.rank + 1}位`;
+      if (o.type === "time") $("rs").textContent = `いちばん速い1周 ${fmt(r.best)}　目標 ` + o.times.map((v, i) => "金銀銅"[i] + " " + fmt(v)).join("・");
+      $("rew").innerHTML = `<div class="rwd"><i class="md ${q.medal ? "m" + q.medal : ""}">${MED[q.medal] || "－"}</i><dl><div><dt>賞金</dt><dd>${yen(q.base)}</dd></div>${q.kb ? `<div><dt>撃破 ${r.kos}回</dt><dd>+${yen(q.kb)}</dd></div>` : ""}<div><dt>所持金</dt><dd>${yen(C.data.money)}</dd></div></dl></div>${W ? `<blockquote><img class="qf" alt="" src="${P.icon("@" + W.key + (q.medal ? ":sad" : ":win"))}"><b>${W.jp}</b>「${q.medal ? W.lose : W.win}」</blockquote>` : ""}${q.up ? `<p class="big">来月から、相手が一段強くなります。お店には新しい品が入りました。</p>` : ""}${q.champ ? `<p class="big">町でいちばん速いのは、あなたです。これからも、毎月の大会は続きます。</p>` : ""}${q.ups.length ? `<p class="mate">${[1, 2, 3, 4, 5].map(n => [n, q.ups.filter(u => u[1] === n)]).filter(x => x[1].length).map(([n, l]) => `${l.map(u => G.DRIVERS[u[0]].jp).join("・")}と「${G.TOWN_LV_JP[n]}」になった`).join("<br>")}</p>` : ""}`;
+    },
+  };
+  addEventListener("resize", () => { if (P.screen() === "town") lay(); });
+})(window.GAME);

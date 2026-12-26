@@ -29,6 +29,7 @@
     cleared: (l) => C.medal(l, G.LEAGUES[l].ev.length - 1) > 0,
     gold: () => !!D && C.cleared(4),                                 // 金の車体色を使えるか
     SIDE: G.LEAGUES.findIndex(L => L.side), silver: () => !!D && C.cleared(C.SIDE),      // 銀の車体色を使えるか
+    stock: () => C.league(),                                          // お店に並ぶ段。町の進み（town.js）が先なら、そちらに合わせる
     league() { let l = 0; while (l < C.SIDE - 1 && C.cleared(l)) l++; return l; },      // 本編の進みぐあい（別の大会は数えない）
     RULES: G.LEAGUES.findIndex(L => L.rules), chrome: () => !!D && C.cleared(C.RULES),      // 黒いメッキの車体色を使えるか
     rule: (l, e) => G.LEAGUES[l].ev[e][4] || null,
@@ -43,17 +44,17 @@
     open(l, e) { const L = G.LEAGUES[l]; if (!C.can(l)) return false; return e < L.ev.length - 1 || L.ev.every((_, i) => i === e || C.medal(l, i) > 0); },      // 最後の相手は、ほかの全部でメダルを取ると出てくる
     // ===== 買い物 =====
 // 本日の特売：もう売っている部品から、走ったレースの数で1品だけ決まる。買うと、次のレースを走るまで特売はなし
-    sale() { if (D.sold === D.stat.races) return null; const l = G.PARTS.filter(p => p.lg <= C.league() && p.price >= 700), p = l[(Math.imul(D.stat.races + 5, 2654435761) >>> 8) % l.length]; return p && !D.parts.includes(p.id) ? p.id : null; },
+    sale() { if (D.sold === D.stat.races) return null; const l = G.PARTS.filter(p => p.lg <= C.stock() && p.price >= 700), p = l[(Math.imul(D.stat.races + 5, 2654435761) >>> 8) % l.length]; return p && !D.parts.includes(p.id) ? p.id : null; },
     price(id) { const p = G.part(id); return C.sale() === id ? Math.round(p.price * 0.75 / 50) * 50 : p.price; },
     // hold＝買うだけで、まだ付けない
-    buyPart(id, hold) { const p = G.part(id); if (!p || D.parts.includes(id) || p.lg > C.league()) return false; const c = C.price(id); if (D.money < c) return false; if (C.sale() === id) D.sold = D.stat.races; D.money -= c; D.parts.push(id); if (hold) C.save(); else C.fit(id); return true; },
+    buyPart(id, hold) { const p = G.part(id); if (!p || D.parts.includes(id) || p.lg > C.stock()) return false; const c = C.price(id); if (D.money < c) return false; if (C.sale() === id) D.sold = D.stat.races; D.money -= c; D.parts.push(id); if (hold) C.save(); else C.fit(id); return true; },
     fit(id) { const p = G.part(id); if (!p || !D.parts.includes(id)) return false; C.car().parts[p.slot] = id; C.save(); return true; },
     // 組み合わせ（パーツと調整）を3つまで覚えて、いまのマシンに付け直す
     keep(i) { const c = C.car(); D.sets[i] = { parts: Object.assign({}, c.parts), tune: Object.assign({}, c.tune) }; C.save(); }, recall(i) { const s = D.sets[i]; if (!s) return false; const c = C.car(); c.parts = Object.assign({}, s.parts); c.tune = Object.assign({}, s.tune); C.save(); return true; },
     strip(slot) { delete C.car().parts[slot]; C.save(); },
     tune(id, v) { C.car().tune[id] = Math.max(-2, Math.min(2, Math.round(v) || 0)); C.save(); },
     owned: (id) => D.cars.findIndex(c => c.id === id),
-    buyCar(id) { const I = G.CAR_INFO[id]; if (!I || C.owned(id) >= 0 || I.lg > C.league() || D.money < I.price) return false; D.money -= I.price; const s = G.newSetup(); s.parts = Object.assign({}, C.car().parts); D.cars.push(Object.assign({ id, color: "" }, s)); D.active = D.cars.length - 1; C.save(); return true; },
+    buyCar(id) { const I = G.CAR_INFO[id]; if (!I || C.owned(id) >= 0 || I.lg > C.stock() || D.money < I.price) return false; D.money -= I.price; const s = G.newSetup(); s.parts = Object.assign({}, C.car().parts); D.cars.push(Object.assign({ id, color: "" }, s)); D.active = D.cars.length - 1; C.save(); return true; },
     use(id) { const i = C.owned(id); if (i < 0) return false; D.active = i; C.save(); return true; },
     // ===== レースの組み立て =====
     times(l, course, sl) { return G.TT[l].map((k, i) => Math.round(G.PAR[course] * k * (i === 2 ? 1 + (sl || 0) * 0.02 : 1) * 10) / 10); },      // 再挑戦でゆるむのは、銅の目標だけ
