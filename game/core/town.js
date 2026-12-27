@@ -42,7 +42,7 @@
     // ===== コース =====
     // その会場の、きょうのコース。天気と時間を付けた名前にする
     course(p, d, s, other) {
-      const v = G.placeOf(p).venue, r = rnd("course", p, d), l = (v === "base" || v === "pier" ? G.HIDDEN3D : G.COURSES3D).filter(c => c.venue === v), c0 = one(l, r), c = other ? l[(l.indexOf(c0) + 1) % l.length] : c0, rev = (v === "base" ? D.base > 2 : d > 6) && r() < 0.35 ? "_r" : "", wx = T.sky(d, s), nt = G.VENUE_TIME[v], tm = G.INDOOR[v] ? "" : s < 2 ? "day" : nt === "night" ? "night" : "dusk";
+      const v = G.placeOf(p).venue, r = rnd("course", p, d), l = G.COURSES3D.concat(G.HIDDEN3D).filter(c => c.venue === v), c0 = one(l, r), c = other ? l[(l.indexOf(c0) + 1) % l.length] : c0, rev = (v === "base" ? D.base > 2 : d > 6) && r() < 0.35 ? "_r" : "", wx = T.sky(d, s), nt = G.VENUE_TIME[v], tm = G.INDOOR[v] ? "" : s < 2 ? "day" : nt === "night" ? "night" : "dusk";
       return c.id + rev + (wx && !G.INDOOR[v] ? "~" + (v === "snow" && wx === "rain" ? "snow" : wx) : "") + (tm && tm !== nt ? "~" + tm : "");
     },
     // 日曜の昼の大会：週ごとに会場がかわる
@@ -125,16 +125,21 @@
     // ===== 港町 =====
     // 電車に乗る：切符と電車賃がいる。時間が1つ進む。夕方からは行けない。帰りはいつでも（夜になれば自動で）、時間は進まない
     ride() { if (!D.port.open || D.port.in || D.slot > 1 || !T.spend(G.PORT_RAIL.fare)) return false; D.port.in = true; D.port.n++; T.pass(1); return true; }, goHome() { D.port.in = false; T.save(); },
-    // 港町の、いまの時間のようす。埠頭のレースに港の4人と、町から来た1人。子どもの「よそ者か？ バトルだぜ！」と、仕事
+    // 港町の、いまの時間のようす。レースは、埠頭・商店街・遊園地あとのどこか1か所に、港の4人と、町から来た1人。子どもの「よそ者か？ バトルだぜ！」と、仕事は、ほかの場所
     portNow(d, s) {
       const r = rnd("port", d, s), at = {}, races = {}, jobs = {}, kids = PORTER.filter(k => G.PORT_KID[k]), first = D.port.n < 2, k0 = first ? "umi" : r() < 0.7 ? one(kids, r) : ""; for (const k in G.PORT) at[k] = [];
       const spot = {}; for (const k of PORTER) spot[k] = one(G.PORTFOLK[k].at[s - 1], r); let rest = mix(PORTER.filter(k => k !== k0), r); const bp = k0 ? spot[k0] : "";
-      if (k0) { const pals = rest.slice().sort((a, b) => (spot[b] === bp) - (spot[a] === bp)).slice(0, 2); at[bp] = [k0, ...pals]; rest = rest.filter(k => !pals.includes(k)); races[bp] = { type: "ko", spar: 1, kid: k0, call: first ? G.PORT_KID.umi.call[0] : one(G.PORT_KID[k0].call, r), course: T.course("dock", d, s, 1), place: bp, to: "dock", who: at[bp].slice(), port: 1 }; }
-      const x = r(), type = x < 0.6 ? "race" : x < 0.85 ? "ko" : "duel", guest = mix(WHO.filter(k => !G.DRIVERS[k].boss), r).sort((a, b) => (T.lv(b) >= 3) - (T.lv(a) >= 3))[0]; at.dock = rest.slice(0, 4); if (type !== "duel") at.dock.push(guest);
-      races.dock = { type, course: T.course("dock", d, s), place: "dock", who: type === "duel" ? at.dock.slice(0, 1) : at.dock.slice(), port: 1 }; for (const k of rest.slice(4)) { const p = races[spot[k]] ? Object.keys(at).find(p => p !== "eki" && !races[p] && !at[p].length) : spot[k]; at[p].push(k); }
-      const l = rest.slice(4).sort((a, b) => (a === D.job) - (b === D.job)), kinds = []; for (const k of l) { const p = Object.keys(at).find(p => at[p].includes(k)), J = G.PORTFOLK[k].job; if (kinds.length > 1 || kinds.includes(J.kind) || jobs[p]) continue; kinds.push(J.kind); jobs[p] = { place: p, to: "dock", who: k, kind: J.kind, what: J.what, course: T.course("dock", d, s, 1) }; }
-      return { at, races, jobs, cup: null, live: null };
+      const M = T.portRace(d, s, first, bp), side = (p) => T.portNear(p, M);      // side＝その場所の人が使う会場。レースをしている会場は、さける
+      if (k0) { const pals = rest.slice().sort((a, b) => (spot[b] === bp) - (spot[a] === bp)).slice(0, 2), to = side(bp); at[bp] = [k0, ...pals]; rest = rest.filter(k => !pals.includes(k)); races[bp] = { type: "ko", spar: 1, kid: k0, call: first ? G.PORT_KID.umi.call[0] : one(G.PORT_KID[k0].call, r), course: T.course(to, d, s), place: bp, to, who: at[bp].slice(), port: 1 }; }
+      const x = r(), type = x < 0.6 ? "race" : x < 0.85 ? "ko" : "duel", guest = mix(WHO.filter(k => !G.DRIVERS[k].boss), r).sort((a, b) => (T.lv(b) >= 3) - (T.lv(a) >= 3))[0]; at[M] = rest.slice(0, 4); if (type !== "duel") at[M].push(guest);
+      races[M] = { type, course: T.course(M, d, s), place: M, who: type === "duel" ? at[M].slice(0, 1) : at[M].slice(), port: 1 }; for (const k of rest.slice(4)) { const p = races[spot[k]] ? Object.keys(at).find(p => p !== "eki" && !races[p] && !at[p].length) : spot[k]; at[p].push(k); }
+      const l = rest.slice(4).sort((a, b) => (a === D.job) - (b === D.job)), kinds = []; for (const k of l) { const p = Object.keys(at).find(p => at[p].includes(k)), J = G.PORTFOLK[k].job; if (kinds.length > 1 || kinds.includes(J.kind) || jobs[p]) continue; const to = side(p); kinds.push(J.kind); jobs[p] = { place: p, to, who: k, kind: J.kind, what: J.what, course: T.course(to, d, s, 1) }; }
+      return { at, races, jobs, cup: null, live: null, main: M };
     },
+    // レースの会場：はじめての日は埠頭。あとは日と時間で回り、昼と夕方は別の会場になる。子どもが待っている場所とは重ならない
+    portRace(d, s, first, bp) { const l = ["dock", "arcade", "park"]; if (first) return "dock"; const m = mix(l, rnd("portrace", d)), a = m[(s - 1) % 3]; return a === bp ? m[2] : a; },
+    // いちばん近い会場（not は、さける会場）
+    portNear(p, not) { const P = G.PORT, l = Object.keys(P).filter(k => P[k].venue && k !== not); return l.includes(p) ? p : l.sort((a, b) => Math.hypot(P[a].x - P[p].x, P[a].z - P[p].z) - Math.hypot(P[b].x - P[p].x, P[b].z - P[p].z))[0]; },
     // 仕事：草レースのない場所にいる人が頼む。1〜2か所で、種類はちがう。前に頼んだ人と同じ種類は、ほかにあれば出さない。乱数は別の種なので、人やレースの並びは変わらない
     jobs(at, races, d, s) {
       const r = rnd("job", d, s), was = D.job && G.folkOf(D.job).job.kind, out = {}, kinds = [], l = mix(Object.keys(at).filter(p => !races[p] && p !== "base" && at[p].length), r).flatMap(p => mix(at[p], r).map(k => [p, k])).sort((a, b) => (G.TOWNFOLK[a[1]].job.kind === was) - (G.TOWNFOLK[b[1]].job.kind === was)), n = r() < 0.45 ? 1 : 2, far = mix(RACE.filter(p => !races[p]), r);

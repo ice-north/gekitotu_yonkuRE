@@ -287,6 +287,50 @@
     ],
     crates: [{ at: 0.9, n: 4 }, { at: 8.1, n: 3 }, { at: 14.1, n: 4 }, { at: 22.2, n: 3 }, { at: 30.4, n: 4 }], props: [{ at: 18.2, n: 5, gap: 3, lat: 0.82, kind: "can" }, { at: 25.2, n: 5, gap: 3, lat: -0.8, kind: "carton" }],
     features: [{ type: "surf", at: 3.4, len: 96, to: "steel" }, { type: "surf", at: 13.6, len: 48, to: "steel" }, { type: "wind", at: 13.6, len: 48, x: 0, z: 7 }, { type: "pad", at: 13.7, len: 3, l0: -0.4, l1: 0.4 }, { type: "table", at: 22.2, up: 5, flat: 5, down: 7, h: 1.6 }, { type: "bumps", at: 25.3, len: 14, h: 0.12, wave: 2.4 }, { type: "kicker", at: 30.7, up: 4.6, h: 1.0 }],
+  }, {
+    // 港町のアーケード商店街。店の前ごとに路面が変わる
+    id: "arcade1", start: 20, name: "店先めぐり", tip: "店の前ごとに、床が変わる。タイル、畳、じゅうたん、水をまいた魚屋の前", venue: "arcade", laps: 3, surf: "stone", edge: "concrete", runoff: 1.4, scale: 1.2, bank: 0,
+    pts: [
+      [-46, 46, 0, 10.4], [-10, 46, 0, 10.4], [26, 46, 0, 10.4], [56, 46, 0, 10.2], [69, 36, 0, 9.8], [66, 22, 0, 9.6], [50, 15, 0, 9.6], [28, 15, 0, 9.6], [13, 5, 0, 9.6], [16, -9, 0, 9.6], [32, -15, 0, 9.6], [54, -16, 0, 9.6], [68, -26, 0, 9.6], [64, -40, 0, 9.8], [48, -46, 0, 10],
+      [16, -46, 0, 10], [-16, -46, 0, 10], [-46, -46, 0, 10], [-62, -36, 0, 9.8], [-59, -21, 0, 9.6], [-42, -16, 0, 9.6], [-24, -12, 0, 9.6], [-14, 2, 0, 9.6], [-24, 15, 0, 9.6], [-46, 17, 0, 9.6], [-66, 20, 0, 9.8], [-73, 34, 0, 10], [-64, 45, 0, 10.2],
+    ],
+    crates: [{ at: 1.5, n: 4 }, { at: 6.4, n: 3 }, { at: 11.2, n: 3 }, { at: 15.6, n: 4 }, { at: 24.4, n: 3 }], props: [{ at: 6.7, n: 5, gap: 3, lat: 0.82, kind: "carton" }, { at: 16.6, n: 6, gap: 3.4, lat: 0.34, zig: 1, kind: "ramune" }, { at: 24.2, n: 5, gap: 3, lat: -0.82, kind: "carton" }],
+    features: [
+      { type: "surf", at: 1.95, len: 34, to: "carpet" }, { type: "table", at: 1.1, up: 5, flat: 4, down: 6.8, h: 1.4 }, { type: "surf", at: 6.1, len: 26, to: "tatami" }, { type: "surf", at: 10.2, len: 22, to: "wood" },
+      { type: "surf", at: 14.7, len: 13, to: "puddle" }, { type: "pad", at: 15.7, len: 3, l0: -0.4, l1: 0.4 }, { type: "surf", at: 16.1, len: 30, to: "carpet" }, { type: "kicker", at: 17.0, up: 4.6, h: 1.0 }, { type: "surf", at: 20.3, len: 24, to: "wood" }, { type: "surf", at: 24.1, len: 24, to: "tatami" }, { type: "bumps", at: 24.9, len: 12, h: 0.12, wave: 2.4 },
+    ],
+  }, {
+    id: "arcade2", start: 24, name: "歩道橋わたり", tip: "歩道橋を登って、大通りの上を渡る。植えこみの所は、せまい内側が近道", venue: "arcade", laps: 3, surf: "stone", edge: "concrete", runoff: 1.4, scale: 0.98, bank: 0,
+    pts: [
+      [-48, 52, 0, 10.4], [-14, 52, 0, 13], [20, 52, 0, 14.4], [52, 51, 0, 12.4], [75, 42, 0, 10], [82, 20, 0, 9.8], [82, -8, 0, 9.8], [76, -34, 0, 9.6], [58, -40, 0, 9.6], [46, -26, 0, 9.6], [30, -17, 0, 9.6], [6, -16, 0, 9.6], [-20, -16, 0, 9.6], [-40, -11, 0, 9.6], [-46, 5, 0, 9.6], [-34, 19, 0, 9.6],
+      [-12, 22, 0.6, 9.6], [9, 16, 2.6, 9.6], [18, 0, 4.6, 9.6], [18, -18, 5.4, 9.6], [15, -37, 4.8, 9.6], [2, -52, 3, 9.6], [-20, -58, 1, 9.6], [-46, -57, 0, 9.8], [-70, -48, 0, 9.8], [-80, -26, 0, 9.8], [-81, 4, 0, 9.8], [-81, 32, 0, 10], [-69, 48, 0, 10.2],
+    ],
+    crates: [{ at: 0.7, n: 4 }, { at: 6.2, n: 4 }, { at: 11.4, n: 3 }, { at: 23.4, n: 4 }], props: [{ at: 5.6, n: 5, gap: 3, lat: -0.82, kind: "ramune" }, { at: 22.8, n: 5, gap: 3, lat: 0.82, kind: "carton" }],
+    features: [
+      { type: "isle", at: 1.1, len: 50, w: 2, lat: 0.9, short: 1 }, { type: "pad", at: 1.8, len: 3, l0: 0.45, l1: 0.95 }, { type: "surf", at: 5.2, len: 36, to: "carpet" }, { type: "table", at: 5.7, up: 5, flat: 4.4, down: 7, h: 1.5 }, { type: "surf", at: 10.6, len: 24, to: "tatami" }, { type: "surf", at: 12.6, len: 12, to: "puddle", l0: -0.2, l1: 1 },
+      { type: "surf", at: 16.4, len: 86, to: "steel" }, { type: "pad", at: 19.4, len: 3, l0: -0.4, l1: 0.4 }, { type: "surf", at: 24.6, len: 40, to: "wood" }, { type: "table", at: 25.4, up: 5, flat: 4, down: 6.6, h: 1.5 }, { type: "bumps", at: 26.6, len: 12, h: 0.12, wave: 2.4 },
+    ],
+  }, {
+    id: "park1", start: 20, name: "さびたコースター", tip: "コースターの骨組みを登って、3回落ちる。下りでかせいだ速さで、次の山を登る", venue: "park", steep: 1.6, laps: 3, surf: "asphalt", edge: "grass", runoff: 1.5, scale: 1.08, bank: 0.4,
+    pts: [
+      [-52, 52, 0, 10], [-14, 53, 0, 10], [24, 52, 0, 10], [58, 48, 0, 10], [79, 34, 0.2, 10], [84, 10, 3, 9.8], [83, -18, 9, 9.8], [72, -44, 12, 10], [48, -58, 12.4, 10], [20, -60, 8.4, 9.8], [-6, -60, 4, 9.8], [-32, -60, 8.6, 9.8], [-58, -60, 4, 10], [-82, -48, 4.6, 10.6], [-90, -22, 5.2, 10.6], [-74, -2, 5, 10.4],
+      [-46, -2, 2.6, 9.8], [-20, -8, 5.6, 9.8], [6, -14, 2.4, 9.8], [32, -12, 0.4, 9.8], [44, 4, 0, 9.6], [32, 20, 0, 9.6], [4, 22, 0, 9.6], [-28, 22, 0, 9.6], [-62, 22, 0, 9.6], [-84, 32, 0, 9.8], [-78, 48, 0, 10],
+    ],
+    crates: [{ at: 1.0, n: 4 }, { at: 7.6, n: 3 }, { at: 15.2, n: 4 }, { at: 22.4, n: 4 }], props: [{ at: 2.4, n: 5, gap: 3, lat: -0.82, kind: "can" }, { at: 21.5, n: 5, gap: 3, lat: 0.82, kind: "can" }],
+    features: [
+      { type: "surf", at: 4.5, len: 440, to: "wood" }, { type: "pad", at: 4.6, len: 3, l0: -0.5, l1: 0.5 }, { type: "tilt", at: 12.3, len: 88, h: 3 }, { type: "table", at: 1.6, up: 5, flat: 4, down: 6.6, h: 1.5 }, { type: "surf", at: 21.6, len: 12, to: "puddle", l0: -1, l1: 0 }, { type: "bumps", at: 22.9, len: 14, h: 0.13, wave: 2.5 }, { type: "kicker", at: 23.7, up: 4.6, h: 1.05 },
+    ],
+  }, {
+    id: "park2", start: 22, name: "カップとメリーゴーランド", tip: "止まった遊具を、すり鉢カーブで回る。橋の下をくぐって、最後に橋の上へ", venue: "park", rides: [[55, 14], [-34, -42]], laps: 3, surf: "stone", edge: "grass", runoff: 1.5, scale: 1.12, bank: 0.4,
+    pts: [
+      [-50, 54, 0, 10], [-16, 54, 0, 10], [18, 53, 0, 10], [50, 48, 0, 10], [76, 34, 0, 10], [84, 10, 0, 10], [72, -13, 0, 10], [48, -18, 0, 9.8], [22, -14, 0, 9.6], [-4, -11, 0, 9.6], [-32, -11, 0, 9.8], [-58, -18, 0, 10], [-71, -40, 0, 10], [-60, -64, 0, 10], [-34, -73, 0, 10], [-4, -72, 0, 10],
+      [24, -68, 0.4, 9.8], [42, -54, 1.6, 9.6], [36, -36, 3.4, 9.6], [18, -26, 5, 9.6], [6, -10, 5.4, 9.6], [-4, 8, 4.4, 9.6], [-24, 17, 2.4, 9.6], [-50, 16, 0.6, 9.6], [-76, 14, 0, 9.8], [-90, 28, 0, 9.8], [-80, 46, 0, 10],
+    ],
+    crates: [{ at: 0.8, n: 4 }, { at: 8.2, n: 4 }, { at: 14.6, n: 4 }, { at: 23.6, n: 3 }], props: [{ at: 2.3, n: 5, gap: 3, lat: -0.82, kind: "balloon" }, { at: 14.9, n: 6, gap: 3.4, lat: 0.34, zig: 1, kind: "can" }],
+    features: [
+      { type: "table", at: 1.2, up: 5, flat: 4, down: 6.6, h: 1.5 }, { type: "bowl", at: 3.3, len: 96, k: 1.5 }, { type: "surf", at: 3.3, len: 96, to: "asphalt" }, { type: "bowl", at: 10.7, len: 104, k: 1.5 }, { type: "surf", at: 10.7, len: 104, to: "asphalt" }, { type: "surf", at: 8.3, len: 12, to: "puddle", l0: 0.1, l1: 1 },
+      { type: "pad", at: 7.6, len: 3, l0: -0.4, l1: 0.4 }, { type: "table", at: 15.1, up: 5, flat: 3.4, down: 6.4, h: 1.4 }, { type: "surf", at: 16.6, len: 150, to: "wood" }, { type: "mogul", at: 23.2, len: 26, h: 0.6, wave: 10, rows: 3 },
+    ],
   }];
   // 左右（x）か上下（z）に反転したコース。走る向きと曲がる向きが変わるので、左右の指定も入れ替える
   G.mirrorCourse = function (d, axis) {
@@ -305,7 +349,7 @@
   // 記録をしまう名前：起伏を変えたコースは、前の記録と分ける
   G.recId = (d) => d.ver || d.wx === "rain" ? d.id + "#" + (d.ver || 1) + (d.wx === "rain" ? "w" : "") : d.id;
   G.WX_JP = { rain: "雨", fog: "霧", snow: "ふぶき" }; G.TM_JP = { day: "昼", dusk: "夕方", night: "夜" };
-  G.VENUE_TIME = { base: "day", pier: "day", garden: "day", gym: "night", beach: "dusk", snow: "day", room: "day", site: "dusk", roof: "night", festival: "night", mountain: "day", stadium: "dusk" }; G.INDOOR = { gym: 1, room: 1 };
+  G.VENUE_TIME = { base: "day", pier: "day", arcade: "day", park: "dusk", garden: "day", gym: "night", beach: "dusk", snow: "day", room: "day", site: "dusk", roof: "night", festival: "night", mountain: "day", stadium: "dusk" }; G.INDOOR = { gym: 1, room: 1, arcade: 1 };
   const skies = {}; G.withSky = function (d, wx, tm) {
     if (G.INDOOR[d.venue] || !G.WX_JP[wx]) wx = ""; if (tm === G.VENUE_TIME[d.venue] || !G.TM_JP[tm]) tm = ""; if (!wx && !tm) return d; if (d.venue === "snow" && wx === "rain") wx = "snow";
     const full = d.id + (wx ? "~" + wx : "") + (tm ? "~" + tm : ""); if (skies[full]) return skies[full]; const o = Object.assign({}, d, { full, base: d.base || d.id, wx, tm, name: d.name + "（" + [G.WX_JP[wx], G.TM_JP[tm]].filter(Boolean).join("・") + "）" });
@@ -319,7 +363,7 @@
     return skies[full] = o;
   };
   // 操縦台カメラの場所 [x, 高さ, z]。コースの9割以上が、木や建物に隠れずに見える所を選んである（コースや飾りを変えたら選び直す）
-  G.STAND = { garden1: [20, 32, 64], garden2: [-3, 54, 72], gym1: [-26, 32, 90], gym2: [-2, 42, 73], beach1: [-3, 32, 88], beach2: [-3, 32, 74], snow1: [5, 32, 65], snow2: [15, 42, 64], room1: [-13, 32, 72], room2: [5, 32, 75], site1: [-23, 42, 74], site2: [-3, 32, 75], roof1: [-9, 42, 72], roof2: [4, 42, 66], fest1: [-33, 42, 69], fest2: [-6, 44, 64], hill1: [-2, 42, 91], river1: [9, 32, 67], oval1: [0, 32, 94], oval2: [22, 42, 57], pier1: [-52, 70, 74], pier2: [-50, 70, 67] };
+  G.STAND = { garden1: [20, 32, 64], garden2: [-3, 54, 72], gym1: [-26, 32, 90], gym2: [-2, 42, 73], beach1: [-3, 32, 88], beach2: [-3, 32, 74], snow1: [5, 32, 65], snow2: [15, 42, 64], room1: [-13, 32, 72], room2: [5, 32, 75], site1: [-23, 42, 74], site2: [-3, 32, 75], roof1: [-9, 42, 72], roof2: [4, 42, 66], fest1: [-33, 42, 69], fest2: [-6, 44, 64], hill1: [-2, 42, 91], river1: [9, 32, 67], oval1: [0, 32, 94], oval2: [22, 42, 57], pier1: [-52, 70, 74], pier2: [-50, 70, 67], arcade1: [-2, 70, 74], arcade2: [-26, 70, 69], park1: [-3, 60, 75], park2: [-36, 60, 79] };
   G.courseOf = (id, rev) => { const [a, ...m] = String(id).split("~"), b = a.replace(/_r$/, ""), d = G.COURSES3D.find(c => c.id === b) || G.HIDDEN3D.find(c => c.id === b) || G.COURSES3D[0], e = rev || b !== a ? G.reverseCourse(d) : d; return m.length ? G.withSky(e, m.includes("snow") ? "rain" : m.find(x => G.WX_JP[x]), m.find(x => G.TM_JP[x])) : e; };
   // ぬれた路面・吹雪の路面：いつもの路面に掛ける [最高速, 加速, 曲がる力]。砂はしまって走りやすくなる
   const WET = { dirt: [0.96, 0.93, 0.87], mud: [0.95, 0.94, 0.92], grass: [0.96, 0.92, 0.86], sand: [1.05, 1.06, 1.08], asphalt: [0.99, 0.94, 0.86], concrete: [0.99, 0.94, 0.86], stone: [0.985, 0.92, 0.82], steel: [0.985, 0.88, 0.76], wood: [0.985, 0.9, 0.78] }, BLIZ = { snow: [0.965, 0.94, 0.94], deep: [0.95, 0.93, 0.95], ice: [1, 1.05, 1.1] };
