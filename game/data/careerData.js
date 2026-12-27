@@ -101,12 +101,12 @@
     { id: "e9", slot: "elec", lg: 2, price: 2600, jp: "緊急チャージ", good: "電池を使い切ると、すぐに3分の1ほどもどる", bad: "1周に1回だけ。使い切らないと働かない", sp: "空になると充電（1周1回）", x: { rescue: 1 } },
     { id: "e5", slot: "elec", lg: 2, price: 2800, jp: "逆境回路", good: "傷つくほど、速くなる", bad: "無傷のあいだは、何も起きない", sp: "ピンチで加速", x: { last: 1 } },
     { id: "e6", slot: "elec", lg: 3, price: 3800, jp: "リミッター解除装置", good: "電池が空でも、ブーストできる", bad: "そのあいだ、自分のボディが傷つく", sp: "ボディを削ってブースト", x: { over: 1 } },
-    // ----- 宝の地図の部品：お店には並ばない（lg 9）。町の人と物を交換していくと、手に入る。強いのではなく、得意も苦手も極端 -----
-    { id: "rm", slot: "motor", lg: 9, price: 0, jp: "手巻きモーター", good: "出足は、町でいちばん", bad: "電池をがぶがぶ食い、直線でのびない", sp: "宝の地図の部品", m: { acc: 1.36, vmax: 0.99, use: 1.45 } },
-    { id: "rb", f: { sk: 0.1 }, slot: "battery", lg: 9, price: 0, jp: "ゼンマイ電池", good: "きれいに着地するたび、電池がどっとたまる", bad: "重い。跳ばないコースでは、なかなかたまらない", sp: "着地の充電 3倍", m: { weight: 1.06, acc: 0.94, charge: 0.55 }, x: { spring: 5.5 } },
-    { id: "rt", f: { sk: 0, sl: 0.35, ic: 0.1 }, slot: "tyre", wet: 1.04, lg: 9, price: 0, jp: "山の細工タイヤ", good: "道のない所なら、土でも雪でも砂でも速い", bad: "舗装と室内では、まるで進まない", sp: "宝の地図の部品", ty: tyre([1.17, 0.8, 1.17, { mud: 1.24, sand: 1.24, ice: 1.3, deep: 1.25 }]) },
-    { id: "rw", f: { wh: -0.2 }, slot: "wing", lg: 9, price: 0, jp: "うろこのウイング", good: "飛ばすほど、カーブに吸いつく", bad: "風をまともに受けて、直線で置いていかれる", sp: "高速カーブ +34%", m: { vmax: 0.99, acc: 0.98 }, x: { df: 0.34 } },
-    { id: "re", slot: "elec", lg: 9, price: 0, jp: "月光電池", good: "屋外の夜なら、走るだけで電池がどんどんたまる", bad: "昼と室内では、ただの石", sp: "月あかりで充電（夜は満点、夕方は少し）", x: { moon: 1 } },
+    // ----- 宝の地図の部品（solo）：お店には並ばず、ストーリーで掘り当てる。一人用なので、お店のどの部品より強い。人と競う対戦では使えない（G.fairSet で外す） -----
+    { id: "rm", solo: true, slot: "motor", lg: 9, price: 0, jp: "手巻きモーター", good: "出足も最高速も、お店のモーターとは別物", bad: "電池の減りが、少し早い", sp: "お宝：町でいちばんのモーター", m: { acc: 1.4, vmax: 1.012, use: 1.25 } },
+    { id: "rb", solo: true, f: { sk: 0.1 }, slot: "battery", lg: 9, price: 0, jp: "ゼンマイ電池", good: "きれいに着地するたび、電池がどっとたまる。ドリフトでもよくたまる", bad: "少し重い", sp: "お宝：着地の充電が 9倍", m: { weight: 1.03, charge: 1.15 }, x: { spring: 8 } },
+    { id: "rt", solo: true, f: { sk: 0, sl: 0.35, ic: 0.1 }, slot: "tyre", wet: 1.1, lg: 9, price: 0, jp: "山の細工タイヤ", good: "土でも雪でも砂でも、道のない所を飛ぶように走る", bad: "舗装と室内では、ふつうのタイヤ", sp: "お宝：悪路で敵なし", ty: tyre([1.2, 1.0, 1.2, { mud: 1.3, sand: 1.3, ice: 1.35, deep: 1.3 }]) },
+    { id: "rw", solo: true, f: { wh: -0.2 }, slot: "wing", lg: 9, price: 0, jp: "うろこのウイング", good: "飛ばすほど、カーブに吸いつく。直線でもじゃまにならない", bad: "出足が、ほんの少しにぶる", sp: "お宝：高速カーブ +45%", m: { vmax: 1.012, acc: 0.98 }, x: { df: 0.45 } },
+    { id: "re", solo: true, slot: "elec", lg: 9, price: 0, jp: "月光電池", good: "走るだけで、電池がたまり続ける。屋外の夜は、あふれるほど", bad: "昼と室内では、たまり方がゆっくり", sp: "お宝：いつでも充電（夜は満点）", x: { moon: 1 } },
   ];
   // 商品名（すべて架空）。jp＝商品名、kind＝種類
   const NAME = {
@@ -123,6 +123,8 @@
   };
   for (const p of G.PARTS) { p.kind = p.jp; p.jp = NAME[p.id]; }
   G.part = (id) => G.PARTS.find(p => p.id === id);
+  // 人と競う対戦で使うセッティング：お店で買える部品だけにする。オンライン対戦を作るときは、送る側でも受け取る側でも、必ずこれを通す
+  G.fairSet = (set) => { const q = Object.assign({}, set, { parts: {} }), P = (set && set.parts) || {}; for (const k in P) { const p = G.part(P[k]); if (p && !p.solo && p.slot === k) q.parts[k] = P[k]; } return q; };
   // 調整：いつでもタダで -2〜+2 に動かせる。どれも、片方を上げると片方が下がる
   G.TUNES = [
     { id: "gear", jp: "ギア比", lo: "加速", hi: "最高速" }, { id: "susp", jp: "サスの硬さ", lo: "悪路", hi: "カーブ" }, { id: "bal", jp: "前後バランス", lo: "グリップ", hi: "ドリフト" },

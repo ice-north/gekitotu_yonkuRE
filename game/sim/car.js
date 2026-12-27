@@ -90,7 +90,7 @@
     if (S.bare) gK *= 1 - 0.26 * G.smooth01((v - 11) / 6);
     if (S.windup) { c.wind = inp.thr > 0.85 && inp.brk < 0.05 && c.spinT <= 0 ? Math.min(1, c.wind + dt / 7) : Math.max(0, c.wind - dt * 3); vK *= 1 + 0.054 * c.wind; aK *= 1 + 0.08 * c.wind; }
     if (S.two) { const n = c.gearN ? v < 9.5 ? 0 : 1 : v > 12.6 ? 1 : 0; if (n !== c.gearN) { c.gearN = n; if (inp.thr > 0.3) { c.shiftT = n ? 0.26 : 0.1; c.ev.push(["shift", n]); } } aK *= c.shiftT > 0 ? 0 : n ? 1 : 1.24; vK *= n ? 1.016 : 1; }
-    if (S.moon && tr.moon) c.battery = Math.min(100, c.battery + 1.9 * tr.moon * dt);
+    if (S.moon && tr.moon) c.battery = Math.min(100, c.battery + 2.6 * tr.moon * dt);
     if (S.solar && tr.sun) c.battery = Math.min(100, c.battery + 1.2 * tr.sun * dt);
     if (S.trickle) c.battery = Math.min(100, c.battery + S.trickle * dt);
     const bogK = 1 - S.bog * 0.55 * c.sunk, skK = c.skidT > 0 ? 0.55 : 1;
