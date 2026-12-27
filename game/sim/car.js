@@ -129,7 +129,7 @@
         // regen=ブレーキと惰性、下り坂の勢いを、電池にもどす
         c.regen = S.regen && u > 3 ? ((inp.brk > 0.05 ? inp.brk * 46 : inp.thr < 0.05 ? 16 : 0) + Math.min(14, Math.max(0, -c.slope - 0.03) * 70)) * Math.min(1, u / 12) : 0; if (c.regen) c.battery = Math.min(100, c.battery + c.regen * S.charge * dt);
         a -= Math.sign(u) * T.cornerScrub * c.steer * c.steer * Math.min(1, Math.abs(u) / 10);
-        a -= T.gravity * c.slope * 0.55 * (tr.def.steep ? tr.def.steep * Math.max(0.85, Math.min(1.25, S.weight / 1.1)) : 1);      // 急坂のコースでは、坂がきつく効く。重い車は登りで苦しく、下りで速い
+        a -= T.gravity * c.slope * 0.55 * (S.coast ? c.slope > 0 ? 0.3 : 1.5 : 1) * (tr.def.steep ? tr.def.steep * Math.max(0.85, Math.min(1.25, S.weight / 1.1)) : 1);      // 急坂のコースでは、坂がきつく効く。重い車は登りで苦しく、下りで速い
         u += a * dt;
         const A = S.grip * grip, lim = Math.min(Math.abs(u) / T.minRadius, A / Math.max(1, Math.abs(u))), want = c.steer * lim * Math.sign(u || 1);
         c.om += (want - c.om) * Math.min(1, T.yawResponse * H.turn * dt);
