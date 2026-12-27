@@ -87,7 +87,7 @@
       return { place: "shop", who: [], crowd: [], sale: T.sales() };
     },
     // 売り出しの4つ。その日のうちは変わらない
-    sales() { const e = D && !C.free ? T.today() : null; return e && e.kind === "flash" && e.id === "sale" ? mix(G.PARTS.filter(p => p.lg <= C.stock() && p.price >= 500), rnd("sale", D.day)).slice(0, 4).map(p => p.id) : []; },
+    sales() { const e = D && !C.free ? T.today() : null; return e && e.kind === "flash" && e.id === "sale" ? mix(G.PARTS.filter(p => p.lg <= C.stock() && p.price >= 500 && C.shopOf(p.id) === "home"), rnd("sale", D.day)).slice(0, 4).map(p => p.id) : []; },
     // ===== 住人 =====
     lv(k) { const v = D.f[k] || 0; let n = 0; while (n < 5 && v >= G.TOWN_LV[n]) n++; return n; },
     // だれがどこにいるか（場所 → 住人の並び）と、その時間のレース

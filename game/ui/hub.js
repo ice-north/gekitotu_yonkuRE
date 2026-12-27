@@ -5,7 +5,7 @@
   // 部品の効きを調べるコースと形式：フリー大会では選んでいるレース、町では次の大会
   // まだ買えない品の案内。町では、町の大会で優勝した回数で品がふえる
   const lockAt = G.lockAt = (l) => G.hub.town ? `町の大会${l}勝` : G.LEAGUES[l].jp, lockTo = G.lockTo = (l) => G.hub.town ? `町の大会で${l}回優勝する` : G.LEAGUES[l].jp + "に進む";
-  const toRace = () => G.hub.town ? btn("home", "", "町へもどる", "go") : btn("tab", "race", "レースを選ぶ", "go");
+  const toRace = () => G.hub.town ? btn("home", "", C.shop() === "port" ? "港町へもどる" : "町へもどる", "go") : btn("tab", "race", "レースを選ぶ", "go");
   const evNow = () => G.hub && G.hub.town && G.town.data ? ["race", G.town.nextCup().course] : G.LEAGUES[lg].ev[ev];
   const btn = (act, v, html, cls, more) => `<button data-a="${act}" data-v="${v}" class="${cls || ""}" ${more || ""}>${html}</button>`, med = (m) => m ? `<i class="md m${m}">${MED[m]}</i>` : `<i class="md">－</i>`;
   // いま選んでいるレースのコースで、1周が何秒変わるか（コンピューターが実際に走って計る。1つ数十ミリ秒）
@@ -46,7 +46,7 @@
   function cars() {
     const D = C.data, now = C.car().id, id = carPick == null ? now : carPick, own = C.owned(id) >= 0, I = G.CAR_INFO[id], lock = I.lg > C.stock(); if (id !== now) { P.garage.set(id, own ? D.cars[C.owned(id)].color : "", (own ? D.cars[C.owned(id)] : C.car()).parts); const st = own ? D.cars[C.owned(id)] : C.car(); bars(now, mine(), st, id); head(id); }
     const list = D.cars.map(c => c.id);
-    $("body").innerHTML = `<p class="fit soul">${G.CAR_JP[id]}<small>${soul(id)}</small></p><div class="cars">${list.map(i => { const q = G.CAR_INFO[i], ow = C.owned(i) >= 0; return btn("car", i, `<b>${G.CAR_JP[i]}</b><small>${i === now ? "使用中" : C.free ? "" : ow ? "所有" : q.lg > C.stock() ? lockAt(q.lg) + "から" : yen(q.price)}</small><small class="chips">${carChips(i)}</small>`, (i === id ? "on " : "") + (ow ? "own " : "") + (q.lg > C.stock() && !ow ? "lock" : "")); }).join("")}</div>${C.free ? `<p class="say">全26台を、自由に選べます。組み立ては、マシンごとに覚えます。</p>` : `<p class="say">パーツは一度買えば、どのマシンにも付けられます。</p>${btn("goshop", "car", "ショップで、ほかのマシンを見る", "toshop")}`}`;
+    $("body").innerHTML = `<p class="fit soul">${G.CAR_JP[id]}<small>${soul(id)}</small></p><div class="cars">${list.map(i => { const q = G.CAR_INFO[i], ow = C.owned(i) >= 0; return btn("car", i, `<b>${G.CAR_JP[i]}</b><small>${i === now ? "使用中" : C.free ? "" : ow ? "所有" : q.lg > C.stock() ? lockAt(q.lg) + "から" : yen(q.price)}</small><small class="chips">${carChips(i)}</small>`, (i === id ? "on " : "") + (ow ? "own " : "") + (q.lg > C.stock() && !ow ? "lock" : "")); }).join("")}</div>${C.free ? `<p class="say">全26台を、自由に選べます。組み立ては、マシンごとに覚えます。</p>` : `<p class="say">パーツは一度買えば、どのマシンにも付けられます。</p>${C.shop() === "port" ? "" : btn("goshop", "car", "ショップで、ほかのマシンを見る", "toshop")}`}`;
     $("foot").innerHTML = id === now ? toRace() : own ? btn("use", id, "このマシンに乗る", "go") : lock ? btn("x", 0, lockTo(I.lg) + "と買えます", "go", "disabled") : btn("buyc", id, D.money < I.price ? `お金が足りません（あと ${yen(I.price - D.money)}）` : `${yen(I.price)} で買う`, "go", D.money < I.price ? "disabled" : "");
   }
   // ----- パーツ -----
@@ -74,7 +74,7 @@
   // モーターとタイヤ：選んでいるコースの路面で、走る音を試し聞きする
   const revBtn = (s, id) => s === "motor" || s === "tyre" ? btn("rev", s + "," + (id || ""), `▶ ${id ? G.part(id).jp : s === "tyre" ? "標準のタイヤ" : "標準のモーター"}の音を聞く`, "rev") : "";
   // ----- ショップ -----
-  const SH = G.makeShop({ $, C, P, btn, ic, yen, rev: (p) => p.slot === "motor" || p.slot === "tyre" ? btn("rev", p.slot + "," + p.id, "▶ 音を聞く", "rev", `aria-label="${p.jp}の音を聞く"`) : "", course: (c) => course(c), here: () => here(), type: () => G.LEAGUES[lg].ev[ev][0], soul: (i) => soul(i), carChips: (i) => carChips(i), chips(p) { const c = C.car(), o = Object.assign({}, c.parts); if (o[p.slot] === p.id) return ""; const a = stat(c.id, mine()); o[p.slot] = p.id; return G.statChips(stat(c.id, { parts: o, tune: c.tune }).map((v, i) => v - a[i])); } });
+  const SH = G.makeShop({ out: () => toRace(), $, C, P, btn, ic, yen, rev: (p) => p.slot === "motor" || p.slot === "tyre" ? btn("rev", p.slot + "," + p.id, "▶ 音を聞く", "rev", `aria-label="${p.jp}の音を聞く"`) : "", course: (c) => course(c), here: () => here(), type: () => G.LEAGUES[lg].ev[ev][0], soul: (i) => soul(i), carChips: (i) => carChips(i), chips(p) { const c = C.car(), o = Object.assign({}, c.parts); if (o[p.slot] === p.id) return ""; const a = stat(c.id, mine()); o[p.slot] = p.id; return G.statChips(stat(c.id, { parts: o, tune: c.tune }).map((v, i) => v - a[i])); } });
   function shop() {
     const c = C.car(); if (aisle === "car") { const id = carPick; if (id != null && id !== c.id) { const o = C.owned(id), q = o >= 0 ? C.data.cars[o] : c; P.garage.set(id, o >= 0 ? q.color : "", q.parts); bars(c.id, mine(), q, id); head(id); } SH.draw("car", id == null ? "" : id); }
     else { if (pick) { const o = Object.assign({}, c.parts); o[G.SLOTS[slot].id] = pick; if (c.parts[G.SLOTS[slot].id] !== pick) bars(c.id, mine(), { parts: o, tune: c.tune }); } SH.draw(aisle, pick || ""); }
@@ -98,7 +98,7 @@
     const a = document.activeElement, keep = a && a.dataset && a.dataset.a ? [a.dataset.a, a.dataset.v] : null, sy = $("body").scrollTop;
     if (!C.data) starter(); else {
       const c = C.car(), D = C.data; P.garage.set(c.id, c.color, look()); P.garage.room(stock()); head(c.id); if (!((tab === "car" || tab === "shop" && aisle === "car") && carPick != null && carPick !== c.id)) bars(c.id, mine());
-      $("htop").innerHTML = `<h1>${G.hub.town ? tab === "shop" ? "ゲキトツ堂" : "わが家のガレージ" : D.champ ? "フリー大会のチャンピオン" : "フリー大会"}</h1>${C.free ? "" : `<p class="money">${yen(D.money)}</p>`}`; $("tabs").innerHTML = TABS.filter(q => q[0] !== (C.free ? "shop" : "race")).map(([k, n]) => btn("tab", k, n, k === tab ? "on" : "", `aria-pressed="${k === tab}"`)).join("");
+      $("htop").innerHTML = `<h1>${G.hub.town ? C.shop() === "port" ? tab === "shop" ? "いかり屋" : "いかり屋の作業台" : tab === "shop" ? "ゲキトツ堂" : "わが家のガレージ" : D.champ ? "フリー大会のチャンピオン" : "フリー大会"}</h1>${C.free ? "" : `<p class="money">${yen(D.money)}</p>`}`; $("tabs").innerHTML = TABS.filter(q => q[0] !== (C.free ? "shop" : "race")).map(([k, n]) => btn("tab", k, n, k === tab ? "on" : "", `aria-pressed="${k === tab}"`)).join("");
       ({ race: races, shop, car: cars, part: parts, tune, color: colors })[tab]();
     }
     $("look").hidden = !C.data || C.free; $("test").innerHTML = G.TEST && C.data ? `<small>テスト用</small>${C.free ? "" : btn("rich", "", "お金最大")}${btn("wipe", "", sure ? "本当に消す？" : "データリセット", sure ? "sure" : "")}` : ""; fillIcons(); $("hnote").textContent = note; $("body").scrollTop = top0 ? 0 : sy; top0 = false; if (seek) { seek = false; const b = $("body").querySelector(".it.on"); if (b) b.scrollIntoView({ block: "center" }); } if (keep) { const f = [...$("hub").querySelectorAll("button")].find(b => b.dataset.a === keep[0] && b.dataset.v === keep[1] && !b.disabled) || $("foot").querySelector(".go:not([disabled])") || $("tabs").firstChild; if (f) f.focus({ preventScroll: true }); } P.redraw();
@@ -134,7 +134,7 @@
   P.garage.bind($("turn"));
   G.hub = {
     // 町から入る。v＝はじめに開く所
-    town: false, enter(v) { this.town = true; tab = v; if (v === "shop") { SH.greet(); if (aisle !== "car") slot = aisle; } P.show("hub"); },
+    town: false, enter(v) { this.town = true; tab = v; pick = carPick = null; if (C.shop() === "port" && aisle === "car") aisle = slot; if (v === "shop") { SH.greet(); if (aisle !== "car") slot = aisle; } P.show("hub"); },
     open() { if (P.garage.wide) wide(false); C.mode(!this.town); if (C.free && tab === "shop") tab = "race"; if (!this.town && !tab) tab = "race"; if (this.town && tab === "race") tab = "part"; $("hub").querySelector("[data-a=home]").textContent = this.town && C.data ? "町へ" : "タイトル"; note = ""; sure = false; pick = null; carPick = null; if (C.free && !this.seen) { this.seen = true; lg = C.league(); ev = next(lg); } draw(); const f = $("foot").querySelector(".go:not([disabled])"); if (f) f.focus({ preventScroll: true }); },
     back() { if (SH.open) { SH.end(""); return true; } if (P.garage.wide) { wide(false); draw(); return true; } if (sure) { sure = false; note = ""; draw(); return true; } if (!C.data || tab === "race" || G.hub.town) return false; tab = "race"; pick = carPick = null; draw(); return true; }, draw,
     // 結果の画面に、メダルを出す
