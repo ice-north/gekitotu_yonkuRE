@@ -1,5 +1,5 @@
 // game/core/town.js - ストーリー「町でくらす」の進行：日付・草レースと大会・住人となかよし度・記録（画面には触らない）
-//   お金とマシンと部品はキャリア（career.js）と共通。町の進みだけを、別の名前で保存する
+//   お金とマシンと部品は career.js のストーリー用の記録に入れる。町の進みだけを、別の名前で保存する
 (function (G) {
   const KEY = "gekitotu.town1", C = G.career; let D = null;
   const store = () => { try { return localStorage; } catch (e) { return null; } }, num = (v, a, b, d) => typeof v === "number" && isFinite(v) ? Math.max(a, Math.min(b, v)) : d, int = (v, a, b, d) => Math.round(num(v, a, b, d));
@@ -111,6 +111,6 @@
       C.data.money = Math.min(9999999, C.data.money + base + kb); C.data.stat.races++; C.data.stat.kos += r.kos; C.data.stat.earned += base + kb; C.save(); T.pass(1); return { medal: m, base, kb, ups, next, up: D.rank > was, champ: D.champ && !champ0 };
     },
   };
-  // お店に並ぶ品：キャリアと町の、先に進んでいる方に合わせる
-  C.stock = () => { if (!D) T.load(); return Math.max(C.league(), D ? D.rank : 0); };
+  // お店に並ぶ品：町の進みで増える。前の版のキャリアで先に進んでいた記録は、その段のまま
+  C.stock = () => { if (C.free) return LAST; if (!D) T.load(); return Math.max(C.league(), D ? D.rank : 0); };
 })(typeof window !== "undefined" ? (window.GAME = window.GAME || {}) : globalThis.GAME);

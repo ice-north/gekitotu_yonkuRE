@@ -84,7 +84,7 @@
   const mine = () => { const c = C.car(); M.set(c.id, c.color, c.parts); };
   G.townUI = {
     open() {
-      if (!C.data) C.load(); if (!T.data) T.load(); if (!C.data) return G.hub.enter("car"); const first = !T.data; if (first) { T.fresh(); talk = { who: "sakura", i: 0, lines: ["ようこそ、この町へ！ わたしはサクラ。ここでは、みんなラジコンで走ってるの", "ふだんは、あちこちで草レースをやってるよ。日曜の昼は、大会の日。月末の町の大会だけは、朝に予選があるよ", "賞金で部品をそろえて、大会にそなえよう。町の人と仲よくなると、いいことがあるかもね"], up: 0, gift: null }; }
+      C.mode(false); if (!T.data) T.load(); if (!C.data) return G.hub.enter("car"); const first = !T.data; if (first) { T.fresh(); talk = { who: "sakura", i: 0, lines: ["ようこそ、この町へ！ わたしはサクラ。ここでは、みんなラジコンで走ってるの", "ふだんは、あちこちで草レースをやってるよ。日曜の昼は、大会の日。月末の町の大会だけは、朝に予選があるよ", "賞金で部品をそろえて、大会にそなえよう。町の人と仲よくなると、いいことがあるかもね"], up: 0, gift: null }; }
       sheet = first ? "" : sheet; mine(); look(); const t = T.data.day * 3 + T.data.slot; if (last < 0) M.place(sel); draw(true); $("t_panel").scrollTop = 0; if (last >= 0 && t !== last) tell(when(T.data.day, T.data.slot)); last = t;
     },
     back() { if (talk) { talk = null; draw(); return true; } if (sheet) { sheet = ""; draw(); return true; } if (document.body.classList.contains("bykey") && zone() !== "t_map") return put(onMark()); return false; },

@@ -365,12 +365,12 @@
   // レースの効果音の味つけ
   { const e = $("o_rs"), pt = () => { for (const b of e.children) b.className = b.dataset.v === G.raceSound.style ? "on" : ""; }; e.innerHTML = [["rc", "本物のRC風"], ["arcade", "ド派手"], ["soft", "ひかえめ"]].map(([v, t]) => `<button data-v="${v}">${t}</button>`).join(""); e.addEventListener("click", (ev) => { const b = ev.target.closest("button"); if (!b) return; G.raceSound.setStyle(b.dataset.v); pt(); setTimeout(() => G.sound.se("strike", 0.9), 250); }); pt(); }
   // ===== 画面の切り替え =====
-  //   home=タイトル menu=クイックレース settings=設定 hub=キャリア pause=中断 res=結果 ""=走っている
+  //   home=タイトル menu=クイックレース settings=設定 hub=ガレージとフリー大会 pause=中断 res=結果 ""=走っている
   const SC = ["home", "menu", "duo", "settings", "hub", "town", "pause", "res", "line", "book", "replay"]; let screen = "", back = "home";
   function show(n) {
     if (n === "settings") back = screen; const was = screen; screen = n; paused = !!n && n !== "replay"; for (const k of SC) $(k).hidden = k !== n; $("gear").hidden = !!n; $("p_msg").hidden = true; document.body.classList.toggle("inmenu", !!n && n !== "res" && n !== "pause" && n !== "replay"); G.input3.flush(); lastPad = null;
     if (n === "res") $("rp_go").hidden = !tape || !tape.n;
-    if (n === "home") { $("totown").textContent = G.town.has() ? "ストーリーの続き" : "ストーリーを始める"; $("tocar").textContent = G.career.has() ? "キャリアの続き" : "キャリアを始める"; begin("demo"); } else if (n === "menu" || n === "duo") { paint(); if (was !== "settings") again(); } else if (n === "settings") paint(); else if (n === "hub") { document.body.classList.remove("demo"); G.hub.open(); } else if (n === "town") { document.body.classList.remove("demo"); G.townUI.open(); if (screen !== "town") return; }
+    if (n === "home") { $("totown").textContent = G.town.has() ? "ストーリーの続き" : "ストーリーを始める"; begin("demo"); } else if (n === "menu" || n === "duo") { paint(); if (was !== "settings") again(); } else if (n === "settings") paint(); else if (n === "hub") { document.body.classList.remove("demo"); G.hub.open(); } else if (n === "town") { document.body.classList.remove("demo"); G.townUI.open(); if (screen !== "town") return; }
     G.raceSound.screen(n === "replay" ? "" : n, tr.def.venue, n === "replay" ? tape : race); if (!n) $("gl").focus(); else { const f = $(n).querySelector("[data-first]:not([hidden])") || $(n).querySelector("button:not([hidden])"); if (f && n !== "hub" && n !== "town") f.focus({ preventScroll: true }); $(n).scrollTop = 0; }
   }
   // レース前の「出場選手」。顔は、画面を出したあとに1つずつ作る（走りだす前に、表情ちがいも用意しておく）
