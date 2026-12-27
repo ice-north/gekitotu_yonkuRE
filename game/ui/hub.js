@@ -63,7 +63,7 @@
   }
   // ----- 調整 -----
   // ----- 増えていくガレージ -----
-  const stock = () => { const D = C.data, now = C.car().id; if (C.free) return { cars: [], n: 1, parts: [], cups: [] };      /* フリー大会では、作業場だけ。増えていくガレージはストーリーの楽しみ */ return { cars: D.cars.filter(c => c.id !== now).map(c => ({ id: c.id, color: c.color, parts: c.parts })), n: D.cars.length, parts: D.parts, cups: G.LEAGUES.map((L, l) => (l === 4 ? C.gold() : l === C.SIDE ? C.silver() : l === C.RULES ? C.chrome() : C.cleared(l)) ? L.rules ? "chrome" : L.side ? "silver" : "gold" : "") }; };
+  const stock = () => { const D = C.data, now = C.car().id; if (C.free) return { cars: [], n: 1, parts: [], cups: [] };      /* フリー大会では、作業場だけ。増えていくガレージはストーリーの楽しみ */ return { cars: D.cars.filter(c => c.id !== now).map(c => ({ id: c.id, color: c.color, parts: C.looks(c) })), n: D.cars.length, parts: D.parts, cups: G.LEAGUES.map((L, l) => (l === 4 ? C.gold() : l === C.SIDE ? C.silver() : l === C.RULES ? C.chrome() : C.cleared(l)) ? L.rules ? "chrome" : L.side ? "silver" : "gold" : "") }; };
   let eye = null, fresh = "";      // eye＝見わたしていて、触れたマシン
   function room() {
     const D = C.data, n = D.cars.length, r = G.garageRank(n), nx = G.GARAGE_RANKS[r + 1], S = stock(), cup = S.cups.filter(Boolean).length, id = eye == null ? C.car().id : eye;
@@ -89,7 +89,7 @@
   function colors() { const c = C.car(); $("body").innerHTML = `<div class="pal">${P.COL.concat(C.gold() ? [G.GOLD] : [], C.silver() ? [G.SILVER] : [], C.chrome() ? [G.CHROME] : [], G.town.paints().map(q => q[1])).map(k => btn("col", k, "", k === c.color ? "on" : "", `aria-label="${k === G.GOLD ? "金の車体色" : k === G.SILVER ? "銀の車体色" : k === G.CHROME ? "黒いメッキの車体色" : k ? "色 " + k : "実車の色"}" style="background:${k === G.GOLD ? "linear-gradient(135deg,#8a5a10,#ffe9a0 45%,#d8a21c 60%,#7a4c0c)" : k === G.SILVER ? "linear-gradient(135deg,#6a727c,#ffffff 45%,#c2c9d1 60%,#58606a)" : k === G.CHROME ? "linear-gradient(135deg,#14161b,#9aa2b0 45%,#3a3f49 60%,#0c0d10)" : k || "linear-gradient(135deg,#d33,#eee 50%,#36c)"}"`)).join("")}</div><p class="say">左上は実車の色です。色はいつでもタダで替えられます。</p>`; $("foot").innerHTML = toRace(); }
 
   // ガレージに出す姿：部品を選んでいる間は、付ける前でも、付けた姿を見せる
-  const look = () => { const o = Object.assign({}, C.car().parts); if ((tab === "part" || tab === "shop" && aisle !== "car") && pick != null) { const s = G.SLOTS[slot].id; if (pick) o[s] = pick; else delete o[s]; } return o; };
+  const look = () => { const o = C.looks(); if ((tab === "part" || tab === "shop" && aisle !== "car") && pick != null) { const s = G.SLOTS[slot].id; if (pick) o[s] = pick; else delete o[s]; } return o; };
   const soul = (id) => `<i class="gd">○ ${G.CAR_SOUL[id].good}</i><i class="bd">× ${G.CAR_SOUL[id].bad}</i>`;
   // 26台の平均と比べて、目立つ能力の札（上から2つと、いちばん低いもの）
   const carChips = (id) => { const A = carChips.a = carChips.a || G.CARS.map((_, i) => G.statsOf(G.specOf(i))), d = A[id].map((v, k) => v - A.reduce((s, q) => s + q[k], 0) / A.length), o = d.map((v, k) => [v, k]).sort((a, b) => b[0] - a[0]), keep = new Set([o[0][1], o[1][1], o[7][1]]); return G.statChips(d.map((v, k) => keep.has(k) && Math.abs(v) > 3 ? v : 0)); };
