@@ -6,6 +6,7 @@
     garden: { jp: "みどり公園", s: "公園", venue: "garden", x: -13, z: 1 }, gym: { jp: "町の体育館", s: "体育館", venue: "gym", x: 0, z: -3 }, beach: { jp: "夕なぎ海岸", s: "海岸", venue: "beach", x: 12, z: 11 }, snow: { jp: "雪の広場", s: "雪の広場", venue: "snow", x: -17, z: -10 },
     room: { jp: "モモの家", s: "モモの家", venue: "room", x: -11, z: 9 }, site: { jp: "丘の工事現場", s: "工事現場", venue: "site", x: 14, z: -10.5 }, roof: { jp: "駅前ビルの屋上", s: "屋上", venue: "roof", x: 8, z: -3 }, festival: { jp: "お祭り神社", s: "神社", venue: "festival", x: -8, z: -5 },
     mountain: { jp: "見はらし山", s: "山", venue: "mountain", x: -4, z: -12 }, stadium: { jp: "町営スタジアム", s: "スタジアム", venue: "stadium", x: 17, z: -4 },
+    station: { jp: "町の駅", s: "駅", x: -19, z: 4.1 },
   };
   G.TOWN_SLOT = ["朝", "昼", "夕方"]; G.TOWN_DOW = ["月", "火", "水", "木", "金", "土", "日"];
   G.TOWN_LV = [1, 6, 14, 26, 40];                 // なかよし度が、この数に届くと1段上がる

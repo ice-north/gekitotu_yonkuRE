@@ -268,6 +268,25 @@
     ],
     crates: [{ at: 0.7, n: 4 }, { at: 6.2, n: 3 }, { at: 11.2, n: 3 }, { at: 16.4, n: 4 }], props: [{ at: 3.4, n: 5, gap: 3, lat: -0.82, kind: "can" }, { at: 15.6, n: 5, gap: 3, lat: 0.8, kind: "can" }],
     features: [{ type: "table", at: 1.3, up: 5, flat: 4, down: 6.6, h: 1.6 }, { type: "surf", at: 4.6, len: 124, to: "wood" }, { type: "pad", at: 5.3, len: 3, l0: -0.4, l1: 0.4 }, { type: "bumps", at: 14.1, len: 14, h: 0.13, wave: 2.4 }, { type: "kicker", at: 16.15, up: 4.6, h: 1.1 }],
+  }, {
+    // 港町（隣町）のコース。sea＝岸壁の線
+    id: "pier1", start: 20, name: "コンテナめいろ", tip: "直角カーブが12。鉄板の直線で飛ばし、早めのブレーキで曲がる", venue: "pier", sea: -58, laps: 3, surf: "concrete", edge: "concrete", runoff: 1.5, scale: 1.25, bank: 0,
+    pts: [
+      [-34, 44, 0, 10], [0, 44, 0, 10], [27, 44, 0, 10], [53.5, 44, 0, 9.8], [62, 35.5, 0, 9.6], [62, 22.5, 0, 9.6], [53.5, 14, 0, 9.6], [28.5, 14, 0, 9.6], [20, 5.5, 0, 9.6], [20, -5.5, 0, 9.6], [28.5, -14, 0, 9.6], [53.5, -14, 0, 9.6],
+      [62, -22.5, 0, 9.6], [62, -35.5, 0, 9.6], [53.5, -44, 0, 9.8], [24, -44, 0, 10], [-5.5, -44, 0, 9.8], [-14, -35.5, 0, 9.6], [-14, -17, 0, 9.6], [-14, 1.5, 0, 9.6], [-22.5, 10, 0, 9.6], [-29.5, 10, 0, 9.6], [-38, 1.5, 0, 9.6], [-38, -17, 0, 9.6],
+      [-38, -35.5, 0, 9.6], [-46.5, -44, 0, 9.6], [-53.5, -44, 0, 9.6], [-62, -35.5, 0, 9.6], [-62, -12, 0, 9.8], [-62, 12, 0, 9.8], [-62, 35.5, 0, 9.8], [-53.5, 44, 0, 10],
+    ],
+    crates: [{ at: 1.7, n: 4 }, { at: 7.4, n: 3 }, { at: 14.5, n: 4 }, { at: 22.6, n: 3 }, { at: 28.4, n: 4 }], props: [{ at: 11.4, n: 5, gap: 3, lat: -0.82, kind: "can" }, { at: 23.2, n: 5, gap: 3, lat: 0.8, kind: "carton" }],
+    features: [{ type: "surf", at: 1.5, len: 52, to: "steel" }, { type: "surf", at: 14.3, len: 48, to: "steel" }, { type: "surf", at: 27.4, len: 58, to: "steel" }, { type: "table", at: 15.1, up: 5, flat: 5, down: 7, h: 1.5 }, { type: "pad", at: 27.6, len: 3, l0: -0.4, l1: 0.4 }, { type: "bumps", at: 18.1, len: 14, h: 0.12, wave: 2.4 }, { type: "kicker", at: 28.7, up: 4.6, h: 1.0 }],
+  }, {
+    id: "pier2", start: 20, name: "クレーンまたぎ", tip: "コンテナを積んだ橋で、下の道をまたぐ。岸壁の長い直線は、横風に注意", venue: "pier", sea: -65, laps: 3, surf: "concrete", edge: "concrete", runoff: 1.5, scale: 1.06, bank: 0,
+    pts: [
+      [-42, 46, 0, 10], [-10, 46, 0, 10], [21.5, 46, 0.8, 9.8], [30, 37.5, 1.8, 9.6], [30, 26, 3.4, 9.6], [30, 13, 4.6, 9.6], [30, -3.5, 5, 9.6], [21.5, -12, 5, 9.6], [5, -12, 5, 9.6], [-11.5, -12, 4.8, 9.6], [-20, -20.5, 4, 9.6], [-20, -30, 2.2, 9.6], [-20, -39.5, 0.6, 9.6],
+      [-11.5, -48, 0, 9.8], [14, -48, 0, 10], [39, -48, 0, 10], [63.5, -48, 0, 9.8], [72, -39.5, 0, 9.6], [72, -16, 0, 9.6], [72, 7.5, 0, 9.6], [63.5, 16, 0, 9.6], [30, 16, 0, 9.6], [-4, 16, 0, 9.6], [-37.5, 16, 0, 9.6], [-46, 7.5, 0, 9.6], [-46, -16, 0, 9.6],
+      [-46, -39.5, 0, 9.6], [-54.5, -48, 0, 9.6], [-61.5, -48, 0, 9.6], [-70, -39.5, 0, 9.6], [-70, -14, 0, 9.8], [-70, 12, 0, 9.8], [-70, 37.5, 0, 9.8], [-61.5, 46, 0, 10],
+    ],
+    crates: [{ at: 0.9, n: 4 }, { at: 8.1, n: 3 }, { at: 14.1, n: 4 }, { at: 22.2, n: 3 }, { at: 30.4, n: 4 }], props: [{ at: 18.2, n: 5, gap: 3, lat: 0.82, kind: "can" }, { at: 25.2, n: 5, gap: 3, lat: -0.8, kind: "carton" }],
+    features: [{ type: "surf", at: 3.4, len: 96, to: "steel" }, { type: "surf", at: 13.6, len: 48, to: "steel" }, { type: "wind", at: 13.6, len: 48, x: 0, z: 7 }, { type: "pad", at: 13.7, len: 3, l0: -0.4, l1: 0.4 }, { type: "table", at: 22.2, up: 5, flat: 5, down: 7, h: 1.6 }, { type: "bumps", at: 25.3, len: 14, h: 0.12, wave: 2.4 }, { type: "kicker", at: 30.7, up: 4.6, h: 1.0 }],
   }];
   // 左右（x）か上下（z）に反転したコース。走る向きと曲がる向きが変わるので、左右の指定も入れ替える
   G.mirrorCourse = function (d, axis) {
@@ -286,7 +305,7 @@
   // 記録をしまう名前：起伏を変えたコースは、前の記録と分ける
   G.recId = (d) => d.ver || d.wx === "rain" ? d.id + "#" + (d.ver || 1) + (d.wx === "rain" ? "w" : "") : d.id;
   G.WX_JP = { rain: "雨", fog: "霧", snow: "ふぶき" }; G.TM_JP = { day: "昼", dusk: "夕方", night: "夜" };
-  G.VENUE_TIME = { base: "day", garden: "day", gym: "night", beach: "dusk", snow: "day", room: "day", site: "dusk", roof: "night", festival: "night", mountain: "day", stadium: "dusk" }; G.INDOOR = { gym: 1, room: 1 };
+  G.VENUE_TIME = { base: "day", pier: "day", garden: "day", gym: "night", beach: "dusk", snow: "day", room: "day", site: "dusk", roof: "night", festival: "night", mountain: "day", stadium: "dusk" }; G.INDOOR = { gym: 1, room: 1 };
   const skies = {}; G.withSky = function (d, wx, tm) {
     if (G.INDOOR[d.venue] || !G.WX_JP[wx]) wx = ""; if (tm === G.VENUE_TIME[d.venue] || !G.TM_JP[tm]) tm = ""; if (!wx && !tm) return d; if (d.venue === "snow" && wx === "rain") wx = "snow";
     const full = d.id + (wx ? "~" + wx : "") + (tm ? "~" + tm : ""); if (skies[full]) return skies[full]; const o = Object.assign({}, d, { full, base: d.base || d.id, wx, tm, name: d.name + "（" + [G.WX_JP[wx], G.TM_JP[tm]].filter(Boolean).join("・") + "）" });
@@ -300,7 +319,7 @@
     return skies[full] = o;
   };
   // 操縦台カメラの場所 [x, 高さ, z]。コースの9割以上が、木や建物に隠れずに見える所を選んである（コースや飾りを変えたら選び直す）
-  G.STAND = { garden1: [20, 32, 64], garden2: [-3, 54, 72], gym1: [-26, 32, 90], gym2: [-2, 42, 73], beach1: [-3, 32, 88], beach2: [-3, 32, 74], snow1: [5, 32, 65], snow2: [15, 42, 64], room1: [-13, 32, 72], room2: [5, 32, 75], site1: [-23, 42, 74], site2: [-3, 32, 75], roof1: [-9, 42, 72], roof2: [4, 42, 66], fest1: [-33, 42, 69], fest2: [-6, 44, 64], hill1: [-2, 42, 91], river1: [9, 32, 67], oval1: [0, 32, 94], oval2: [22, 42, 57] };
+  G.STAND = { garden1: [20, 32, 64], garden2: [-3, 54, 72], gym1: [-26, 32, 90], gym2: [-2, 42, 73], beach1: [-3, 32, 88], beach2: [-3, 32, 74], snow1: [5, 32, 65], snow2: [15, 42, 64], room1: [-13, 32, 72], room2: [5, 32, 75], site1: [-23, 42, 74], site2: [-3, 32, 75], roof1: [-9, 42, 72], roof2: [4, 42, 66], fest1: [-33, 42, 69], fest2: [-6, 44, 64], hill1: [-2, 42, 91], river1: [9, 32, 67], oval1: [0, 32, 94], oval2: [22, 42, 57], pier1: [-52, 70, 74], pier2: [-50, 70, 67] };
   G.courseOf = (id, rev) => { const [a, ...m] = String(id).split("~"), b = a.replace(/_r$/, ""), d = G.COURSES3D.find(c => c.id === b) || G.HIDDEN3D.find(c => c.id === b) || G.COURSES3D[0], e = rev || b !== a ? G.reverseCourse(d) : d; return m.length ? G.withSky(e, m.includes("snow") ? "rain" : m.find(x => G.WX_JP[x]), m.find(x => G.TM_JP[x])) : e; };
   // ぬれた路面・吹雪の路面：いつもの路面に掛ける [最高速, 加速, 曲がる力]。砂はしまって走りやすくなる
   const WET = { dirt: [0.96, 0.93, 0.87], mud: [0.95, 0.94, 0.92], grass: [0.96, 0.92, 0.86], sand: [1.05, 1.06, 1.08], asphalt: [0.99, 0.94, 0.86], concrete: [0.99, 0.94, 0.86], stone: [0.985, 0.92, 0.82], steel: [0.985, 0.88, 0.76], wood: [0.985, 0.9, 0.78] }, BLIZ = { snow: [0.965, 0.94, 0.94], deep: [0.95, 0.93, 0.95], ice: [1, 1.05, 1.1] };

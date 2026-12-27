@@ -385,7 +385,7 @@
   }
   // 選手名鑑：世代ごとに並べ、選んだ人の紹介を上に出す
   let bookN = 0, bookId = "momo"; function book() {
-    const n = ++bookN, l = Object.values(G.DRIVERS).filter(d => !d.away).sort((a, b) => a.age - b.age);
+    const n = ++bookN, l = Object.values(G.DRIVERS).filter(d => !d.away && !d.port).sort((a, b) => a.age - b.age);
     $("bl").innerHTML = Object.keys(G.GENS).map(g => `<h2>${G.GENS[g]}</h2><ul>${l.filter(d => (G.GENS[d.gen] ? d.gen : "adult") === g).map(d => `<li><button data-d="${d.id}"><img data-f="@${d.id}" alt=""><b>${d.jp}</b></button></li>`).join("")}</ul>`).join(""); page(bookId);
     const jobs = [...$("bl").querySelectorAll("img")], go = () => { const e = jobs.shift(); if (!e || n !== bookN || screen !== "book") return; e.src = icon(e.dataset.f); setTimeout(go, 0); }; setTimeout(go, 60);
   }
@@ -426,7 +426,7 @@
     for (const [b, k] of [["tbrk", "brk"], ["tbst", "boost"]]) { $(b).addEventListener("pointerdown", e => { tc[k] = 1; $(b).setPointerCapture(e.pointerId); }); for (const n of ["pointerup", "pointercancel"]) $(b).addEventListener(n, () => { tc[k] = 0; }); } $("ttck").addEventListener("pointerdown", () => { G.input3.once.tackle = true; }); $("titm").addEventListener("pointerdown", () => { G.input3.once.item = true; }); }
 
   // ===== 起動 =====
-  const garage = G.makeGarage(R, pmrem); let townMap = null; const townGet = () => townMap || (townMap = G.makeTownMap(R, pmrem));
+  const garage = G.makeGarage(R, pmrem); let townMap = null, portMap = null; const townGet = () => G.town.data && G.town.data.port.in ? portMap || (portMap = G.makeTownMap(R, pmrem, G.PORT_MAP)) : townMap || (townMap = G.makeTownMap(R, pmrem));      // いる町の地図
   begin("race"); setQuality(cfg.quality === "auto" ? "high" : cfg.quality); paint();
   let lastT = 0, fpsT = 0, fpsN = 0, slow = 0;
   function loop(t) {
@@ -435,7 +435,7 @@
     if (I.pressed("Escape") || I.padPressed(9)) { goBack(); } fpsT += dt; fpsN++;
     if (fpsT > 1) { const f = fpsN / fpsT; $("fps").textContent = Math.round(f) + " コマ/秒・画質" + { high: "高", mid: "中", low: "低" }[lvName]; fpsT = fpsN = 0; if (!paused && cfg.quality === "auto" && document.hasFocus()) { slow = f < 48 ? slow + 1 : 0; if (slow >= 3 && lvName !== "low") { slow = 0; setQuality(lvName === "high" ? "mid" : "low"); } } }
     if (screen) padMenu(dt);
-    if (screen === "hub") { garage.update(dt, OW, OH); paintTo(garage.scene, garage.cam); return; } if (screen === "town") { G.townUI.update(dt, OW, OH); paintTo(townMap.scene, townMap.cam); return; }
+    if (screen === "hub") { garage.update(dt, OW, OH); paintTo(garage.scene, garage.cam); return; } if (screen === "town") { G.townUI.update(dt, OW, OH); paintTo(townGet().scene, townGet().cam); return; }
     if (job.demo) { acc = Math.min(acc + dt, 0.1); while (acc >= 2 * DT) { acc -= 2 * DT; sim({ steer: 0, thr: 1, brk: 0 }); } draw(1, dt); if (race.t > 40) begin("demo"); return; }
     if (screen === "replay") return rpStep(dt);
     if (paused) return;
@@ -444,7 +444,7 @@
     const inp = I.read(dt, cfg.auto); if (freeze > 0) freeze -= dt; else { acc += dt; let first = true; while (acc >= 2 * DT) { acc -= 2 * DT; sim(Object.assign({}, inp, { tackle: first && I.once.tackle, item: first && I.once.item })); if (first) I.once.tackle = I.once.item = false; first = false; } } draw(Math.min(1, acc / (2 * DT)), dt);
   }
   if (!SHOT) { show("home"); draw(1, 0); requestAnimationFrame(loop); } else { show(""); }
-  G.play = { icon: G.makePartIcons(R, pmrem), run, show, fmt, shape2, garage, get map() { return townGet(); }, screen: () => screen, redraw() { if (SHOT && screen === "town") { G.townUI.update(0.016, OW, OH); paintTo(townMap.scene, townMap.cam); } else if (SHOT) { garage.update(0.016, OW, OH); paintTo(garage.scene, garage.cam); } }, seed: () => seedN++, COL };
+  G.play = { icon: G.makePartIcons(R, pmrem), run, show, fmt, shape2, garage, get map() { return townGet(); }, screen: () => screen, redraw() { if (SHOT && screen === "town") { G.townUI.update(0.016, OW, OH); paintTo(townGet().scene, townGet().cam); } else if (SHOT) { garage.update(0.016, OW, OH); paintTo(garage.scene, garage.cam); } }, seed: () => seedN++, COL };
   // 確認用：時間を手で進める
   G.dev = { show, start, job: () => job, screen: () => screen, garage, views: () => views, me: () => me, race: () => race, get tr() { return tr; }, get world() { return world; }, scene, load, cam, cfg, begin, setQuality, results, lens: () => drip, watch, unwatch, rp: () => RP, rpStep, seek, tape: () => tape, R, post, run(n, f) { for (let i = 0; i < n; i++) { const a = f ? f(me, i) : null, A = a || Object.assign(G.autoDrive(me, tr, 0.98), {}); if (!a && me.battery > 40 && A.tight < 0.03) A.boost = true; sim(A); race.cars.forEach((c, k) => views[k].update(c, 1, 1 / 60)); rv.update(1 / 60, views); if (chore) jobV.update(1 / 60, me); fx.update(1 / 60); camera(1 / 60); world.fade(view.root.position, 1 / 60); if (!duo) hud(1 / 60); } }, draw: () => draw(1, 0), wx: (d) => wsky.tick(d, time, focus, race, me, cue) };
 })(window.GAME);

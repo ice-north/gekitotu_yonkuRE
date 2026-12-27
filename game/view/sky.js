@@ -28,7 +28,7 @@
       V.tone = (c, x, z) => { let k = 0; for (const q of L) { const dx = q[0] - x, dz = q[1] - z, d = dx * dx + dz * dz; if (d < 420) k += Math.exp(-d / 62); } k = Math.min(1.25, k); c.r *= 0.72 + k * 2.3; c.g *= 0.74 + k * 1.65; c.b *= 0.86 + k * 0.8; };
     }
     // 海の色：夜は暗く、雨と霧の日は灰色
-    if (venue === "beach" || venue === "festival") V.seaCol = now === "night" ? [".035, .1, .2", ".012, .035, .1", ".6, .6, .55", ".3, .38, .5", ".25"] : wx === "rain" || wx === "fog" ? [".2, .3, .33", ".12, .19, .23", ".25, .28, .3", ".62, .66, .68"] : now === "day" ? [".1, .46, .5", ".03, .2, .36", ".9, .95, 1."] : null;
+    if (venue === "beach" || venue === "festival" || venue === "pier") V.seaCol = now === "night" ? [".035, .1, .2", ".012, .035, .1", ".6, .6, .55", ".3, .38, .5", ".25"] : wx === "rain" || wx === "fog" ? [".2, .3, .33", ".12, .19, .23", ".25, .28, .3", ".62, .66, .68"] : now === "day" ? [".1, .46, .5", ".03, .2, .36", ".9, .95, 1."] : null;
     // 海辺の舗装は夕日に合わせて青くしてあるので、ほかの光では灰色へもどす
     if (venue === "beach" && (tm || wx === "rain")) { const t0 = V.tone; V.tone = (c, x, z) => { if (c.b > c.r * 1.2) { const m = (c.r + c.g + c.b) / 3; const w = V.sunI < 1.6 ? 0.8 : 1; c.r += (m * 1.06 - c.r) * 0.95; c.g += (m - c.g) * 0.95; c.b += (m * w - c.b) * 0.95; } if (t0) t0(c, x, z); }; }
     return V;
