@@ -10,6 +10,7 @@
     const U = {
       // ----- 場所の板に足すもの -----
       card(sel) {
+        if (D().nat.in) return "";
         const q = T.shine(); let h = q && q.place === sel ? `<section class="race shine"><h3>何か、光っている！</h3>${btn("pick", "", "ひろう", "go", "data-first")}</section>` : ""; const S = T.stalls();
         h += U.swapCard(sel); const mp = T.maps().filter(R => !!G.PORT[R.dig[0]] === D().port.in); if (mp.length && !["station", "home", "shop", "candy", "cafe", "room", "eki", "yu"].includes(sel)) h += `<section class="race dig"><h3>宝の地図<small>${mp.length}枚</small></h3><p class="lead">${mp.map(R => `「${R.hint}」`).join("<br>")}</p>${btn("dig", sel, T.canDig() ? "ここを掘ってみる" : "手がいたい。次の時間に、また掘ろう", "", T.canDig() ? "" : "disabled")}${btn("sheet", "box", "地図を見る")}</section>`; if (D().port.in) return h;
         if (S === sel) h += `<section class="race stall"><h3>お祭りの出店<small>1回 ${yen(G.STALL_COST)}</small></h3><ul class="toys">${Object.entries(G.TOWN_STALL).map(([k, s]) => { const n = T.left(k); return `<li>${pic(s.prize)}<div><b>${s.jp}</b><small>${D().deco[s.prize] ? "景品：おもちゃ" : `3回とも成功で「${G.DECO[s.prize].jp}」`}</small></div>${btn("stall", k, n ? `遊ぶ<small>あと${n}回</small>` : "またね", "", n && !cant(G.STALL_COST) ? "" : "disabled")}</li>`; }).join("")}</ul></section>`;

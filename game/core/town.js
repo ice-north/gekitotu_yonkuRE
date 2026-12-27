@@ -11,11 +11,17 @@
   function clean(q) {
     if (!q || q.v !== 1) return null; const f = {}, talk = {}, pts = {}, L = (l, ok) => (Array.isArray(l) ? l : []).filter((x, i, a) => ok(x) && a.indexOf(x) === i), who = (x) => WHO.includes(x), any = (x) => ALL.includes(x);
     for (const k of ALL) { const a = int(q.f && q.f[k], 0, 99, 0), b = int(q.talk && q.talk[k], -1, 1e6, -1), c = int(q.pts && q.pts[k], 0, 999, 0); if (a) f[k] = a; if (b >= 0) talk[k] = b; if (c) pts[k] = c; }
-    return { v: 1, seed: int(q.seed, 1, 1e9, 1), day: int(q.day, 0, 1e5, 0), slot: int(q.slot, 0, 2, 0), rank: int(q.rank, 0, LAST, 0), slack: int(q.slack, 0, 10, 0), lost: int(q.lost, 0, 10, 0), f, talk, pts, gift: L(q.gift, any), paint: L(q.paint, any), cup: (Array.isArray(q.cup) ? q.cup : []).filter(x => x && Number.isInteger(x.d) && [0, 1, 2, 3].includes(x.m)).map(x => x.h ? { d: x.d, m: 0, h: 1 } : { d: x.d, m: x.m }).slice(-60), champ: !!q.champ, job: any(q.job) ? q.job : "", story: L(q.story, x => !!G.TOWN_STORY[x]), sea: L(q.sea, x => !!G.TOWN_SEASON[x]), away: Object.keys(G.TOWN_AWAY).reduce((o, k) => { const n = int(q.away && q.away[k], 0, 999, 0); if (n) o[k] = n; return o; }, {}), ...play(q), port: port(q), ev: ((e) => e && Number.isInteger(e.d) && ["season", "race", "story", "flash"].includes(e.kind) && EVID[e.kind](String(e.id)) ? { d: e.d, kind: e.kind, id: String(e.id), done: !!e.done, pal: who(e.pal) ? e.pal : "", mate: who(e.mate) ? e.mate : "" } : null)(q.ev), heat: ((h) => h && Number.isInteger(h.d) && Array.isArray(h.who) && h.who.length === (h.ok ? 2 : 3) && h.who.every(who) ? { d: h.d, ok: !!h.ok, pl: int(h.pl, 0, 5, 0), who: h.who } : null)(q.heat) };
+    return { v: 1, seed: int(q.seed, 1, 1e9, 1), day: int(q.day, 0, 1e5, 0), slot: int(q.slot, 0, 2, 0), rank: int(q.rank, 0, LAST, 0), slack: int(q.slack, 0, 10, 0), lost: int(q.lost, 0, 10, 0), f, talk, pts, gift: L(q.gift, any), paint: L(q.paint, any), cup: (Array.isArray(q.cup) ? q.cup : []).filter(x => x && Number.isInteger(x.d) && [0, 1, 2, 3].includes(x.m)).map(x => x.h ? { d: x.d, m: 0, h: 1 } : { d: x.d, m: x.m }).slice(-60), champ: !!q.champ, job: any(q.job) ? q.job : "", story: L(q.story, x => !!G.TOWN_STORY[x]), sea: L(q.sea, x => !!G.TOWN_SEASON[x]), away: Object.keys(G.TOWN_AWAY).reduce((o, k) => { const n = int(q.away && q.away[k], 0, 999, 0); if (n) o[k] = n; return o; }, {}), ...play(q), port: port(q), nat: nat(q), ev: ((e) => e && Number.isInteger(e.d) && ["season", "race", "story", "flash"].includes(e.kind) && EVID[e.kind](String(e.id)) ? { d: e.d, kind: e.kind, id: String(e.id), done: !!e.done, pal: who(e.pal) ? e.pal : "", mate: who(e.mate) ? e.mate : "" } : null)(q.ev), heat: ((h) => h && Number.isInteger(h.d) && Array.isArray(h.who) && h.who.length === (h.ok ? 2 : 3) && h.who.every(who) ? { d: h.d, ok: !!h.ok, pl: int(h.pl, 0, 5, 0), who: h.who } : null)(q.heat) };
   }
   // 港町。open＝切符を持っている in＝いま港町にいる n＝行った回数 w＝港町で1位になった回数 sl＝負けが続いたときの手かげん
   // 切符ができる前の版で大会に優勝していた記録は、もう持っていることにする
   function port(q) { const p = q.port || {}, open = !!p.open || !!q.port === false && (Array.isArray(q.cup) ? q.cup : []).some(x => x && x.m === 3); return { open, in: open && !!p.in && q.slot > 0, n: int(p.n, 0, 1e5, 0), w: int(p.w, 0, 1e5, 0), sl: int(p.sl, 0, 10, 0) }; }
+  // 全国大会。in＝いま会場にいる out＝敗れて、もう出番がない pl＝前の組で何位だったか（0〜2） who＝いっしょに勝ち残った2人 log＝年ごとの結果（p＝決勝の順位0〜5、10 予選で敗退、11 準決勝で敗退、12 棄権）
+  const YEAR = 112, natDay = (y) => y * YEAR + G.NAT.day, natY = (d) => Math.max(0, Math.floor((d + YEAR - G.NAT.day - 1) / YEAR));      // natY＝その日から見て、次に開かれる（または、きょうの）大会が何年めか
+  function nat(q) {
+    const n = q.nat || {}, day = int(q.day, 0, 1e5, 0), s = int(q.slot, 0, 2, 0), log = (Array.isArray(n.log) ? n.log : []).filter((x, i, l) => x && Number.isInteger(x.y) && x.y >= 0 && [0, 1, 2, 3, 4, 5, 10, 11, 12].includes(x.p) && l.findIndex(z => z && z.y === x.y) === i).map(x => ({ y: x.y, p: x.p })).slice(-40), here = !!n.in && day === natDay(natY(day)), who = (Array.isArray(n.who) ? n.who : []).filter((k, i, l) => (G.NAT_REP[k] || G.NAT_PORT.includes(k)) && l.indexOf(k) === i).slice(0, 2), out = !!n.out || s > 0 && who.length < 2;
+    return { in: here, out: here && out, pl: int(n.pl, 0, 2, 0), who: here && !out ? who : [], sl: int(n.sl, 0, 10, 0), log };
+  }
   // swap＝交換の道の進みぐあい（0 まだ聞いていない 1〜 何人めが欲しがっているか 人数+1 地図を持っている 人数+2 掘り当てた） used＝交換に出したたからもの dug＝最後に掘った時
   // 小学生の遊びの記録。box＝たからもの mat＝材料 got＝最後にひろった時 base＝基地の段 deco＝飾りの数 toys・pocket＝おもちゃ gn・kn＝ガチャとくじを引いた数 bro＝お兄ちゃんに勝った数と最後の週 loan＝借りている部品
   function play(q) {
@@ -25,6 +31,7 @@
   }
   const PLv = (p) => !!G.TOWN[p].venue, MUL = [1, 1.4, 1.9, 2.5];
   const nearV = (p) => PLv(p) ? p : RACE.map(k => [Math.hypot(G.TOWN[k].x - G.TOWN[p].x, G.TOWN[k].z - G.TOWN[p].z), k]).sort((a, b) => a[0] - b[0])[0][1];      // いちばん近い会場
+  const NAT_ADD = [0.002, 0.003, 0.004], homeSpec = (S, h) => { if (h) { S.tyre = Object.assign({}, S.tyre); for (const n in h) S.tyre[n] = (S.tyre[n] || 1) * h[n]; } return S; };      // 全国大会の相手：回を追うごとの強さと、土地ごとに得意な路面
   const T = G.town = {
     KEY, RACE, WHO, PORTER, ALL, get data() { return D; }, clean,
     load() { const s = store(); try { D = s ? clean(JSON.parse(s.getItem(KEY))) : D; } catch (e) { D = null; } return D; },
@@ -35,18 +42,19 @@
     // ===== 日付 =====
     month: (d) => Math.floor((d == null ? D.day : d) / 28), week: (d) => Math.floor((d == null ? D.day : d) / 7) % 4, dow: (d) => (d == null ? D.day : d) % 7, sunday: (d) => T.dow(d) === 6, left: () => 6 - T.dow(),
     // 天気。大会の日は、昼の天気がそのまま大会の天気になる
-    sky(d, s) { d = d == null ? D.day : d; s = s == null ? D.slot : s; const r = rnd("sky", d), k = r(), j = r(); if (d < 2 || T.agenda(d) === "season") return ""; if (k < 0.2) return "rain"; if (k < 0.3) return j < 0.5 ? s < 2 ? "" : "rain" : s < 1 ? "rain" : ""; if (k < 0.38) return s === 0 ? "fog" : ""; return ""; },
+    sky(d, s) { d = d == null ? D.day : d; s = s == null ? D.slot : s; const r = rnd("sky", d), k = r(), j = r(); if (d < 2 || T.agenda(d) === "season" || d === natDay(natY(d))) return ""; if (k < 0.2) return "rain"; if (k < 0.3) return j < 0.5 ? s < 2 ? "" : "rain" : s < 1 ? "rain" : ""; if (k < 0.38) return s === 0 ? "fog" : ""; return ""; },
     // 時間を1つ進める。3つで次の日。月がかわると、大会の点を数え直す
-    pass(n) { const m = T.month(); for (let i = 0; i < (n || 1); i++) if (++D.slot > 2) { D.slot = 0; D.day++; D.port.in = false; } if (T.month() !== m) D.pts = {}; T.giveBack(); T.save(); },
+    pass(n) { const m = T.month(); for (let i = 0; i < (n || 1); i++) if (++D.slot > 2) { D.slot = 0; D.day++; D.port.in = false; T.natEnd(); } if (T.month() !== m) D.pts = {}; T.giveBack(); T.save(); },
     sleep() { T.pass(3 - D.slot); },
     // ===== コース =====
     // その会場の、きょうのコース。天気と時間を付けた名前にする
     course(p, d, s, other) {
+      if (p === "field") return T.natCourse(natY(d), s);
       const v = G.placeOf(p).venue, r = rnd("course", p, d), l = G.COURSES3D.concat(G.HIDDEN3D).filter(c => c.venue === v), c0 = one(l, r), c = other ? l[(l.indexOf(c0) + 1) % l.length] : c0, rev = (v === "base" ? D.base > 2 : d > 6) && r() < 0.35 ? "_r" : "", wx = T.sky(d, s), nt = G.VENUE_TIME[v], tm = G.INDOOR[v] ? "" : s < 2 ? "day" : nt === "night" ? "night" : "dusk";
       return c.id + rev + (wx && !G.INDOOR[v] ? "~" + (v === "snow" && wx === "rain" ? "snow" : wx) : "") + (tm && tm !== nt ? "~" + tm : "");
     },
     // 日曜の昼の大会：週ごとに会場がかわる
-    cupAt(d) { d = d - T.dow(d) + 6; const w = T.week(d), r = rnd("cup", T.month(d)), l = mix(RACE, r); return { d, w, place: l[w], final: w === 3, name: G.TOWN_CUP[w], course: T.course(l[w], d, 1) }; },
+    cupAt(d) { d = d - T.dow(d) + 6; const w = T.week(d), r = rnd("cup", T.month(d)), l = mix(RACE, r); return { d, w, place: l[w], final: w === 3, name: w === 1 && T.season(d) === 1 ? G.NAT.pick : G.TOWN_CUP[w], course: T.course(l[w], d, 1) }; },
     nextCup() { const d = D.day - T.dow() + 6; return T.cupAt(T.sunday() && (D.slot > 1 || D.slot === 1 && T.cupAt(d).final && !T.passed(d)) ? D.day + 1 : d); },
     // ----- 月末の「町の大会」：朝に予選（6台ずつ2組、3位まで）、昼に決勝 -----
     passed: (d) => !!(D.heat && D.heat.d === d && D.heat.ok),
@@ -72,9 +80,38 @@
       if (kind === "flash") id = one(Object.keys(G.TOWN_FLASH).filter(k => !(D.ev && D.ev.kind === "flash" && D.ev.id === k)), r); if (kind === "season") id = String(T.season()); if (kind === "race") id = T.special(D.day);
       const pal = WHO.filter(k => !G.DRIVERS[k].boss && D.f[k]).sort((a, b) => D.f[b] - D.f[a])[0] || ""; D.ev = { d: D.day, kind, id, done: false, pal, mate: "" }; T.save(); return D.ev;
     },
+    // ===== 全国大会「ゲキトツ杯」：年に1回、夏の月の3週めの日曜。朝 予選、昼 準決勝、夕方 決勝（中身は data/natData.js） =====
+    natDay, natY, year: (d) => Math.floor((d == null ? D.day : d) / YEAR),
+    // y年めの大会の代表になっているか：前の大会のあとの「町の大会」か、1週前の「町の代表決定戦」で優勝
+    rep(y) { const e = natDay(y == null ? natY(D.day) : y); return D.cup.some(c => c.m === 3 && c.d > e - YEAR && c.d < e && (c.d % 28 === 27 || c.d === e - 7)); },
+    natRes: (y) => D.nat.log.find(x => x.y === y) || null, natWon: () => D ? D.nat.log.filter(x => x.p === 0).length : 0,
+    // 代表に決まっていて、次の日曜が全国大会のとき、その日
+    natSoon() { const d = natDay(natY(D.day)); return !D.nat.in && T.rep() && !T.natRes(natY(D.day)) && d - D.day < 7 && (d > D.day || D.slot === 0) ? d : -1; },
+    // ガレージで、性能を見くらべるのに使うコース：次の大会
+    goal: () => D.nat.in ? T.natCourse(natY(D.day), D.slot) : T.natSoon() >= 0 ? T.natCourse(natY(D.day), 0) : T.nextCup().course,
+    // きょうが大会の日で、代表で、まだ出発していない朝
+    natGo: () => !D.nat.in && !D.port.in && D.slot === 0 && D.day === natDay(natY(D.day)) && !T.natRes(natY(D.day)) && T.rep(),
+    natCourse(y, s) { const l = G.NAT.courses, rev = Math.floor(y / l.length) % 2 ? "_r" : ""; return l[y % l.length] + rev + (s > 1 ? "~dusk" : ""); },
+    // その年の相手：a＝予選の5人 b＝準決勝で、別の組から来る3人 c＝決勝で、別の準決勝から来る3人（都の代表は、かならず決勝まで残る）
+    natCast(y) { const l = mix(Object.keys(G.NAT_REP).filter(k => !G.NAT_REP[k].king), rnd("nat", y)), P = G.NAT_PORT[y % G.NAT_PORT.length], K = Object.keys(G.NAT_REP).find(k => G.NAT_REP[k].king); return { a: l.slice(0, 5), b: [P, l[5], l[6]], c: [K, l[7], l[8]] }; },
+    natRide() { if (!T.natGo()) return false; Object.assign(D.nat, { in: true, out: false, pl: 0, who: [] }); T.save(); return true; },
+    // 会場を出る。まだ勝ち残っているのに帰ると、棄権。敗れたあとは、時間が進まずに町へもどる
+    natHome() { if (!D.nat.in) return; T.natEnd(); T.save(); },
+    natEnd() { const N = D.nat; if (!N.in) return; const y = natY(D.day - 1); if (!T.natRes(y)) N.log.push({ y, p: 12 }); Object.assign(N, { in: false, out: false, pl: 0, who: [] }); },
+    natNow(d, s) {
+      const y = natY(d), X = T.natCast(y), N = D.nat, at = { gate: [], pit: [], field: [], stand: [] }, races = {}, who = s === 0 ? X.a : [...N.who, ...(s === 1 ? X.b : X.c)], all = [...X.a, ...X.b, ...X.c];
+      const fans = G.NAT_FAN.concat(ALL.filter(k => T.lv(k) >= 3 && !G.NAT_FAN.includes(k) && !all.includes(k)).sort((a, b) => D.f[b] - D.f[a])).slice(0, 10); at.stand = fans;
+      if (!N.out) { at.field = who; races.field = { type: "race", place: "field", who, nat: s, name: `${G.NAT.jp} ${G.NAT.stage[s]}`, course: T.natCourse(y, s), grid: s ? [0, 2, 4][N.pl] : undefined }; at.pit = (s === 0 ? [...X.b, ...X.c] : s === 1 ? X.c : []); } else at.pit = all.slice(0, 6);
+      return { at, races, jobs: {}, cup: null, live: null, nat: { y, s, out: N.out } };
+    },
+    // 会場での会話。応援の人とは、1日1回なかよし度が上がる
+    natTalk(k) {
+      const X = G.NAT_REP[k], r = rnd("nattalk", k, D.day, D.slot), out = { who: k, lines: [], up: 0, gift: null, paint: false }; if (X) { out.lines = [X.meet[D.slot && !D.nat.out && D.nat.who.includes(k) || D.slot > 1 ? 1 : 0]]; return out; }
+      const n = T.lv(k), own = T.natCast(natY(D.day)).b[0] === k ? G.NAT_PORT_SAY[k] : G.NAT_CHEER_OWN[k]; if (D.talk[k] !== D.day) { D.talk[k] = D.day; T.like(k, 1); if (T.lv(k) > n) out.up = T.lv(k); T.save(); } if (D.nat.out && T.natCast(natY(D.day)).b[0] !== k) out.lines = [one(G.NAT_YELL.lose, r)]; else out.lines = [one(own || G.NAT_CHEER[G.DRIVERS[k].gen], r)]; return out;
+    },
     // いま起きているイベントの中身 { place, who（出る人）, crowd（見に来た人）, race, job }
     live(s) {
-      if (D.port.in) return null; const e = T.today(); if (!e || e.done || !e.kind) return null; const r = rnd("evx", D.day), d = D.day, folk = mix(WHO.filter(k => !G.DRIVERS[k].boss && k !== e.pal), r), near = nearV;
+      if (D.port.in || D.nat.in) return null; const e = T.today(); if (!e || e.done || !e.kind) return null; const r = rnd("evx", D.day), d = D.day, folk = mix(WHO.filter(k => !G.DRIVERS[k].boss && k !== e.pal), r), near = nearV;
       const make = (place, who, rule, course, crowd) => {
         const R = { type: rule === "last" || rule === "ko" ? rule : "race", place, who, course, ev: { kind: e.kind, id: e.id, rule }, to: near(place) }; const st = e.kind === "story";
         if (rule === "pair") { const free = st ? who.slice(2) : who, m = free.includes(e.mate) ? e.mate : free[0], o = who.filter(k => k !== m); R.mate = m; R.free = free; R.team = who.map(k => k === m ? 0 : 1 + (o.indexOf(k) >> 1)); } else if (rule === "wide") R.team = [0, 0, 1, 1, 1]; return { place, who, crowd: crowd || [], race: R };
@@ -92,7 +129,7 @@
     lv(k) { const v = D.f[k] || 0; let n = 0; while (n < 5 && v >= G.TOWN_LV[n]) n++; return n; },
     // だれがどこにいるか（場所 → 住人の並び）と、その時間のレース
     now(d, s) {
-      if (d == null && s == null && D.port.in) return T.portNow(D.day, D.slot);
+      if (d == null && s == null && D.nat.in) return T.natNow(D.day, D.slot); if (d == null && s == null && D.port.in) return T.portNow(D.day, D.slot);
       d = d == null ? D.day : d; s = s == null ? D.slot : s; const r = rnd("who", d, s), at = {}, idle = [], sun = T.sunday(d) && s < 2 ? T.cupAt(d) : null, cup = sun && (sun.final ? s === 0 || T.passed(d) : s === 1) ? sun : null, X = sun && sun.final ? T.groups(d) : null; for (const k in G.TOWN) at[k] = [];
       const B = cup || X ? null : T.bro(d, s), rb = rnd("den", d, s); for (const k of mix(WHO, r)) { let p = one(G.TOWNFOLK[k].at[s], r), go = r() < 0.5 || k === "tome" && p === "candy"; if (B && k === B.who) { at[B.place].unshift(k); continue; } if (D.base && s && G.TOWN_KID[k] && rb() < 0.35) { p = "base"; go = true; } if (go && at[p].length < 3) at[p].push(k); else idle.push(k); }
       const races = {}, near = (p) => { if (!idle.length) { const q = Object.keys(at).filter(k => k !== p && !races[k] && !(B && B.place === k) && at[k].length && !(cupLive && cupLive.place === k)).sort((a, b) => at[b].length - at[a].length)[0]; return [at[q].pop()]; } return idle.sort((a, b) => (G.TOWNFOLK[b].at.flat().includes(p) ? 1 : 0) - (G.TOWNFOLK[a].at.flat().includes(p) ? 1 : 0)); };      /* 手のあいている人がいなければ、ほかの場所から来てもらう */ let cupLive = null;
@@ -124,7 +161,7 @@
     },
     // ===== 港町 =====
     // 電車に乗る：切符と電車賃がいる。時間が1つ進む。夕方からは行けない。帰りはいつでも（夜になれば自動で）、時間は進まない
-    ride() { if (!D.port.open || D.port.in || D.slot > 1 || !T.spend(G.PORT_RAIL.fare)) return false; D.port.in = true; D.port.n++; T.pass(1); return true; }, goHome() { D.port.in = false; T.save(); },
+    ride() { if (!D.port.open || D.port.in || D.nat.in || D.slot > 1 || !T.spend(G.PORT_RAIL.fare)) return false; D.port.in = true; D.port.n++; T.pass(1); return true; }, goHome() { D.port.in = false; T.save(); },
     // 港町の、いまの時間のようす。レースは、埠頭・商店街・遊園地あとのどこか1か所に、港の4人と、町から来た1人。子どもの「よそ者か？ バトルだぜ！」と、仕事は、ほかの場所
     portNow(d, s) {
       const r = rnd("port", d, s), at = {}, races = {}, jobs = {}, kids = PORTER.filter(k => G.PORT_KID[k]), first = D.port.n < 2, k0 = first ? "umi" : r() < 0.7 ? one(kids, r) : ""; for (const k in G.PORT) at[k] = [];
@@ -162,7 +199,7 @@
     },
     // ===== たからもの：いまの時間に、町のどこかで光っている物 { place, id } か { place, mat } =====
     shine() {
-      if (D.port.in) return null; const k = D.day * 3 + D.slot, r = rnd("shine", k), wx = T.sky(), P = SPOT.filter(p => p !== "base"); if (!k || D.got === k || k !== 1 && r() > 0.55) return null; if (k > 1 && D.base < G.TOWN_BASE.length - 1 && r() < 0.45) return { place: one(P, r), mat: one(G.TOWN_STUFF, r) };
+      if (D.port.in || D.nat.in) return null; const k = D.day * 3 + D.slot, r = rnd("shine", k), wx = T.sky(), P = SPOT.filter(p => p !== "base"); if (!k || D.got === k || k !== 1 && r() > 0.55) return null; if (k > 1 && D.base < G.TOWN_BASE.length - 1 && r() < 0.45) return { place: one(P, r), mat: one(G.TOWN_STUFF, r) };
       const need = G.TOWN_SWAP.filter(R => D.swap[R.id] === 1 && !T.hold(R.step[0][1])).map(R => G.TOWN_BOX[R.step[0][1]]).filter(b => !b.s || b.s.includes(D.slot)), rn = rnd("want", k); if (need.length && rn() < 0.45) { const b = one(need, rn); return { place: one(b.at, rn), id: b.id }; }      // だれかに頼まれている物は、見つかりやすい
       const l = Object.values(G.TOWN_BOX).filter(b => (!b.sea || b.sea.includes(T.season())) && (!b.s || b.s.includes(D.slot)) && (!b.wx || b.wx === wx)), n = l.filter(b => !D.box[b.id]), rare = n.filter(b => b.wx || b.sea || b.s), b = one(rare.length && r() < 0.5 ? rare : n.length && r() < 0.85 ? n : l, r); return { place: one(b.at, r), id: b.id };
     },
@@ -189,7 +226,7 @@
     kuji() { if (!T.spend(G.CANDY.kuji)) return null; const r = rnd("kuji", D.kn++), x = r(), o = { again: x >= 0.38 && x < 0.52 }; if (x < 0.06) { o.deco = one(T.lack().length ? T.lack() : ["crown"], r); T.deco(o.deco); } else if (x < 0.38) { o.toy = one(Object.keys(G.TOYS), r); T.toy(o.toy); } else if (o.again) { C.data.money += G.CANDY.kuji; C.save(); } T.save(); return o; },
     toy(id) { D.toys[id] = Math.min(99, (D.toys[id] || 0) + 1); if (!D.pocket) D.pocket = id; }, buyToy(id) { if (!G.TOYS[id] || !T.spend(G.CANDY.toy)) return false; T.toy(id); T.save(); return true; }, pack(id) { D.pocket = D.toys[id] ? id : ""; T.save(); },
     // ===== 祭りの出店：季節の行事の日の、昼と夕方 =====
-    stalls() { return !D.port.in && T.agenda(D.day) === "season" && D.slot ? T.evPlace(D.day, "season") : null; }, left: (k) => G.STALL_MAX - (D.stall && D.stall.d === D.day && D.stall.n[k] || 0),
+    stalls() { return !D.port.in && !D.nat.in && T.agenda(D.day) === "season" && D.slot ? T.evPlace(D.day, "season") : null; }, left: (k) => G.STALL_MAX - (D.stall && D.stall.d === D.day && D.stall.n[k] || 0),
     stallIn(k) { if (!T.stalls() || T.left(k) < 1 || !T.spend(G.STALL_COST)) return false; if (!D.stall || D.stall.d !== D.day) D.stall = { d: D.day, n: {} }; D.stall.n[k] = (D.stall.n[k] || 0) + 1; T.save(); return true; },
     stallEnd(k, hits) { const S = G.TOWN_STALL[k], o = { hits }; if (hits > 2 && !D.deco[S.prize]) { o.deco = S.prize; T.deco(o.deco); } else if (hits > 1) { const r = rnd("stall", k, D.day, D.stall.n[k]); o.toy = one(Object.keys(G.TOYS), r); T.toy(o.toy); if (hits > 2) T.toy(o.toy); o.n = hits > 2 ? 2 : 1; } T.save(); return o; },
     // ===== 近所のお兄ちゃん：週に1日、昼と夕方。イベントや大会のない日に来る =====
@@ -203,13 +240,13 @@
     // 次の大会のヒント：コースの路面と天気から
     hint() { const c = T.nextCup(), d = G.courseOf(c.course), k = d.wx === "rain" ? "wet" : /snow|ice|deep/.test(d.surf) ? "snow" : /dirt|mud|grass|sand/.test(d.surf) ? "loose" : "hard", H = G.TOWN_HINT[k]; return `${c.name}は、${G.TOWN[c.place].jp}だよね。${H[1]}なら「${G.part(H[0]).jp}」が合うと思う`; },
     // 塗装：親友になった人の色
-    hue: (k) => { const F = G.DRIVERS[k].face, a = G.RIVALS[k] ? G.RIVALS[k].color : F.shirt, c = /^#(f[0-9a-f]){3}$|^#ffffff$/i.test(a) ? F.ac : a; return /^#[0-9a-f]{6}$/i.test(c) ? c : F.hair; }, paints: () => D ? D.paint.map(k => [k, T.hue(k)]).concat(D.sea.map(i => ["#" + i, G.TOWN_SEASON[i].hue]), T.boxed() ? [["box", G.BOX_PAINT.hue]] : []) : [],
+    hue: (k) => { const F = G.DRIVERS[k].face, a = G.RIVALS[k] ? G.RIVALS[k].color : F.shirt, c = /^#(f[0-9a-f]){3}$|^#ffffff$/i.test(a) ? F.ac : a; return /^#[0-9a-f]{6}$/i.test(c) ? c : F.hair; }, paints: () => D ? D.paint.map(k => [k, T.hue(k)]).concat(D.sea.map(i => ["#" + i, G.TOWN_SEASON[i].hue]), T.boxed() ? [["box", G.BOX_PAINT.hue]] : [], T.natWon() ? [["nat", G.NAT.hue]] : []) : [],
     // ===== レースの組み立て =====
     // R＝now().races の1つ、または ひと勝負 { type:"duel", spar:1, who:[だれ], course, place }
     event(R, seed) {
-      const cup = R.name ? 1 : 0, lv = R.port ? Math.min(LAST, D.rank + 1) : D.rank, A0 = G.LEAGUES[D.rank], B0 = G.LEAGUES[lv], L = R.port ? { car: (A0.car + B0.car) / 2, skill: (A0.skill + B0.skill) / 2, mood: B0.mood } : B0, me = C.car(), sl = Math.min(10, (R.port ? D.port.sl * 1.5 : cup ? D.lost * (R.final || R.heat ? 2 : 1.5) : D.slack) * (lv === 0 ? 2 : 1)), r = rnd("ev", D.day, D.slot, R.place, R.who.join()), used = [me.id], add = R.port ? (D.rank === LAST ? 0.004 : 0) : R.final ? 0 : cup ? -0.004 : -0.01;
-      const riv = (k, i) => { const X = G.DRIVERS[k], B = G.RIVALS[k], cars = B ? [B.car] : X.car, id = cars.find(c => !used.includes(c)), car = id == null ? cars[0] : id, twin = id == null; used.push(car); return { id: car, drv: k, color: B ? B.color : twin ? ["#c30f18", "#1f3d9a", "#1c8a45", "#e8b81e", "#7a3cae"][i % 5] : null, name: X.jp, spec: G.specOf(car, null, L.car + add - sl * 0.022), ai: { type: X.type || B.type, drv: k, err: sl * 0.09, skill: Math.min(0.99, L.skill + add + (r() - 0.5) * 0.05 + (X.sk || 0) + (B && R.final ? 0.03 : 0)), mood: L.mood * Math.max(0.2, 1 - sl * 0.1) } }; };
-      const o = { type: R.type, course: R.course, laps: 3, seed, me: { id: me.id, spec: C.spec(), color: me.color || null, name: "あなた", parts: C.looks(me) }, rivals: R.who.map(riv), grid: R.grid, town: { cup, final: !!R.final, heat: !!R.heat, spar: !!R.spar, place: R.place, name: R.name || "", port: !!R.port } };
+      const nt = R.nat != null, cup = R.name && !nt ? 1 : 0, lv = R.port || nt ? Math.min(LAST, D.rank + 1) : D.rank, A0 = G.LEAGUES[D.rank], B0 = G.LEAGUES[lv], mx = nt ? [0.5, 0.65, 0.8][R.nat] : 0.5, L = R.port || nt ? { car: A0.car + (B0.car - A0.car) * mx, skill: A0.skill + (B0.skill - A0.skill) * mx, mood: B0.mood } : B0, me = C.car(), sl = Math.min(10, (nt ? D.nat.sl * 1.5 : R.port ? D.port.sl * 1.5 : cup ? D.lost * (R.final || R.heat ? 2 : 1.5) : D.slack) * (lv === 0 ? 2 : 1)), r = rnd("ev", D.day, D.slot, R.place, R.who.join()), used = [me.id], add = nt ? NAT_ADD[R.nat] + (D.rank === LAST ? 0.004 : 0) : R.port ? (D.rank === LAST ? 0.004 : 0) : R.final ? 0 : cup ? -0.004 : -0.01;
+      const riv = (k, i) => { const X = G.DRIVERS[k], B = G.RIVALS[k], cars = B ? [B.car] : X.car, id = cars.find(c => !used.includes(c)), car = id == null ? cars[0] : id, twin = id == null; used.push(car); return { id: car, drv: k, color: B ? B.color : twin ? ["#c30f18", "#1f3d9a", "#1c8a45", "#e8b81e", "#7a3cae"][i % 5] : null, name: X.jp, spec: homeSpec(G.specOf(car, null, L.car + add - sl * 0.022), nt && X.home), ai: { type: X.type || B.type, drv: k, err: sl * 0.09, skill: Math.min(0.99, L.skill + add + (r() - 0.5) * 0.05 + (X.sk || 0) + (B && R.final ? 0.03 : 0) + (nt && X.king ? 0.02 : 0)), mood: L.mood * Math.max(0.2, 1 - sl * 0.1) } }; };
+      const o = { type: R.type, course: R.course, laps: 3, seed, me: { id: me.id, spec: C.spec(), color: me.color || null, name: "あなた", parts: C.looks(me) }, rivals: R.who.map(riv), grid: R.grid, town: { cup, final: !!R.final, heat: !!R.heat, spar: !!R.spar, place: R.place, name: R.name || "", port: !!R.port, nat: nt ? R.nat : null } };
       const E = R.ev; if (E) {
         o.town.ev = E; o.town.to = R.to; if (R.type === "last") Object.assign(o, { last: G.TOWN_LAST, laps: 99 }); if (R.team) { o.me.team = 0; o.rivals.forEach((q, i) => { q.team = R.team[i]; }); }
         // 同じマシン：会場で借りた1車種。部品も調整もなし。色だけがちがう
@@ -226,9 +263,15 @@
     jobDone(o, w, t) { const k = o.town.job.who, g = w.grade(), fast = g > 0 && t <= w.quick, base = T.pay(g, o.town.job.rush), kb = fast ? Math.round(base * 0.15 / 10) * 10 : 0, a = T.lv(k); T.like(k, o.town.job.rush ? 4 : 2); if (o.town.job.rush && D.ev) D.ev.done = true; D.job = k; C.data.money = Math.min(9999999, C.data.money + base + kb); C.data.stat.earned += base + kb; C.save(); T.pass(1); return { grade: g, base, kb, ups: T.lv(k) > a ? [[k, T.lv(k)]] : [] }; },
     // 組の点：{ list: [{ t: 組, p: 点, who }]（多い順）, pl: 自分の組の順位 }。同じ点なら、いちばん前の車がいる組が上
     score(o, all) { const l = {}; for (const x of all.slice().sort((a, b) => a.rank - b.rank)) { const q = l[x.team] = l[x.team] || { t: x.team, p: 0, best: x.rank, who: [] }; q.p += G.TEAM_POINT[x.rank]; q.who.push(x.drv || ""); } const list = Object.values(l).sort((a, b) => b.p - a.p || a.best - b.best); return { list, pl: list.findIndex(q => q.t === 0) }; },
+    // 全国大会の1つの組が終わった：3位までなら次へ。決勝なら順位を残す
+    natDone(st, r, all, m) {
+      const N = D.nat, y = natY(D.day), X = T.natCast(y), ok = st < 2 ? m > 0 : r.rank === 0, was = T.natWon(), who = (all || []).filter(x => x.drv).sort((a, b) => a.rank - b.rank).map(x => x.drv).concat(st ? [...N.who, ...(st === 1 ? X.b : X.c)] : X.a).filter((k, i, l) => l.indexOf(k) === i), fans = T.natNow(D.day, st).at.stand, go = st < 2 ? who.slice(0, ok ? 2 : 3) : [], other = st === 0 ? X.b : st === 1 ? X.c : [], top = st === 2 ? ok ? null : who[0] : null;
+      if (st < 2 && ok) { N.pl = r.rank; N.who = go; } else { N.out = true; N.who = []; N.log.push({ y, p: st === 2 ? r.rank : 10 + st }); N.sl = ok ? Math.max(0, N.sl - 4) : Math.min(10, N.sl + 2); }
+      return { st, ok, go, other, top, fans, first: st === 2 && ok && !was, won: T.natWon() };
+    },
     // 終わったレースの記録。all＝全員の成績（大会の点に使う）
     finish(o, r, all) {
-      const t = o.town, E = t.ev, tm = E && o.me.team === 0 ? T.score(o, all) : null, m = tm ? tm.pl === 0 ? 3 : tm.pl === 1 && tm.list.length > 2 ? 2 : 0 : C.judge(o, r), mul = MUL[D.rank], big = E ? E.kind === "season" ? 2.5 : E.id === "away" ? 2 : E.kind === "story" ? 1.2 : 1.6 : t.final ? 5 : t.heat ? 1 : t.cup ? 2.4 : t.port && (t.kid || !t.spar) ? 1.5 : t.spar ? 0.45 : 1, base = Math.round(G.TOWN_PRIZE[3 - m] * mul * big / 10) * 10, kb = Math.round(Math.min(12, r.kos) * 25 * mul / 10) * 10, ups = [], was = D.rank, champ0 = D.champ;
+      const t = o.town, E = t.ev, tm = E && o.me.team === 0 ? T.score(o, all) : null, m = tm ? tm.pl === 0 ? 3 : tm.pl === 1 && tm.list.length > 2 ? 2 : 0 : C.judge(o, r), mul = MUL[D.rank], big = E ? E.kind === "season" ? 2.5 : E.id === "away" ? 2 : E.kind === "story" ? 1.2 : 1.6 : t.nat != null ? G.NAT.prize[t.nat] : t.final ? 5 : t.heat ? 1 : t.cup ? 2.4 : t.port && (t.kid || !t.spar) ? 1.5 : t.spar ? 0.45 : 1, base = Math.round(G.TOWN_PRIZE[3 - m] * mul * big / 10) * 10, kb = Math.round(Math.min(12, r.kos) * 25 * mul / 10) * 10, ups = [], was = D.rank, champ0 = D.champ;
       const S = E && E.kind === "story" ? G.TOWN_STORY[E.id] : null; for (const v of o.rivals) { if (!ALL.includes(v.drv)) continue; const a = T.lv(v.drv); T.like(v.drv, S && S.who.includes(v.drv) ? 4 : t.spar || t.cup || E ? 2 : 1); if (T.lv(v.drv) > a) ups.push([v.drv, T.lv(v.drv)]); }
       const evr = E ? { tm, story: null, paint: null } : null, had = D.port.open, ticket = () => { D.port.open = true; }; if (E) {
         if (D.ev) D.ev.done = true; if (S) { if (!D.story.includes(S.i)) D.story.push(S.i); const pos = (k) => { const x = (all || []).find(x => x.drv === k); return x ? x.rank : 9; }; evr.story = (pos(S.who[0]) < pos(S.who[1]) ? S.a : S.b).concat(r.rank === 0 ? S.me : []); }
@@ -236,12 +279,12 @@
       }
       if (o.me.item && D.pocket) { const k = D.pocket; if (--D.toys[k] <= 0) { delete D.toys[k]; D.pocket = ""; } }      // ポケットのおもちゃは、1レースで使いきり
       let lend = null; if (t.bro) { D.bro.w = Math.floor(D.day / 7); if (m) { D.bro.n++; if (!C.data.parts.includes(t.bro)) C.data.parts.push(t.bro); lend = { id: t.bro, keep: !!t.last3 }; if (!t.last3) D.loan = { id: t.bro, d: (D.bro.w + 1) * 7 }; } }
-      let next = null; if (t.heat) {
+      let next = null, ntr = null; const rep0 = T.rep(); if (t.nat != null) ntr = T.natDone(t.nat, r, all, m); else if (t.heat) {
         // 予選：3位までなら、昼の決勝へ。負けたら、この大会はここで終わり
         const X = T.groups(D.day), ok = m > 0, who = (all || []).filter(x => x.drv).sort((a, b) => a.rank - b.rank).map(x => x.drv).concat(X.a).filter((k, i, l) => l.indexOf(k) === i).slice(0, ok ? 2 : 3); D.heat = { d: D.day, ok, pl: Math.min(5, r.rank), who }; if (!ok) { D.cup.push({ d: D.day, m: 0, h: 1 }); D.lost = Math.min(10, D.lost + 1); } next = { ok, who, go: X.go };
       } else if (t.cup) { D.cup.push({ d: D.day, m }); if (!t.final) for (const x of all || []) if (x.drv) D.pts[x.drv] = (D.pts[x.drv] || 0) + Math.max(0, 6 - x.rank); if (m === 3) { D.lost = 0; ticket(); } else D.lost = Math.min(10, D.lost + 1); if (t.final && m === 3) { if (D.rank < LAST) { D.rank++; D.slack = 0; } else D.champ = true; } }
       else if (t.port) { if (r.rank === 0) D.port.w++; D.port.sl = m ? Math.max(0, D.port.sl - (m === 3 ? 2 : 1)) : Math.min(10, D.port.sl + 1); } else if (!t.spar && !E) D.slack = m ? Math.max(0, D.slack - (m === 3 ? 2 : 1)) : Math.min(10, D.slack + 1);
-      C.data.money = Math.min(9999999, C.data.money + base + kb); C.data.stat.races++; C.data.stat.kos += r.kos; C.data.stat.earned += base + kb; C.save(); T.pass(1); return { medal: m, base, kb, ups, next, lend, ev: evr, up: D.rank > was, ticket: D.port.open && !had, champ: D.champ && !champ0 };
+      C.data.money = Math.min(9999999, C.data.money + base + kb); C.data.stat.races++; C.data.stat.kos += r.kos; C.data.stat.earned += base + kb; C.save(); T.pass(1); return { medal: m, base, kb, ups, next, nat: ntr, rep: !rep0 && !ntr && T.rep(), lend, ev: evr, up: D.rank > was, ticket: D.port.open && !had, champ: D.champ && !champ0 };
     },
   };
   // お店に並ぶ品：町の進みで増える。前の版のキャリアで先に進んでいた記録は、その段のまま
