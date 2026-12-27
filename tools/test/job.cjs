@@ -1,6 +1,6 @@
 // 町の仕事の試験：全コースで、人の代わり3人が3種類の仕事をする。node tools/test/job.cjs [腕前]（省略すると3人を並列で）
 const cp = require("child_process"), R = __dirname + "/../../"; globalThis.GAME = {}; const G = globalThis.GAME, who = process.argv[2]; if (!who) { for (const k of ["初心者", "ふつう", "上手い"]) cp.execFile("node", [__filename, k], (e, o) => { process.stdout.write(o); if (e) process.exitCode = 1; }); return; }
-require("vm").runInThisContext(require("fs").readFileSync(R + "src/data/cars.js", "utf8")); for (const f of ["data/carInfo.js", "data/courses.js", "data/careerData.js", "data/drivers.js", "data/townData.js", "sim/track.js", "sim/car.js", "sim/setup.js", "sim/driver.js", "sim/race.js", "sim/job.js", "core/career.js"]) require(R + "game/" + f);
+require("vm").runInThisContext(require("fs").readFileSync(R + "src/data/cars.js", "utf8")); for (const f of ["data/carInfo.js", "data/courses.js", "data/careerData.js", "data/drivers.js", "data/townData.js", "data/townEvents.js", "sim/track.js", "sim/car.js", "sim/setup.js", "sim/driver.js", "sim/race.js", "sim/job.js", "core/career.js"]) require(R + "game/" + f);
 const pilot = require("./pilot.cjs"), ids = G.COURSES3D.flatMap((c, i) => [c.id, i % 2 ? c.id + "_r" : c.id + (G.INDOOR[c.venue] ? "" : c.venue === "snow" ? "~snow" : "~rain")]).filter((x, i, a) => a.indexOf(x) === i); let bad = 0; const ng = (m) => { bad++; console.log("NG " + who, m); }, S = {};
 for (const id of ids) {
   const tr = new G.Track3(G.courseOf(id)); G.racingLine(tr);

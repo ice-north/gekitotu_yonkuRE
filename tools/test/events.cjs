@@ -1,0 +1,43 @@
+// 町のイベントの試験。node tools/test/events.cjs（決まり・回数・記録） ／ node tools/test/events.cjs 人 [会場] （人の代わりが、変わったレースを走る）
+const R = __dirname + "/../../"; globalThis.GAME = {}; const G = globalThis.GAME, M = {}; globalThis.localStorage = { getItem: (k) => k in M ? M[k] : null, setItem: (k, v) => { M[k] = v; }, removeItem: (k) => { delete M[k]; } };
+require("vm").runInThisContext(require("fs").readFileSync(R + "src/data/cars.js", "utf8")); for (const f of ["data/carInfo.js", "data/courses.js", "data/careerData.js", "data/drivers.js", "data/townData.js", "data/townEvents.js", "sim/track.js", "sim/car.js", "sim/setup.js", "sim/driver.js", "sim/race.js", "sim/job.js", "core/career.js", "core/town.js", "core/replay.js"]) require(R + "game/" + f);
+const C = G.career, T = G.town, who = process.argv[2]; let bad = 0; const ok = (c, m) => { console.log(c ? "OK " : "NG ", m); if (!c) bad++; };
+const lay = (o, seed) => G.layRace(o, seed, new G.Track3(G.courseOf(o.course)));
+if (!who) {
+  ok(G.TOWN_STORY.length === 18 && new Set(G.TOWN_STORY.flatMap(s => s.who)).size === 36 && G.TOWN_STORY.every(s => s.who.every(k => G.TOWNFOLK[k]) && G.TOWN[s.at] && [s.pre, s.a, s.b, s.me].every(l => l.length && l.every(q => s.who.includes(q[0]) && q[1]))), "住人の出来事18本に、36人が1回ずつ出る");
+  ok(Object.values(G.TOWN_AWAY).every(v => v.car.every(c => G.CARS[c]) && G.TOWN[v.at].venue && v.come && v.win && v.lose && ["hi", "ko", "out", "hit", "lose"].every(k => v.say[k])), "よその町の3人に抜けがない");
+  let e = "", per = {}, kinds = {}, ids = {}, minW = 9, maxW = 0;
+  for (const seed of [2, 31, 900, 5151]) {
+    C.fresh(18); T.fresh(seed); const D = () => T.data; for (const k of T.WHO) D().f[k] = 14;
+    for (let w = 0; w < 32; w++) { let n = 0; for (let x = 0; x < 7; x++) {
+      const d = w * 7 + x; D().day = d; D().slot = 0; const a = T.agenda(d), v = T.today(); if (a) n++; if (x === 6 && a) e = "日曜にイベント"; if (!!v !== !!a) e = "予定とちがう"; const nt = T.notice(d); if (nt && (!v || v.kind !== nt.kind)) e = "予定表とちがう";
+      if (!v) continue; kinds[v.kind] = (kinds[v.kind] || 0) + 1; ids[v.kind + ":" + (v.kind === "story" ? "" : v.id)] = (ids[v.kind + ":" + (v.kind === "story" ? "" : v.id)] || 0) + 1; let seen = 0;
+      for (let s = 0; s < 3; s++) {
+        D().slot = s; T.save(); const N = T.now(), j = JSON.stringify(N); T.load(); if (JSON.stringify(T.now()) !== j) e = "開き直すと変わる " + v.id; const L = N.live, all = Object.values(N.at).flat(); if (all.some(k => !k) || new Set(all).size !== all.length) e = "同じ人が2か所 " + d; if (!L) continue; seen++;
+        if (nt && L.place !== nt.place) e = "場所が予定表とちがう"; if (L.race) { const r = N.races[L.place], o = T.event(r, 3), c = G.courseOf(r.course); if (!r.ev || (c.full || c.id) !== r.course) e = "コース " + r.course; if (o.rivals.length !== (v.id === "away" ? 1 : 5) || new Set(o.rivals.map(q => q.drv)).size !== o.rivals.length) e = "相手 " + v.id;
+          if (r.team) { const n = [0, 0, 0]; n[0]++; r.team.forEach(t => n[t]++); if (r.ev.rule === "pair" ? n.join() !== "2,2,2" : n.join() !== "3,3,0") e = "組分け " + n; } if (r.ev.rule === "same" && (new Set(o.rivals.map(q => q.id)).add(o.me.id).size !== 1 || JSON.stringify(o.me.parts) !== "{}" || JSON.stringify(o.me.spec) !== JSON.stringify(o.rivals[0].spec))) e = "同じマシンでない"; if (v.id === "dark" && c.tm !== "night" ) e = "停電なのに明るい"; }
+        if (L.job && N.jobs[L.place] !== L.job && !N.jobs[L.place].rush) e = "急ぎの仕事"; if (L.sale && (L.sale.length < 3 || !L.sale.every(i => C.price(i) < G.part(i).price * 0.76))) e = "売り出し";
+      }
+      if (!seen) e = "一度も起きない " + v.kind + v.id; if (v.kind === "story") D().story.push(+v.id);
+    } if (n < 1 || n > 2) e = "1週の回数 " + n; minW = Math.min(minW, n); maxW = Math.max(maxW, n); }
+  }
+  ok(!e, `32週×4：週に${minW}〜${maxW}回　${JSON.stringify(ids)} ${e}`);
+  // 終わったあと：もう出ない・報酬・日の進み・記録
+  const go = (kind, id, res) => { C.fresh(18); T.fresh(5); T.data.day = 40; T.data.slot = 1; for (const k of ["yui", "go"]) T.data.f[k] = 20; T.data.ev = { d: 40, kind, id, done: false, pal: "yui", mate: "" }; T.save(); T.load(); const N = T.now(), r = N.races[N.live.place], o = T.event(r, 1), q = [o.me, ...o.rivals].map(x => ({ drv: x.drv || null, human: !x.drv, team: x.team, kos: 0, best: 30, time: 99 })), l = res.map((i, n) => Object.assign(q[i], { rank: n })); const m = C.data.money, f = T.finish(o, l.find(x => x.human), l), s0 = JSON.stringify(T.clean(T.data)); T.load(); return { o, f, money: C.data.money - m, again: T.now().live, same: JSON.stringify(T.data) === s0 }; };
+  { const a = go("race", "pair", [0, 1, 2, 3, 4, 5]), b = go("race", "pair", [2, 3, 0, 1, 4, 5]), c = go("race", "pair", [2, 3, 4, 5, 0, 1]); ok(a.f.medal === 3 && a.f.ev.tm.list[0].p === 17 && b.f.medal === 2 && c.f.medal === 0 && !a.again && a.same, "2人1組：1組めの勝ちは金、2番めは銀、3番めはなし。もう一度は出ない"); }
+  { const a = go("season", "2", [3, 0, 1, 2, 4, 5]), b = go("season", "2", [0, 3, 4, 1, 5, 2]); ok(a.f.medal === 3 && a.f.ev.paint && T.data.sea.includes(2) && b.f.ev.tm.list[0].p === b.f.ev.tm.list[1].p && b.f.ev.tm.pl === 0, "紅白戦：3人の点で決まり、同じ点なら1位のいる組が勝ち、塗装がもらえる"); ok(T.paints().some(q => q[1] === G.TOWN_SEASON[2].hue), "塗装が色の一覧に出る"); }
+  { const S = G.TOWN_STORY[2], a = go("story", "2", [1, 2, 0, 3, 4, 5]), b = go("story", "2", [0, 2, 1, 3, 4, 5]); ok(a.f.ev.story[0][1] === S.a[0][1] && b.f.ev.story[0][1] === S.b[0][1] && b.f.ev.story.length === S.b.length + S.me.length && T.data.story.includes(2), "住人の出来事：先に着いた人で言葉がかわり、1回で終わる"); }
+  { const a = go("flash", "away", [0, 1]); ok(a.f.medal === 3 && Object.keys(T.data.away).length === 1 && a.o.who.lose, "よその町の人に勝つと、回数を覚える"); const b = go("flash", "away", [1, 0]); ok(b.f.medal === 0 && !Object.keys(T.data.away).length, "負けたときは数えない"); }
+  for (const x of [{ d: 3 }, { d: 3, kind: "season", id: 9 }, { d: 3, kind: "flash", id: "zz" }, 5, "a"]) if (T.clean({ v: 1, seed: 3, ev: x }).ev) ok(false, "おかしなイベントを読んだ"); { const q = T.clean({ v: 1, seed: 3, story: [1, 1, 99, "x"], sea: [0, 7], away: { daigo: 2, zz: 4 } }); ok(q.story.join() === "1" && q.sea.join() === "0" && JSON.stringify(q.away) === '{"daigo":2}', "おかしな記録を直す。前の版の記録も読める"); }
+  // 計算：味方は傷つかない／勝ち残りは18秒ごとに1台ずつぬける
+  { const mk = (team) => { const r = new G.Race3({ course: G.courseOf("oval1"), laps: 3, seed: 4, noItems: true, cars: [0, 1].map(i => ({ id: i, spec: G.specOf(i), name: "", team, ai: { type: "smash", skill: 0.9 } })) }), [a, b] = r.cars; let n = 0; r.t = 1; for (let i = 0; i < 1200; i++) { b.x = a.x + 0.5; b.z = a.z; b.inv = a.inv = 0; r.step({}, 1 / 120); n += r.ev.filter(e => e[0] === "clash" || e[0] === "hurt").length; r.ev.length = 0; } return [n, a.hp + b.hp]; }; const A = mk(0), B = mk(null); ok(A[0] === 0 && A[1] === 200 && B[0] > 0, `味方どうしは傷つかない（味方${A} 敵${B.map(x => +x.toFixed(0))}）`); }
+  { T.fresh(5); T.data.day = 40; T.data.slot = 1; T.data.ev = { d: 40, kind: "race", id: "last", done: false, pal: "", mate: "" }; const N = T.now(), o = T.event(N.races[N.live.place], 1); for (const q of [o.me]) q.ai = { type: "run", skill: 0.8 }; const { race: r } = lay(o, 7), out = []; for (let i = 0; i < 120 * 140 && !r.over; i++) { const low = r.cars.filter(c => !c.fin).sort((a, b) => a.prog - b.prog)[0]; r.step({}, 1 / 120); for (const e of r.ev) if (e[0] === "drop") out.push([+r.t.toFixed(1), e[1] === low.id]); r.ev.length = 0; } ok(r.over && out.length === 5 && out.every((q, i) => q[1] && Math.abs(q[0] - (22.5 + 18 * i)) < 0.1) && r.results().map(x => x.rank).join() === "0,1,2,3,4,5" && r.cars[r.results()[0].id].place === 0 && r.results()[1].time > r.results()[2].time, "勝ち残り：いちばん後ろの1台が、順にぬける " + out.map(q => q[0])); }
+  console.log(bad ? "NG " + bad : "すべてOK"); process.exitCode = bad ? 1 : 0; return;
+}
+// ----- 人の代わりが走る：決まりごとに、どのくらい勝てるか -----
+const pilot = require("./pilot.cjs"), out = {};
+for (const [kind, id] of [["race", "pair"], ["season", "2"], ["race", "same"], ["race", "last"], ["flash", "dark"], ["flash", "away"]]) for (let n = 0; n < 6; n++) { if (process.argv[4] && process.argv[4] !== id) continue;
+  C.fresh(18); T.fresh(50 + n); T.data.rank = +process.argv[3] || 0; T.data.day = 40 + n * 7; T.data.slot = 2; T.data.ev = { d: T.data.day, kind, id, done: false, pal: "yui", mate: "" }; const N = T.now(), o = T.event(N.races[N.live.place], n + 1), { race: r, at } = lay(o, n + 9), m = r.cars[at], dr = pilot.make(G, who, n + 1);
+  for (let t = 0; t < 120 * 260 && !r.over; t++) { r.step({ [at]: m.fin ? { steer: 0, thr: 0, brk: 0 } : dr(m, r.tr, r, false) }, 1 / 120); r.ev.length = 0; } const all = r.results(), f = T.finish(o, all.find(x => x.human), all); (out[id] = out[id] || []).push(["－", "銅", "銀", "金"][f.medal] + (all.findIndex(x => x.human) + 1));
+}
+console.log(who, "段" + (+process.argv[3] || 0), JSON.stringify(out));

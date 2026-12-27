@@ -62,7 +62,7 @@
   const mix = {}; G.aiTraits = (A) => { const D = A.drv && G.DRIVERS && G.DRIVERS[A.drv]; return D ? mix[A.drv] || (mix[A.drv] = Object.assign({}, TYPES[D.type], D.T)) : TYPES[A.type]; };
   // 1台ぶんの判断。race から周りの車・置き物を見て、操作を返す
   G.aiThink = function (c, race) {
-    const tr = race.tr, A = c.ai, T = A.T || (A.T = G.aiTraits(A)), L = c.loc, end = race.ko ? race.t > race.ko - 28 : c.prog > (race.laps - 1) * tr.len;      // end＝最終周
+    const tr = race.tr, A = c.ai, T = A.T || (A.T = G.aiTraits(A)), L = c.loc, ally = (o) => T.pal && T.pal === o.drv || c.team >= 0 && c.team === o.team, end = race.last ? race.t > race.last * 4 : race.ko ? race.t > race.ko - 28 : c.prog > (race.laps - 1) * tr.len;      // end＝最終周
     // 分岐の手前で、どちらへ行くか決める
     if (tr.isles.length) { const q = tr.isleAt(L.s, 34); if (q && q.d < -10 && A.isle !== q.f) { A.isle = q.f; c.route = race.rnd() < T.risk ? 1 : 0; } else if (!q) A.isle = null; }
     const ln = G.racingLine(tr, c.route), line = tr.lerpAt(ln.lat, L.s + 5), nearIsle = tr.isles.length && tr.isleAt(L.s, 10);
@@ -76,10 +76,10 @@
     let off = 0, target = null, tackle = 0, tail = null, slip = null, copy = null; const ang = T.hurt ? 1 - Math.max(0, c.hp) / 100 : 0, soft = T.calm && c.hp < 50 ? 1 : 0;      // ang＝傷ついた分の強気 soft＝引いている
     // 仕返し：強く当てた相手を、しばらくねらう
     if (T.grudge) { if (c.hp < (A.hp || 100) - 4 && c.hitBy >= 0) { A.foe = c.hitBy; A.foeT = race.t + 16; } A.hp = c.hp; }
-    if (T.pal) { const p = race.cars.find(o => o.drv === T.pal); if (p && p.dead > 0 && p.hitBy >= 0 && p.hitBy !== c.id) { A.foe = p.hitBy; A.foeT = race.t + 16; } } const foe = race.t < A.foeT ? A.foe : -1;
+    if (T.pal) { const p = race.cars.find(o => o.drv === T.pal); if (p && p.dead > 0 && p.hitBy >= 0 && p.hitBy !== c.id) { A.foe = p.hitBy; A.foeT = race.t + 16; } } const foe = race.t < A.foeT && !ally(race.cars[A.foe]) ? A.foe : -1;
     for (const o of race.cars) {
       if (o === c || o.dead > 0 || Math.abs(o.y - c.y) > 2.2) continue; let d = o.prog - c.prog; d -= Math.round(d / tr.len) * tr.len; if (Math.abs(d) > 11) continue;
-      const side = o.loc.lat - L.lat, rel = c.speed - o.speed, pal = T.pal && T.pal === o.drv, mark = foe === o.id || T.focus && o.human || T.lead && o.rank === 0, aim = pal || soft ? 0 : mark ? T.lead ? 0.75 : 1 : T.focus || T.lead ? 0.15 : T.aim + ang * 0.9, tk = pal || soft ? 0 : mark ? T.lead ? 0.6 : 1.1 : T.focus || T.lead ? 0.12 : T.tack + ang * 1.1, shy = Math.max(T.shy || 0, pal ? 0.8 : 0, soft);
+      const side = o.loc.lat - L.lat, rel = c.speed - o.speed, pal = ally(o), mark = foe === o.id || T.focus && o.human || T.lead && o.rank === 0, aim = pal || soft ? 0 : mark ? T.lead ? 0.75 : 1 : T.focus || T.lead ? 0.15 : T.aim + ang * 0.9, tk = pal || soft ? 0 : mark ? T.lead ? 0.6 : 1.1 : T.focus || T.lead ? 0.12 : T.tack + ang * 1.1, shy = Math.max(T.shy || 0, pal ? 0.8 : 0, soft);
       if (T.mimic && o.human && Math.abs(d) < 11) copy = o;
       if (shy && Math.abs(d) < 2.6 && Math.abs(side) < 3.2) off -= (Math.sign(side) || 1) * shy * (3.2 - Math.abs(side)) * 0.75;                  // 並ばれたら離れる
       if (T.block && d < -0.8 && d > -10 && Math.abs(side) < 5.5 && (!tail || d > tail.d)) tail = { d, o };

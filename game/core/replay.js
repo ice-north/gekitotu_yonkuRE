@@ -4,7 +4,7 @@
   const DT = 1 / 120, same = (a, b) => { if (!a || !b) return a === b; const k = Object.keys(a); return k.length === Object.keys(b).length && k.every(n => a[n] === b[n]); };
   // レースを用意する。o＝レースの中身（play.js の job と同じ）。at＝自分の車の番号（並びの4番目）
   G.layRace = function (o, seed, tr) {
-    const riv = o.rivals, at = Math.min(o.grid == null ? 3 : o.grid, riv.length), cars = riv.slice(0, at).concat([o.me], o.p2 ? [o.p2] : [], riv.slice(at)), race = new G.Race3({ track: tr, laps: o.laps, seed, cars, ko: o.ko, dmg: o.dmg, noItems: o.noItems }); return { race, at };
+    const riv = o.rivals, at = Math.min(o.grid == null ? 3 : o.grid, riv.length), cars = riv.slice(0, at).concat([o.me], o.p2 ? [o.p2] : [], riv.slice(at)), race = new G.Race3({ track: tr, laps: o.laps, seed, cars, ko: o.ko, last: o.last, dmg: o.dmg, noItems: o.noItems }); return { race, at };
   };
   // 1コマ（1/60秒）進める。中では2回に分けて計算し、体当たりと部品は1回目だけ受け付ける。each は1回ごとに呼ぶ
   G.tick2 = function (race, at, a, b, each) {
