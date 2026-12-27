@@ -67,7 +67,7 @@
   let eye = null, fresh = "";      // eye＝見わたしていて、触れたマシン
   function room() {
     const D = C.data, n = D.cars.length, r = G.garageRank(n), nx = G.GARAGE_RANKS[r + 1], S = stock(), cup = S.cups.filter(Boolean).length, id = eye == null ? C.car().id : eye;
-    $("rmh").innerHTML = `<h1>${fresh ? `<small>ガレージが広がった！</small>` : ""}${G.GARAGE_RANKS[r].jp}</h1><p>マシン <b>${n}</b>/26　部品 <b>${D.parts.length}</b>/${G.PARTS.length}　トロフィー <b>${cup}</b>/${G.LEAGUES.length}</p>${nx ? `<p class="nx">あと${nx.n - n}台で「${nx.jp}」に広がります</p>` : `<p class="nx">全26台がそろいました。おめでとうございます！</p>`}`;
+    $("rmh").innerHTML = `<h1>${fresh ? `<small>ガレージが広がった！</small>` : ""}${G.GARAGE_RANKS[r].jp}</h1><p>マシン <b>${n}</b>/26　部品 <b>${D.parts.length}</b>/${G.PARTS.filter(p => p.lg < 9 || D.parts.includes(p.id)).length}　トロフィー <b>${cup}</b>/${G.LEAGUES.length}</p>${nx ? `<p class="nx">あと${nx.n - n}台で「${nx.jp}」に広がります</p>` : `<p class="nx">全26台がそろいました。おめでとうございます！</p>`}`;
     $("rmf").innerHTML = `<p><b>${G.CAR_JP[id]}</b>${eye == null || eye === C.car().id ? "いま乗っているマシン" : `<small>${soul(id)}</small>`}</p>${btn("ride", -1, "◀ 前のマシン")}${btn("ride", 1, "次のマシン ▶")}${eye != null && eye !== C.car().id ? btn("mount", eye, "このマシンに乗る", "go") : ""}${btn("unwide", "", "もどる")}`;
   }
   function wide(on, why) { fresh = why || ""; eye = null; $("hub").classList.toggle("wide", on); $("roomui").hidden = !on; P.garage.look(on, (id) => { eye = id; P.garage.glow(id == null ? -1 : id); room(); }); if (on) { room(); const b = $("rmf").querySelector("[data-a=unwide]"); if (b) b.focus({ preventScroll: true }); } }

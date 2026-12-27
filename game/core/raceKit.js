@@ -52,6 +52,7 @@
     m2: { base: 1.15, k: 1.62, saw: 0.8, gear: 1.25, hiss: 1.6, lp: 1.1, g: 0.86, lag: 0.45, beat: 1.004 },
     m6: { base: 0.92, k: 0.95, gear: 0.8, hiss: 1.3, turbo: 1 },
     m3: { base: 1.7, k: 1.12, saw: 0.62, gear: 0.9, hiss: 0.3, lp: 0.9, am: 0, g: 0.85, lag: 1.3, beat: 1, r: [2, 3], wave: "triangle" },
+    rm: { base: 0.7, k: 1.05, saw: 1.15, gear: 1.7, hiss: 0.6, lp: 0.9, am: 1.3, g: 1.05, lag: 0.5, beat: 1.012, r: [3, 5], wave: "square" },      // ゴリゴリと、歯ぎしりのような音
     m7: { base: 0.86, k: 1.28, saw: 0.7, gear: 1.1, hiss: 0.9, lp: 1.2, am: 0.7, g: 0.9, lag: 0.8, beat: 1.003, r: [2, 4], wave: "triangle" },
     m4: { base: 0.8, k: 1.22, saw: 1.4, gear: 1.42, hiss: 1.2, lp: 1.5, am: 2.2, g: 0.46, lag: 1.4, beat: 1.021, r: [3.53, 6.18], punch: 0.6 },
   };
@@ -72,6 +73,7 @@
     t5: { low: 0.42, lf: 1.9, grain: 0.5, hiss: 1.1, tick: 0.75, tread: 0.12, dig: 0.65, gfx: 1.4, pat: 1.5, stick: 0.12, kf: 2600, sq: 1.6 },      // 細い：シャー
     t6: { low: 2.1, lf: 0.52, grain: 0.75, hiss: 0.8, tick: 1.25, tread: 0.4, dig: 1, gfx: 0.85, pat: 0.8, sq: 0.6 },                // 幅広：ゴー
     t4: { low: 0.8, lf: 0.55, grain: 0.75, hiss: 0.7, tick: 0.5, tread: 0.04, dig: 0.6, gfx: 0.45, stick: 1.35, kf: 1500, sq: 0.9, rough: 0.25 },    // やわらかい：モソモソ、固い道ではペタッと吸いつく
+    rt: { low: 1.35, lf: 0.8, grain: 1.7, hiss: 0.7, tread: 1.2, dig: 1.7, gfx: 0.5, pat: 0.5, sq: 0.7, rough: 0.9, spray: 1.3 },
     t8: { low: 1.6, lf: 0.6, grain: 1.5, hiss: 0.8, tread: 1.35, dig: 2, gfx: 0.42, pat: 0.36, sq: 0.55, rough: 0.8, spray: 1.8 },      // 大きな羽根：バタバタ、ザバザバ
     t7: { low: 0.62, lf: 1.6, grain: 1.2, hiss: 1.5, tread: 0.8, dig: 0.9, gfx: 1.65, pat: 1.9, stick: 0.45, kf: 2300, sq: 1.15, rough: 0.3, spray: 1.7 },    // 細かい溝：ザラララ・ビィー
   };

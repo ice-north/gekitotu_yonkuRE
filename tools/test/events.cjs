@@ -1,6 +1,6 @@
 // 町のイベントの試験。node tools/test/events.cjs（決まり・回数・記録） ／ node tools/test/events.cjs 人 [会場] （人の代わりが、変わったレースを走る）
 const R = __dirname + "/../../"; globalThis.GAME = {}; const G = globalThis.GAME, M = {}; globalThis.localStorage = { getItem: (k) => k in M ? M[k] : null, setItem: (k, v) => { M[k] = v; }, removeItem: (k) => { delete M[k]; } };
-require("vm").runInThisContext(require("fs").readFileSync(R + "src/data/cars.js", "utf8")); for (const f of ["data/carInfo.js", "data/courses.js", "data/careerData.js", "data/drivers.js", "data/townData.js", "data/townEvents.js", "data/townPlay.js", "sim/track.js", "sim/car.js", "sim/setup.js", "sim/driver.js", "sim/race.js", "sim/job.js", "core/career.js", "core/town.js", "core/replay.js"]) require(R + "game/" + f);
+require("vm").runInThisContext(require("fs").readFileSync(R + "src/data/cars.js", "utf8")); for (const f of ["data/carInfo.js", "data/courses.js", "data/careerData.js", "data/drivers.js", "data/townData.js", "data/townEvents.js", "data/townPlay.js", "data/townSwap.js", "sim/track.js", "sim/car.js", "sim/setup.js", "sim/driver.js", "sim/race.js", "sim/job.js", "core/career.js", "core/town.js", "core/replay.js"]) require(R + "game/" + f);
 const C = G.career, T = G.town, who = process.argv[2]; let bad = 0; const ok = (c, m) => { console.log(c ? "OK " : "NG ", m); if (!c) bad++; };
 const lay = (o, seed) => G.layRace(o, seed, new G.Track3(G.courseOf(o.course)));
 if (!who) {

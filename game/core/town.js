@@ -13,10 +13,12 @@
     for (const k of WHO) { const a = int(q.f && q.f[k], 0, 99, 0), b = int(q.talk && q.talk[k], -1, 1e6, -1), c = int(q.pts && q.pts[k], 0, 999, 0); if (a) f[k] = a; if (b >= 0) talk[k] = b; if (c) pts[k] = c; }
     return { v: 1, seed: int(q.seed, 1, 1e9, 1), day: int(q.day, 0, 1e5, 0), slot: int(q.slot, 0, 2, 0), rank: int(q.rank, 0, LAST, 0), slack: int(q.slack, 0, 10, 0), lost: int(q.lost, 0, 10, 0), f, talk, pts, gift: L(q.gift, who), paint: L(q.paint, who), cup: (Array.isArray(q.cup) ? q.cup : []).filter(x => x && Number.isInteger(x.d) && [0, 1, 2, 3].includes(x.m)).map(x => x.h ? { d: x.d, m: 0, h: 1 } : { d: x.d, m: x.m }).slice(-60), champ: !!q.champ, job: who(q.job) ? q.job : "", story: L(q.story, x => !!G.TOWN_STORY[x]), sea: L(q.sea, x => !!G.TOWN_SEASON[x]), away: Object.keys(G.TOWN_AWAY).reduce((o, k) => { const n = int(q.away && q.away[k], 0, 999, 0); if (n) o[k] = n; return o; }, {}), ...play(q), ev: ((e) => e && Number.isInteger(e.d) && ["season", "race", "story", "flash"].includes(e.kind) && EVID[e.kind](String(e.id)) ? { d: e.d, kind: e.kind, id: String(e.id), done: !!e.done, pal: who(e.pal) ? e.pal : "", mate: who(e.mate) ? e.mate : "" } : null)(q.ev), heat: ((h) => h && Number.isInteger(h.d) && Array.isArray(h.who) && h.who.length === (h.ok ? 2 : 3) && h.who.every(who) ? { d: h.d, ok: !!h.ok, pl: int(h.pl, 0, 5, 0), who: h.who } : null)(q.heat) };
   }
+  // swap＝交換の道の進みぐあい（0 まだ聞いていない 1〜 何人めが欲しがっているか 人数+1 地図を持っている 人数+2 掘り当てた） used＝交換に出したたからもの dug＝最後に掘った時
   // 小学生の遊びの記録。box＝たからもの mat＝材料 got＝最後にひろった時 base＝基地の段 deco＝飾りの数 toys・pocket＝おもちゃ gn・kn＝ガチャとくじを引いた数 bro＝お兄ちゃんに勝った数と最後の週 loan＝借りている部品
   function play(q) {
     const N = (o, ref, m) => Object.keys(ref).reduce((r, k) => { const n = int(o && o[k], 0, m, 0); if (n) r[k] = n; return r; }, {}), l = q.loan, s = q.stall, toys = N(q.toys, G.TOYS, 99);
-    return { box: N(q.box, G.TOWN_BOX, 999), mat: int(q.mat, 0, 999, 0), got: int(q.got, -1, 1e6, -1), base: int(q.base, 0, G.TOWN_BASE.length - 1, 0), deco: N(q.deco, G.DECO, 999), toys, pocket: Object.keys(toys).includes(q.pocket) ? q.pocket : "", gn: int(q.gn, 0, 1e6, 0), kn: int(q.kn, 0, 1e6, 0), bro: { n: int(q.bro && q.bro.n, 0, 99, 0), w: int(q.bro && q.bro.w, -1, 1e5, -1) }, loan: l && G.part(l.id) && Number.isInteger(l.d) ? { id: l.id, d: l.d } : null, stall: s && Number.isInteger(s.d) ? { d: s.d, n: N(s.n, G.TOWN_STALL, 9) } : null };
+    const sw = {}; for (const R of G.TOWN_SWAP) { const n = int(q.swap && q.swap[R.id], 0, R.step.length + 2, 0); if (n) sw[R.id] = n; }
+    return { swap: sw, used: N(q.used, G.TOWN_BOX, 999), dug: int(q.dug, -1, 1e6, -1), box: N(q.box, G.TOWN_BOX, 999), mat: int(q.mat, 0, 999, 0), got: int(q.got, -1, 1e6, -1), base: int(q.base, 0, G.TOWN_BASE.length - 1, 0), deco: N(q.deco, G.DECO, 999), toys, pocket: Object.keys(toys).includes(q.pocket) ? q.pocket : "", gn: int(q.gn, 0, 1e6, 0), kn: int(q.kn, 0, 1e6, 0), bro: { n: int(q.bro && q.bro.n, 0, 99, 0), w: int(q.bro && q.bro.w, -1, 1e5, -1) }, loan: l && G.part(l.id) && Number.isInteger(l.d) ? { id: l.id, d: l.d } : null, stall: s && Number.isInteger(s.d) ? { d: s.d, n: N(s.n, G.TOWN_STALL, 9) } : null };
   }
   const PLv = (p) => !!G.TOWN[p].venue, MUL = [1, 1.4, 1.9, 2.5];
   const nearV = (p) => PLv(p) ? p : RACE.map(k => [Math.hypot(G.TOWN[k].x - G.TOWN[p].x, G.TOWN[k].z - G.TOWN[p].z), k]).sort((a, b) => a[0] - b[0])[0][1];      // いちばん近い会場
@@ -134,14 +136,24 @@
     child(k, out, first) {
       const B = G.TOWN_BASE_SAY[k], Q = G.TOWN_CHILD[k], r = rnd("child", k, D.day); if (B && !D.base && !out.gift && T.lv(k) >= 2) { D.base = 1; out.lines = [B.ask]; out.base = true; return; }
       if (Q && !out.gift && first && r() < 0.55) out.lines.push(T.season() === 1 ? r() < 0.6 ? Q.s : "" : one(Q.l, r)); if (B && !D.base && !out.gift && T.lv(k) === 1 && r() < 0.4) out.lines.push("…もっと仲よくなったら、ないしょの場所を教えてあげる"); out.lines = out.lines.filter(Boolean);
+      const R = out.gift ? null : G.TOWN_SWAP.find(R => !D.swap[R.id] && R.step[0][0] === k); if (R) { D.swap[R.id] = 1; out.lines.push(R.step[0][3]); out.memo = true; }      // 交換の道の、はじめの1人
     },
     // ===== たからもの：いまの時間に、町のどこかで光っている物 { place, id } か { place, mat } =====
     shine() {
       const k = D.day * 3 + D.slot, r = rnd("shine", k), wx = T.sky(), P = Object.keys(G.TOWN).filter(p => p !== "base"); if (!k || D.got === k || k !== 1 && r() > 0.55) return null; if (k > 1 && D.base < G.TOWN_BASE.length - 1 && r() < 0.45) return { place: one(P, r), mat: one(G.TOWN_STUFF, r) };
+      const need = G.TOWN_SWAP.filter(R => D.swap[R.id] === 1 && !T.hold(R.step[0][1])).map(R => G.TOWN_BOX[R.step[0][1]]).filter(b => !b.s || b.s.includes(D.slot)), rn = rnd("want", k); if (need.length && rn() < 0.45) { const b = one(need, rn); return { place: one(b.at, rn), id: b.id }; }      // だれかに頼まれている物は、見つかりやすい
       const l = Object.values(G.TOWN_BOX).filter(b => (!b.sea || b.sea.includes(T.season())) && (!b.s || b.s.includes(D.slot)) && (!b.wx || b.wx === wx)), n = l.filter(b => !D.box[b.id]), rare = n.filter(b => b.wx || b.sea || b.s), b = one(rare.length && r() < 0.5 ? rare : n.length && r() < 0.85 ? n : l, r); return { place: one(b.at, r), id: b.id };
     },
     pick() { const q = T.shine(); if (!q) return null; D.got = D.day * 3 + D.slot; const was = T.boxed(); if (q.mat) D.mat++; else { q.first = !D.box[q.id]; D.box[q.id] = (D.box[q.id] || 0) + 1; } q.all = !was && T.boxed(); T.save(); return q; },
     boxed: () => Object.keys(G.TOWN_BOX).every(k => D.box[k]),
+    // ===== 物々交換 → 宝の地図 → 掘る =====
+    hold: (id) => G.TOWN_BOX[id] ? Math.max(0, (D.box[id] || 0) - (D.used[id] || 0)) : 0,
+    // いま進んでいる交換。R＝道 n＝何人めか who・want・give ok＝いま交換できる lv＝もっと仲よくなる必要がある
+    swaps() { return G.TOWN_SWAP.filter(R => D.swap[R.id] >= 1 && D.swap[R.id] <= R.step.length).map(R => { const n = D.swap[R.id] - 1, [who, want, give, ask] = R.step[n], have = n > 0 || T.hold(want) > 0, lv = give === "tmap" && T.lv(who) < 2; return { R, n, who, want, give, ask, have, lv, ok: have && !lv }; }); },
+    swap(id) { const q = T.swaps().find(q => q.R.id === id); if (!q || !q.ok) return null; if (!q.n) D.used[q.want] = (D.used[q.want] || 0) + 1; D.swap[id]++; T.like(q.who, 1); T.save(); return Object.assign({ say: q.R.step[q.n][4] }, q); },
+    maps: () => G.TOWN_SWAP.filter(R => D.swap[R.id] === R.step.length + 1), canDig: () => T.maps().length > 0 && D.dug !== D.day * 3 + D.slot,
+    // 掘る：1つの時間に1回だけ。地図と、場所も時間も合っていれば、部品が出る
+    dig(p) { if (!T.canDig()) return null; D.dug = D.day * 3 + D.slot; const R = T.maps().find(R => R.dig[0] === p && R.dig[1] === D.slot); if (R) { D.swap[R.id]++; if (!C.data.parts.includes(R.part)) C.data.parts.push(R.part); C.save(); } const near = !R && T.maps().some(R => R.dig[0] === p); T.save(); return R ? { R } : { ng: near ? "場所は、合っている気がする。…時間が、ちがうのかも" : one(G.TOWN_DIG_NG, rnd("dig", D.dug)) }; },
     // ===== ひみつ基地 =====
     build() { const B = G.TOWN_BASE[D.base]; if (!B || !B.n || D.mat < B.n) return false; D.mat -= B.n; D.base++; const full = !G.TOWN_BASE[D.base].n; if (full) T.deco("flag"); T.save(); return { full }; },
     dups: () => Object.keys(G.DECO).reduce((s, k) => s + (G.DECO[k].w ? Math.max(0, (D.deco[k] || 0) - 1) : 0), 0), lack: () => Object.keys(G.DECO).filter(k => G.DECO[k].w && !D.deco[k]),

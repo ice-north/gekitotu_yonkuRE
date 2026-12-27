@@ -90,6 +90,7 @@
     if (S.bare) gK *= 1 - 0.26 * G.smooth01((v - 11) / 6);
     if (S.windup) { c.wind = inp.thr > 0.85 && inp.brk < 0.05 && c.spinT <= 0 ? Math.min(1, c.wind + dt / 7) : Math.max(0, c.wind - dt * 3); vK *= 1 + 0.054 * c.wind; aK *= 1 + 0.08 * c.wind; }
     if (S.two) { const n = c.gearN ? v < 9.5 ? 0 : 1 : v > 12.6 ? 1 : 0; if (n !== c.gearN) { c.gearN = n; if (inp.thr > 0.3) { c.shiftT = n ? 0.26 : 0.1; c.ev.push(["shift", n]); } } aK *= c.shiftT > 0 ? 0 : n ? 1 : 1.24; vK *= n ? 1.016 : 1; }
+    if (S.moon && tr.moon) c.battery = Math.min(100, c.battery + 1.9 * tr.moon * dt);
     if (S.solar && tr.sun) c.battery = Math.min(100, c.battery + 1.2 * tr.sun * dt);
     if (S.trickle) c.battery = Math.min(100, c.battery + S.trickle * dt);
     const bogK = 1 - S.bog * 0.55 * c.sunk, skK = c.skidT > 0 ? 0.55 : 1;
@@ -206,7 +207,7 @@
           if (clean && slope < 0.05 + 0.12 * S.soak) { c.pops = Math.min(9, c.pops + 1); const up = v < vmax * 1.06 ? (0.65 + 0.3 * Math.min(4, c.pops)) * (1 + 0.9 * S.soak) * (1 - 0.7 * S.belly) : 0; if (v > 1) { c.vx *= 1 + up / v; c.vz *= 1 + up / v; } c.battery = Math.min(100, c.battery + 1.5 * S.charge); c.ev.push(["pop", c.pops]); }
           else if (slope > 0.1) { c.pops = 0; const k = 1 - 0.025 * (1 - 0.6 * S.soak) - 0.03 * S.belly; c.vx *= k; c.vz *= k; }
         }
-        if (!mg && c.air > 0.3 && clean) c.battery = Math.min(100, c.battery + Math.min(16, c.air * 18) * S.charge * (S.stab ? 1.4 : 1) * (S.hop > 0.05 ? 0.5 : 1));   // きれいな着地でバッテリー回復
+        if (!mg && c.air > 0.3 && clean) c.battery = Math.min(100, c.battery + Math.min(16, c.air * 18) * S.charge * (S.stab ? 1.4 : 1) * (S.spring || 1) * (S.hop > 0.05 ? 0.5 : 1));   // きれいな着地でバッテリー回復
         if (S.stab) { /* ジャンプ用ウイング：失速しない */ } else if (!clean) { const k = mg ? 0.95 : 0.85; c.vx *= k; c.vz *= k; } else if (hit > 9) { c.vx *= 0.95; c.vz *= 0.95; }
         // サスの吸い込み：着地の勢いを前へ逃がす。腹をこする車は、大きな着地で失速する
         if (!mg && c.air > 0.25 && clean && (S.soak || S.belly)) { const k = 1 + (v < vmax * 1.06 ? S.soak * 0.05 * Math.min(1, c.air / 0.7) : 0) - (hit > 3 ? S.belly * 0.035 : 0); c.vx *= k; c.vz *= k; }

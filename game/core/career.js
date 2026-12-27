@@ -19,7 +19,7 @@
   // フリー大会の記録を、全マシン・全部品がそろった形にする。はじめて作るときは、いまのマシンの組み立て・メダル・自己ベストを引き継ぐ
   function stockUp(q) {
     const c = JSON.parse(JSON.stringify(q || S0 || { v: 1, active: 0, cars: [Object.assign({ id: 18, color: "" }, G.newSetup())], medals: {}, best: {} })), on = c.cars[c.active].id;
-    c.parts = G.PARTS.map(p => p.id); c.cars = G.CARS.map((_, i) => c.cars.find(x => x.id === i) || Object.assign({ id: i, color: "" }, G.newSetup())); c.active = on; if (!q) c.stat = null; return clean(c);
+    c.parts = G.PARTS.filter(p => p.lg < 9 || S0 && S0.parts.includes(p.id)).map(p => p.id);      /* 宝の地図の部品は、ストーリーで見つけた物だけ */ c.cars = G.CARS.map((_, i) => c.cars.find(x => x.id === i) || Object.assign({ id: i, color: "" }, G.newSetup())); c.active = on; if (!q) c.stat = null; return clean(c);
   }
   const all = (d, l) => !!d && G.LEAGUES[l].ev.every((_, e) => d.medals[evId(l, e)] > 0), won = (l) => all(F0, l) || all(S0, l);      // その大会の、全種目でメダルを取ったか
   const C = G.career = {
