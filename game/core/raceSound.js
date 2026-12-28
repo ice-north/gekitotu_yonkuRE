@@ -27,7 +27,7 @@
   }
   // 走っている間、毎コマ
   function frame(dt, race, me, world) {
-    if (want && race.t >= 0.7) { S.bgm(want, { again: true }); want = ""; }      // 「GO!」の音が消えてから曲を始める
+    if (want && race.t >= 0.7) { play(want); want = ""; }      // 「GO!」の音が消えてから曲を始める
     venue(dt, race, me, world);
     if (race.t < 0) { const n = Math.ceil(-race.t); if (n !== count && n <= 3 && n > 0) S.se("beep"); count = n; } else count = 9; grind = Math.max(0, grind - dt);
     if (me.dead > 0) { S.engine(null); return; } let nr = null, nd = 14; for (const c of race.cars) if (c !== me && c.dead <= 0) { const d = Math.hypot(c.x - me.x, c.z - me.z); if (d < nd) { nd = d; nr = c; } }
@@ -48,13 +48,15 @@
     const step = () => { const t = (performance.now() - t0) / 1000; if (t > 3.1) return rev(null); const on = t < 0.28 || t > 0.6 && t < 2.6, v = t < 0.28 ? t * 22 : t < 0.6 ? 6 - (t - 0.28) * 16 : t < 1.7 ? 1 + (t - 0.6) * 20 : t < 2.6 ? 23 + (t - 1.7) * 4 : 26 - (t - 2.6) * 44; S.engine({ v: Math.max(0, v), thr: on, boost: t > 1.7 && t < 2.6, air: false, slip: o && o.drift && t > 1.15 && t < 1.75 ? 1 : 0, grind: 0, surf: o && o.surf || "dirt", wet: !!(o && o.wet), tyre: o && o.tyre || "", motor: id, near: null }); };
     step(); rv = setInterval(step, 16);
   }
+  // レースの曲：自分の曲が選んであれば、そこからランダムに。終わったら、また別の曲へ。なければ会場の曲
+  function play(venue) { const n = G.raceMusic && G.raceMusic.next(); if (n) S.bgm(n, { again: true, once: true, alt: venue, then: () => play(venue) }); else S.bgm(venue, { again: true }); }
   // 画面： "" … 走っている（venue の曲）
   let want = "", ran = null;      // want＝合図が終わったら始める曲
   function screen(n, venue, race) {
     rev(null);
     if (n) { S.engine(null); S.amb(null); } S.duck(n === "pause" ? 0.35 : 1); if (n && n !== "pause") want = "";
     if (n === "home") S.bgm("title"); else if (n === "menu" || n === "hub" || n === "duo") S.bgm("hub"); else if (n === "town") S.bgm("town");
-    else if (n === "") { if (race !== ran) { ran = race; count = 9; S.bgm(null); S.prep(venue); want = venue; } else if (!S.now && !want) S.bgm(venue); }
+    else if (n === "") { if (race !== ran) { ran = race; count = 9; S.bgm(null); S.prep(venue); want = venue; } else if (!S.now && !want) play(venue); }
   }
   // メニューのボタン
   document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("button")) S.se("ok"); }); let foc = null; document.addEventListener("focusin", (e) => { if (e.target.tagName === "BUTTON" && foc && foc !== e.target && document.body.classList.contains("inmenu")) S.se("cursor"); foc = e.target; });

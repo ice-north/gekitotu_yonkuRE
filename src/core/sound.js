@@ -60,7 +60,7 @@
   Tune.prototype = {
     async start() {
       if (!live || this.dead || this.busy) return; this.busy = true; this.wait = false; this.h = await find(this.name); this.file = !!this.h; if (this.dead) return;
-      if (this.file) { const a = this.els[0] = this.mk(); a.currentTime = this.pos; try { await a.play(); note("曲", this.name, "手元"); } catch (e) { this.els = []; this.busy = false; if (e.name !== "NotAllowedError" && e.name !== "AbortError") { found[this.name] = Promise.resolve(null); return this.start(); } this.wait = true; return; } if (this.dead) { a.pause(); return; } }
+      if (this.file) { const a = this.els[0] = this.mk(); a.currentTime = this.pos; try { await a.play(); note("曲", this.name, "手元"); } catch (e) { this.els = []; this.busy = false; if (e.name !== "NotAllowedError" && e.name !== "AbortError") { found[this.name] = Promise.resolve(null); if (this.alt) { this.name = this.alt; this.once = false; this.alt = ''; } return this.start(); } this.wait = true; return; } if (this.dead) { a.pause(); return; } }
       else { const c = ctx(); if (!c) return; let b; try { b = await song(this.name); } catch (e) { note("曲を作れない", this.name, e.message); return; } if (this.dead) return; const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.loop = !this.once; s.playbackRate.value = rate; s.connect(g); g.connect(bgBus); g.gain.value = 0; this.src = s; this.g = g; this.at = c.currentTime; s.start(0, this.pos % b.duration); if (this.once) s.onended = () => this.end(); note("曲", this.name, "合成"); }
       this.busy = false; if (this.once) this.v = 1; if (this.held) this.hold();
     },
@@ -78,7 +78,7 @@
     },
   };
   const old = [];
-  function bgm(name, o) { o = o || {}; if (now && now.name === name && !o.again && !now.dead) return; unover(true); if (now) { now.to = 0; if (now.held || now.wait) now.kill(); else old.push(now); } rate = 1; now = name ? new Tune(name, o.once, o.then) : null; if (now) now.start(); }
+  function bgm(name, o) { o = o || {}; if (now && now.name === name && !o.again && !now.dead) return; unover(true); if (now) { now.to = 0; if (now.held || now.wait) now.kill(); else old.push(now); } rate = 1; now = name ? new Tune(name, o.once, o.then) : null; if (now) { now.alt = o.alt || ""; now.start(); } }
   // 曲を鳴らさずに用意だけしておく（スタートの合図のあいだに作り、合図が終わったらすぐ始められるように）
   function prep(name) { find(name).then(h => { if (!h) song(name).catch(() => {}); }).catch(() => {}); }
   // いまの曲を止めて別の曲をかぶせ（むてき）、終わったら続きへ戻す
@@ -167,7 +167,7 @@
   G.sound = {
     close,
     bgm, prep, over: overlay, se, stopSE, engine, amb, duck(k) { duck = k; }, rate(k) { rate = k; }, stop() { bgm(null); engine(null); amb(null); }, get set() { return set; }, log, get now() { return now && !now.dead ? now.name : null; }, playing: () => [now, over, ...old].filter(q => q && !q.dead && !q.held && !q.wait && q.to > 0).map(q => q.name),
-    volume(k, v) { set[k] = Math.max(0, Math.min(10, v)); set.mute = false; save(); }, mute() { set.mute = !set.mute; save(); if (G.sound.onmute) G.sound.onmute(set.mute); }, local: () => Promise.all([find("title").then(q => !!q), hasSE()]), find, FX: Object.keys(FX), FILES: SE, useKit(k) { if (kit) kit.engine(null); kit = k; engineT = 0; }, get kit() { return kit; }, wake,
+    volume(k, v) { set[k] = Math.max(0, Math.min(10, v)); set.mute = false; save(); }, mute() { set.mute = !set.mute; save(); if (G.sound.onmute) G.sound.onmute(set.mute); }, put(name, h) { if (h) found[name] = Promise.resolve(h); else delete found[name]; }, local: () => Promise.all([find("title").then(q => !!q), hasSE()]), find, FX: Object.keys(FX), FILES: SE, useKit(k) { if (kit) kit.engine(null); kit = k; engineT = 0; }, get kit() { return kit; }, wake,
   };
   addEventListener("keydown", (e) => { if (e.code === "KeyM" && !e.repeat && !/INPUT|TEXTAREA/.test((e.target || {}).tagName || "")) G.sound.mute(); });
 })(window.GAME = window.GAME || {});
