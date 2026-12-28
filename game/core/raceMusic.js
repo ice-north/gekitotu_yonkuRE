@@ -4,14 +4,14 @@
 (function (G) {
   const S = G.sound, OK = /\.(mp3|m4a|aac|ogg|opus|wav|flac)$/i, MIME = { mp3: "audio/mpeg", m4a: "audio/mp4", aac: "audio/aac", ogg: "audio/ogg", opus: "audio/ogg", wav: "audio/wav", flac: "audio/flac" };
   const type = (n) => MIME[n.split(".").pop().toLowerCase()], titleOf = (n) => n.replace(/\.[^.]+$/, "");
-  let list = [], bag = [], last = "", busy = "", msg = "", urls = [];
+  let list = [], town = "", bag = [], last = "", busy = "", msg = "", urls = [];
   // ----- ブラウザの中の置き場所 -----
   const db = () => new Promise((ok, ng) => { const q = indexedDB.open("gekitotu.raceMusic", 1); q.onupgradeneeded = () => q.result.createObjectStore("songs", { keyPath: "n" }); q.onsuccess = () => ok(q.result); q.onerror = () => ng(q.error); });
   async function tx(mode, f) { const d = await db(); try { return await new Promise((ok, ng) => { const t = d.transaction("songs", mode), q = f(t.objectStore("songs")); t.oncomplete = () => ok(q && q.result); t.onabort = t.onerror = () => ng(t.error); }); } finally { d.close(); } }
   // ----- 使う曲を入れかえる：a＝[{ n: ファイル名, b: Blob, g: 音量をそろえる倍率 }] -----
   function use(a) {
-    for (const q of list) S.put(q.id, null); const gone = urls; setTimeout(() => gone.forEach(u => URL.revokeObjectURL(u)), 4000); urls = []; bag = []; last = "";
-    list = a.map(q => { const u = URL.createObjectURL(q.b), id = "rc:" + q.n; urls.push(u); S.put(id, { src: u, g: q.g }); return { id, n: titleOf(q.n) }; }); paint();
+    for (const q of list) S.put(q.id, null); if (town) S.put("town", null); town = "";      // 町の曲（sound.js の TOWN_BGM）が入っていたら、レースには出さず、町で流す const gone = urls; setTimeout(() => gone.forEach(u => URL.revokeObjectURL(u)), 4000); urls = []; bag = []; last = "";
+    list = a.map(q => { const u = URL.createObjectURL(q.b), T = titleOf(q.n) === G.TOWN_BGM, id = T ? "town" : "rc:" + q.n; urls.push(u); S.put(id, { src: u, g: q.g }); if (T) town = id; return { id, n: titleOf(q.n) }; }).filter(q => q.id !== "town"); paint();
   }
   // つぎの曲：全部がひと回りするまで同じ曲は出さない。ひと回りしたときも、同じ曲を続けない
   function next() {
@@ -37,12 +37,12 @@
   inp.addEventListener("change", () => { take(inp.files).then(() => { inp.value = ""; }); });
   const pick = document.createElement("button"), off = document.createElement("button"), tx1 = document.createElement("small"); pick.id = "rm_pick"; off.id = "rm_off"; off.textContent = "はずす"; tx1.id = "rm_tx"; el.append(pick, off, tx1);
   pick.addEventListener("click", () => { if (!busy) inp.click(); }); off.addEventListener("click", () => { clear(); pick.focus(); });
-  function paint() { pick.textContent = busy || (list.length ? "選びなおす" : inp.webkitdirectory ? "曲のフォルダを選ぶ" : "曲を選ぶ"); off.hidden = !list.length || !!busy; tx1.textContent = [list.length ? `${list.length}曲からランダム` : busy ? "" : "いまは、会場ごとの曲", msg].filter(Boolean).join("。"); }
+  function paint() { pick.textContent = busy || (list.length || town ? "選びなおす" : inp.webkitdirectory ? "曲のフォルダを選ぶ" : "曲を選ぶ"); off.hidden = !list.length && !town || !!busy; tx1.textContent = [list.length ? `${list.length}曲からランダム` : busy ? "" : "いまは、会場ごとの曲", town ? "町の曲も入っています" : "", msg].filter(Boolean).join("。"); }
   // ----- はじまり -----
   const ready = (async () => {
     paint(); let a = []; try { a = await tx("readonly", s => s.getAll()) || []; } catch (e) { /* 使えないブラウザ */ }
     if (!a.length && window.GK_RC) a = Object.entries(window.GK_RC).map(([n, q]) => { const s = atob(q.d), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return { n, b: new Blob([u], { type: type(n) }), g: q.g || 0.32 }; });
-    if (a.length && !list.length && !busy) use(a);
+    if (a.length && !list.length && !town && !busy) use(a);
   })();
   G.raceMusic = { next, take, clear, ready, get list() { return list.map(q => q.n); } };
 })(window.GAME = window.GAME || {});
