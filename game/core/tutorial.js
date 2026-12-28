@@ -1,15 +1,15 @@
 // game/core/tutorial.js - 走り方の練習：1つずつやってみると次へ進む
 (function (G) {
-  const key = (d, k, p, t) => `<b>${d === "touch" ? t : d === "pad" ? p : k}</b>`;
+  const nm = (a, d) => G.keymap.label(a, d === "pad" ? "p" : "k"), key = (d, k, p, t) => `<b>${d === "touch" ? t : d === "pad" ? p : k}</b>`;
   //  text(d) … d は使っている操作（key / pad / touch）  on … 始まるとき  ok(m, S, dt) … できたら true（S は、その段だけのメモ）
   const STEPS = [
-    { t: "走り出す", text: (d) => d === "touch" ? "アクセルは自動。そのままスピードを上げよう" : `${key(d, "↑", "RT / A")} で アクセル。スピードを上げよう`, ok: (m) => m.speed > 12 },
-    { t: "曲がる", text: (d) => `${key(d, "← →", "左スティック", "左のハンドル")} で 左にも右にも曲がってみよう`, ok(m, S, dt) { if (m.steer > 0.35) S.r = (S.r || 0) + dt; if (m.steer < -0.35) S.l = (S.l || 0) + dt; return S.r > 0.3 && S.l > 0.3; } },
-    { t: "ドリフト", text: (d) => `カーブで曲がりながら ${key(d, "↓", "LT", "ドリフト")}。すべるほど、バッテリーがたまる`, ok: (m) => m.drift && m.driftLen > 6 },
-    { t: "ブースト", text: (d) => `直線で ${key(d, "Shift / X", "X / RB", "ブースト")} を押している間、加速する`, on(m) { m.battery = 100; }, ok(m, S, dt) { if (m.boosting) S.t = (S.t || 0) + dt; else if (m.battery < 20) m.battery = 60; return S.t > 0.9; } },
+    { t: "走り出す", text: (d) => d === "touch" ? "アクセルは自動。そのままスピードを上げよう" : `${key(d, nm("up", "key"), nm("up", "pad"))} で アクセル。スピードを上げよう`, ok: (m) => m.speed > 12 },
+    { t: "曲がる", text: (d) => `${key(d, nm("left", "key") + "・" + nm("right", "key"), "左スティック", "左のハンドル")} で 左にも右にも曲がってみよう`, ok(m, S, dt) { if (m.steer > 0.35) S.r = (S.r || 0) + dt; if (m.steer < -0.35) S.l = (S.l || 0) + dt; return S.r > 0.3 && S.l > 0.3; } },
+    { t: "ドリフト", text: (d) => `カーブで曲がりながら ${key(d, nm("brake", "key"), nm("brake", "pad"), "ドリフト")}。すべるほど、バッテリーがたまる`, ok: (m) => m.drift && m.driftLen > 6 },
+    { t: "ブースト", text: (d) => `直線で ${key(d, nm("boost", "key"), nm("boost", "pad"), "ブースト")} を押している間、加速する`, on(m) { m.battery = 100; }, ok(m, S, dt) { if (m.boosting) S.t = (S.t || 0) + dt; else if (m.battery < 20) m.battery = 60; return S.t > 0.9; } },
     { t: "ジャンプ", text: () => "ジャンプ台で飛ぼう。まっすぐ着地すると、バッテリーが回復する", ok: (m, S) => { if (!m.ground && m.air > 0.4) S.up = 1; return S.up && m.ground; } },
-    { t: "せり合い", text: (d) => `相手に並んでぶつかろう。せり合いになったら ${key(d, "Z", "B / LB", "タックル")} で決める`, rival: 1, on(m) { m.battery = 100; }, ok: (m, S, dt, r, ev) => { if (m.battery < 30) m.battery = 70; if (ev.some(e => (e[0] === "tackle" && e[1] === m.id) || ((e[0] === "strike" || e[0] === "win" || e[0] === "parry") && (e[1] === m.id || e[2] === m.id)))) S.hit = 1; if (m.cl || r.cl) S.touch = 1; return S.hit && S.touch; } },
-    { t: "アイテム", text: (d) => `前の相手に ${key(d, "C", "Y", "アイテム")} で 輪ゴム弾を飛ばそう`, rival: 1, on(m) { m.item = "band"; }, ok: (m) => !m.item },
+    { t: "せり合い", text: (d) => `相手に並んでぶつかろう。せり合いになったら ${key(d, nm("tackle", "key"), nm("tackle", "pad"), "タックル")} で決める`, rival: 1, on(m) { m.battery = 100; }, ok: (m, S, dt, r, ev) => { if (m.battery < 30) m.battery = 70; if (ev.some(e => (e[0] === "tackle" && e[1] === m.id) || ((e[0] === "strike" || e[0] === "win" || e[0] === "parry") && (e[1] === m.id || e[2] === m.id)))) S.hit = 1; if (m.cl || r.cl) S.touch = 1; return S.hit && S.touch; } },
+    { t: "アイテム", text: (d) => `前の相手に ${key(d, nm("item", "key"), nm("item", "pad"), "アイテム")} で 輪ゴム弾を飛ばそう`, rival: 1, on(m) { m.item = "band"; }, ok: (m) => !m.item },
   ];
   G.tutorial = {
     count: STEPS.length,
