@@ -1,0 +1,13 @@
+// 町の地図で光らせる場所の試験。node tools/test/hot.cjs
+const R = __dirname + "/../../"; globalThis.GAME = {}; const G = globalThis.GAME, M = {}; globalThis.localStorage = { getItem: (k) => k in M ? M[k] : null, setItem: (k, v) => { M[k] = v; }, removeItem: (k) => { delete M[k]; } };
+require("vm").runInThisContext(require("fs").readFileSync(R + "src/data/cars.js", "utf8")); for (const f of ["data/carInfo.js", "data/courses.js", "data/careerData.js", "data/drivers.js", "data/townData.js", "data/townEvents.js", "data/townPlay.js", "data/townSwap.js", "data/portData.js", "data/natData.js", "sim/track.js", "sim/car.js", "sim/setup.js", "sim/driver.js", "sim/race.js", "sim/job.js", "core/career.js", "core/town.js", "core/replay.js"]) require(R + "game/" + f);
+const C = G.career, T = G.town; let bad = 0; const ok = (c, m) => { console.log(c ? "OK " : "NG ", m); if (!c) bad++; };
+let e = "", cnt = {}, soft = 0, tot = 0, none = 0;
+for (const port of [false, true]) for (const seed of [2, 31, 900]) { C.fresh(18); T.fresh(seed); const D = T.data; D.port.open = true; D.port.n = 1; D.port.in = port; for (let d = 0; d < 84; d++) for (let s = port ? 1 : 0; s < 3; s++) {
+  D.day = d; D.slot = s; const n = T.now(), h = T.hot(n), big = h.filter(q => q.big); tot++; cnt[big.length] = (cnt[big.length] || 0) + 1; if (!h.length) none++; if (h.length && !big.length) soft++;
+  if (new Set(h.map(q => q.place)).size !== h.length || !h.every(q => (port ? G.PORT : G.TOWN)[q.place])) e = "場所"; if (big.length && big.length !== h.length) e = "うすい光が混ざる"; if (n.cup && (h.length !== 1 || h[0].place !== n.cup.place || !h[0].big)) e = "大会の日";
+  if (!n.cup) for (const p in n.races) if ((n.races[p].ev || n.races[p].kid || n.races[p].bro) && !T.natGo() && !big.some(q => q.place === p)) e = "イベントが光らない"; if (n.live && !T.natGo() && !big.some(q => q.place === n.live.place || n.live.sale && q.place === "shop")) e = "できごとが光らない";
+} }
+ok(!e, "イベントのある所が光り、大会の時間は大会だけ " + e); console.log("   光の柱の数ごとの回数", JSON.stringify(cnt), "うすい光だけ", soft, "光なし", none, "全部", tot); ok(none < tot * 0.02, "光がひとつもない時間は、ほとんどない");
+T.fresh(5); const D = T.data; D.port.open = true; ok(T.hot(T.now()).some(q => q.place === "station"), "切符をもらったら、駅が光る"); D.day = T.natDay(0); D.slot = 0; D.cup = [{ d: D.day - 7, m: 3 }]; const g = T.natGo(), h = T.hot(T.now()); ok(!g || h.length === 1 && h[0].place === "station", "全国大会の朝は、駅だけ " + !!g);
+const R1 = G.TOWN_SWAP.find(r => r.dig); D.day = 1; D.port.n = 1; const b0 = JSON.stringify(T.hot(T.now())); D.swap[R1.id] = R1.step.length + 1; ok(JSON.stringify(T.hot(T.now())) === b0, "宝の地図の場所は、教えない"); process.exit(bad ? 1 : 0);

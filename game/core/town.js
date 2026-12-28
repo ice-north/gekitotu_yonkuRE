@@ -226,6 +226,14 @@
     kuji() { if (!T.spend(G.CANDY.kuji)) return null; const r = rnd("kuji", D.kn++), x = r(), o = { again: x >= 0.38 && x < 0.52 }; if (x < 0.06) { o.deco = one(T.lack().length ? T.lack() : ["crown"], r); T.deco(o.deco); } else if (x < 0.38) { o.toy = one(Object.keys(G.TOYS), r); T.toy(o.toy); } else if (o.again) { C.data.money += G.CANDY.kuji; C.save(); } T.save(); return o; },
     toy(id) { D.toys[id] = Math.min(99, (D.toys[id] || 0) + 1); if (!D.pocket) D.pocket = id; }, buyToy(id) { if (!G.TOYS[id] || !T.spend(G.CANDY.toy)) return false; T.toy(id); T.save(); return true; }, pack(id) { D.pocket = D.toys[id] ? id : ""; T.save(); },
     // ===== 祭りの出店：季節の行事の日の、昼と夕方 =====
+    // 地図で光らせる場所。big＝イベント（光の柱）。大会の時間は、大会だけ。何もない時間は、草レースの場所をうすく（big＝false）
+    //   宝の地図の場所は、自分で探すものなので、ここには入れない
+    hot(n) {
+      const l = Object.keys(n.races), out = (a, big) => [...new Set(a)].map(place => ({ place, big })), cup = l.filter(p => n.races[p].name || n.races[p].nat != null); if (D.nat.in) return cup.length ? out(cup, true) : out(["gate"], false);
+      if (T.natGo()) return out(["station"], true); if (cup.length) return out(cup, true);
+      const a = l.filter(p => n.races[p].ev || n.races[p].bro || n.races[p].kid); for (const p in n.jobs) if (n.jobs[p].rush) a.push(p); if (n.live && n.live.sale) a.push("shop"); if (T.stalls()) a.push(T.stalls()); if (!D.port.in && D.port.open && !D.port.n) a.push("station");
+      for (const q of T.swaps()) if (q.ok) for (const p in n.at) if (n.at[p].includes(q.who)) a.push(p); return a.length ? out(a, true) : out(l, false);
+    },
     stalls() { return !D.port.in && !D.nat.in && T.agenda(D.day) === "season" && D.slot ? T.evPlace(D.day, "season") : null; }, left: (k) => G.STALL_MAX - (D.stall && D.stall.d === D.day && D.stall.n[k] || 0),
     stallIn(k) { if (!T.stalls() || T.left(k) < 1 || !T.spend(G.STALL_COST)) return false; if (!D.stall || D.stall.d !== D.day) D.stall = { d: D.day, n: {} }; D.stall.n[k] = (D.stall.n[k] || 0) + 1; T.save(); return true; },
     stallEnd(k, hits) { const S = G.TOWN_STALL[k], o = { hits }; if (hits > 2 && !D.deco[S.prize]) { o.deco = S.prize; T.deco(o.deco); } else if (hits > 1) { const r = rnd("stall", k, D.day, D.stall.n[k]); o.toy = one(Object.keys(G.TOYS), r); T.toy(o.toy); if (hits > 2) T.toy(o.toy); o.n = hits > 2 ? 2 : 1; } T.save(); return o; },

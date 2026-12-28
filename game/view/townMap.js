@@ -63,6 +63,14 @@
     const boom = new T.InstancedMesh(unit, new T.MeshBasicMaterial({ color: "#fff" }), 144); boom.frustumCulled = false; boom.visible = false; scene.add(boom);
     function party(k, sn) { for (const m of fest.children.slice()) fest.remove(m); fx.length = 0; if (!k) return; const p = PL[k], C2 = FC[sn < 0 ? 2 : sn]; fest.position.set(p.x, 0, p.z); const pts = [[-2.1, 1.7], [2.1, 1.7], [2.1, -1.9], [-2.1, -1.9]]; pts.forEach(([x, z], i) => { bx(x, 0, z, 0.09, 1.9, 0.09, "#f4f1e6"); fx.push([bx(x + 0.32, 1.45, z, 0.56, 0.4, 0.05, C2[i % 2]), x]); if (sn < 0) return; const [a, b] = pts[(i + 1) % 4]; for (let j = 1; j < 7; j++) { const t = j / 7; bx(x + (a - x) * t, 1.62 - Math.sin(t * Math.PI) * 0.35, z + (b - z) * t, 0.2, 0.24, 0.2, j % 2 ? C2[0] : C2[1], sn === 1 ? 0.9 : 0.25); } }); }
     // ----- ひみつ基地：段が進むと大きくなる。見つけるまでは、林の中の空き地 -----
+    // 光の柱：イベントのある場所の目じるし。上へいくほどうすい。足もとに、広がる輪
+    const beams = new T.Group(), bms = []; scene.add(beams); let bkey = "";
+    const fade = (() => { const c = document.createElement("canvas"); c.width = 4; c.height = 64; const x = c.getContext("2d"), q = x.createLinearGradient(0, 0, 0, 64); q.addColorStop(0, "#fff0"); q.addColorStop(0.35, "#ffffff8c"); q.addColorStop(1, "#ffff"); x.fillStyle = q; x.fillRect(0, 0, 4, 64); return new T.CanvasTexture(c); })();
+    const bGeo = new T.CylinderGeometry(1, 1, 1, 24, 1, true).translate(0, 0.5, 0), rGeo = new T.RingGeometry(0.86, 1, 40).rotateX(-Math.PI / 2), light = (c, map) => new T.MeshBasicMaterial({ color: c, map: map || null, transparent: true, depthWrite: false, fog: false, side: T.DoubleSide, toneMapped: false });
+    function beam(l) {
+      for (const [m] of bms) m.material.dispose(); beams.clear(); bms.length = 0;
+      l.forEach((q, i) => { const p = PL[q.place], put = (g, c, kind, y) => { const m = new T.Mesh(g, light(c, kind < 2 ? fade : null)); m.position.set(p.x, y, p.z); m.renderOrder = 5 + kind; beams.add(m); bms.push([m, kind, q.big, i]); }; if (q.big) { put(bGeo, "#ffb81e", 0, 0.05); put(bGeo, "#fffbe0", 1, 0.05); } put(rGeo, q.big ? "#ffd23a" : "#ffffff", 2, 0.13); put(rGeo, q.big ? "#ffd23a" : "#ffffff", 3, 0.13); });
+    }
     const den = new T.Group(); if (PL.base) den.position.set(PL.base.x, 0, PL.base.z); scene.add(den); let dn = -1, wood = new T.Group(); scene.add(wood);
     function camp(n) {
       for (const g of [den, wood]) for (const m of g.children.slice()) g.remove(m); const to = (g) => (x, y, z, w, h, d, c, e) => { const m = new T.Mesh(unit, mat(c, e || 0)); m.position.set(x, y + h / 2, z); m.scale.set(w, h, d); m.castShadow = m.receiveShadow = true; g.add(m); }, b = to(den), p = to(wood); if (!n) return;
@@ -84,6 +92,7 @@
       // 朝・昼・夕方と天気で、光の色をかえる
       // 季節：木と草の色をかえる
       season(n) { if (n === sea4) return; sea4 = n; let k = 7; const r = () => (k = k * 16807 % 2147483647) / 2147483647, L4 = [["#f2a9c4", "#f7c3d5", "#6fa850"], ["#3f8a3c", "#4f9a44", "#478f40"], ["#d8702a", "#c9452a", "#e0a53a"], ["#e8eff2", "#cfdcde", "#8fa79a"]][n], G4 = [["#86b85e", "#7fb058"], ["#6fa84e", "#679f49"], ["#a8a452", "#9f9a4e"], ["#dfe7e8", "#cfdad8"]][n]; for (let i = 0; i < leaf.length; i += 2) { const c = L4[r() * 3 | 0]; solid.setColorAt(leaf[i], col.set(c)); solid.setColorAt(leaf[i + 1], col.set(c).offsetHSL(0, 0, 0.04)); } for (const i of grass) solid.setColorAt(i, col.set(G4[r() * 2 | 0])); solid.instanceColor.needsUpdate = true; },
+      hot(l) { const k = l.map(q => q.place + q.big).join(); if (k !== bkey) { bkey = k; beam(l); } },
       den(n) { if (!D && n !== dn) camp(dn = n); },
       // 行事のある場所に旗を立てる。sn＝季節の行事の日なら、その季節
       fest(k, sn, slot) { const q = k + "|" + sn; if (q !== fkey) { fkey = q; party(k, sn); } fest.visible = !!k; fall = sn; bits.visible = sn === 0 || sn === 2 || sn === 3; if (bits.visible) { bit.forEach((_, i) => bits.setColorAt(i, col.set([["#ffd0df", "#ffffff", "#f7a8c2"], 0, ["#e0702a", "#c9452a", "#e8b04a"], ["#ffffff", "#f0f8fc", "#ffffff"]][sn][i % 3]))); bits.instanceColor.needsUpdate = true; } boom.visible = sn === 1 && slot === 2; },
@@ -100,6 +109,7 @@
         const tn = Math.tan(13 * Math.PI / 180), hw = tall ? 9.5 : D ? 22.4 : 21.5, hh = tall ? 11 : 13.6, dist = Math.max(hw / (tn * fw / fh), hh / tn); cam.fov = 26; cam.aspect = fw / fh; const a = 0.9; cam.position.set(look.x, Math.sin(a) * dist, look.z + Math.cos(a) * dist); cam.near = 5; cam.far = dist + 60; cam.lookAt(look.x, 0, look.z); scene.fog.near = (rain.visible || scene.fog.near < 40 ? dist - 14 : dist + 6); scene.fog.far = scene.fog.near + 62;
         cam.setViewOffset(fw, fh, -free[0], -free[1], w, h); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); sun.target.position.set(0, 0, 0);
         shore.forEach(([x, z], i) => { const s = Math.sin(t * 0.9 + i * 0.4) * 0.35; M4.compose(V.set(x, -0.33, z + s), Qn.identity(), W.set(0.7, 0.03, 0.2 + 0.12 * Math.sin(t * 1.3 + i))); foam.setMatrixAt(i, M4); }); foam.count = shore.length; foam.instanceMatrix.needsUpdate = true; for (const c of clouds) { c.position.x += dt * 0.35; if (c.position.x > 30) c.position.x = -30; }
+        for (const [m, kind, big, i] of bms) { const u = 0.5 + 0.5 * Math.sin(t * 3 + i); if (kind < 2) { const r = kind ? 0.5 + u * 0.12 : 1.5 + u * 0.15; m.scale.set(r, kind ? 17 : 15, r); m.material.opacity = kind ? 0.75 : 0.42 + u * 0.2; } else { const c = (t * 0.55 + (kind - 2) / 2 + i * 0.3) % 1, r = 1.5 + c * 2; m.scale.set(r, 1, r); m.material.opacity = (1 - c) * (big ? 0.95 : 0.6); } }
         if (fest.visible) fx.forEach(([m, x], i) => { m.rotation.y = Math.sin(t * 2.6 + i) * 0.35; m.position.x = x + 0.05 + Math.cos(m.rotation.y) * 0.28; });
         if (bits.visible) { const v = fall === 3 ? 1.1 : 1.6, sz = fall === 3 ? 0.13 : 0.17; bit.forEach((b, i) => { b[1] -= dt * v; b[0] += dt * (0.7 + Math.sin(t * 1.4 + b[3]) * 0.8); if (b[1] < 0) b[1] += 13; if (b[0] > 26) b[0] -= 52; M4.compose(V.set(b[0], b[1], b[2]), fall === 3 ? Qn.identity() : Qn.setFromAxisAngle(up, t * 2 + b[3]), W.set(sz, 0.03 + (fall === 3 ? 0.1 : 0), sz)); bits.setMatrixAt(i, M4); }); bits.instanceMatrix.needsUpdate = true; }
         // 花火：3つを順に、くり返し上げる
