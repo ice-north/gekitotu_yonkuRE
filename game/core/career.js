@@ -1,9 +1,11 @@
 // game/core/career.js - マシンと部品の記録と、大会（リーグ）の組み立て（画面には触らない）
+//   ストーリーの記録は3つまで持てる（at＝いま使っている番号。1つめは、前からある記録の名前のまま）
 //   記録は2つ。ストーリー用（お金をためて集める）と、フリー大会用（全マシン・全部品がそろい、どの大会にも出られる）。mode() で切り替える
 (function (G) {
   const KEY = "gekitotu_re2_v1", FKEY = "gekitotu_re2_free_v1", N = 6, MAX = 9999999; let D = null, S0 = null, F0 = null, free = false;      // D＝いま使う方の記録 S0＝ストーリー F0＝フリー大会
   G.TEST = true;      // ガレージのテスト用ボタン（お金最大・データリセット）。公開するときは false にする
   const store = () => { try { return localStorage; } catch (e) { return null; } };
+  const SKEY = "gekitotu.slot", SLOTS = 3, tail = (i) => i ? "_d" + (i + 1) : ""; let at = (() => { try { const n = +store().getItem(SKEY); return Number.isInteger(n) && n > 0 && n < SLOTS ? n : 0; } catch (e) { return 0; } })(); const key = () => free ? FKEY : KEY + tail(at);
   const evId = (l, e) => l + "-" + e, num = (v, a, b, d) => typeof v === "number" && isFinite(v) ? Math.max(a, Math.min(b, v)) : d;
   // 売るのをやめた部品（前の電子装備）：持っていた記録は、買ったときの値段で引き取る
   const GONE = { a4: 1200, a1: 1500, a2: 2600, a3: 3600 }, refund = (l) => Array.isArray(l) ? Object.keys(GONE).reduce((s, k) => s + (l.includes(k) ? GONE[k] : 0), 0) : 0;
@@ -19,19 +21,27 @@
   // フリー大会の記録を、全マシン・全部品がそろった形にする。はじめて作るときは、いまのマシンの組み立て・メダル・自己ベストを引き継ぐ
   function stockUp(q) {
     const c = JSON.parse(JSON.stringify(q || S0 || { v: 1, active: 0, cars: [Object.assign({ id: 18, color: "" }, G.newSetup())], medals: {}, best: {} })), on = c.cars[c.active].id;
-    c.parts = G.PARTS.filter(p => p.lg < 9 || S0 && S0.parts.includes(p.id)).map(p => p.id);      /* 宝の地図の部品は、ストーリーで見つけた物だけ */ c.cars = G.CARS.map((_, i) => c.cars.find(x => x.id === i) || Object.assign({ id: i, color: "" }, G.newSetup())); c.active = on; if (!q) c.stat = null; return clean(c);
+    const tre = new Set(); for (let i = 0; i < SLOTS; i++) { const z = C.peek(i); if (z && z.parts) for (const p of z.parts) tre.add(p); }
+    c.parts = G.PARTS.filter(p => p.lg < 9 || S0 && S0.parts.includes(p.id) || tre.has(p.id)).map(p => p.id);      /* 宝の地図の部品は、ストーリーで見つけた物だけ */ c.cars = G.CARS.map((_, i) => c.cars.find(x => x.id === i) || Object.assign({ id: i, color: "" }, G.newSetup())); c.active = on; if (!q) c.stat = null; return clean(c);
   }
   const all = (d, l) => !!d && G.LEAGUES[l].ev.every((_, e) => d.medals[evId(l, e)] > 0), won = (l) => all(F0, l) || all(S0, l);      // その大会の、全種目でメダルを取ったか
   const C = G.career = {
     get data() { return D; }, get free() { return free; }, evId, full: (l) => all(D, l),
     // どちらの記録を使うか
     mode(f) { if (!S0 && !F0) C.load(); free = !!f; if (free) F0 = stockUp(F0); D = free ? F0 : S0; if (free) C.save(); return D; },
-    load() { const s = store(); if (s) { S0 = read(s, KEY); F0 = read(s, FKEY); if (free) F0 = stockUp(F0); D = free ? F0 : S0; } return D; },
-        save() { const s = store(); try { if (s) s.setItem(free ? FKEY : KEY, JSON.stringify(D)); return true; } catch (e) { return false; } },
+    load() { const s = store(); if (s) { S0 = read(s, KEY + tail(at)); F0 = read(s, FKEY); if (free) F0 = stockUp(F0); D = free ? F0 : S0; } return D; },
+        save() { const s = store(); try { if (s) s.setItem(key(), JSON.stringify(D)); return true; } catch (e) { return false; } },
     set(q) { return put(clean(q)); },
+    // ===== ストーリーの3つの記録 =====
+    SLOTS, get slot() { return at; }, tail: () => tail(at), tailOf: tail,
+    // のぞくだけ。null＝空き {bad}＝こわれていて読めない
+    peek(i) { const s = store(); let t = null; try { t = s && s.getItem(KEY + tail(i)); } catch (e) { /* 読めない環境 */ } if (!t) return i === at && S0 || null; return read(s, KEY + tail(i)) || { bad: true }; },
+    pick(i) { if (!(i >= 0 && i < SLOTS)) return false; free = false; at = i; S0 = D = null; const s = store(); try { if (s) s.setItem(SKEY, String(i)); } catch (e) { /* 覚えられなくても遊べる */ } C.load(); return true; },
+    // 1つだけ消す。ほかの番号と、フリー大会の記録には触らない
+    drop(i) { const s = store(); try { if (s) s.removeItem(KEY + tail(i)); } catch (e) { return false; } if (i === at) { S0 = null; if (!free) D = null; } return true; },
     fresh(id) { free = false; put({ v: 1, money: 500, active: 0, cars: [Object.assign({ id, color: "" }, G.newSetup())], parts: [], medals: {}, best: {}, stat: { races: 0, kos: 0, earned: 0 }, champ: false, sold: -1, lost: {}, sets: [null, null, null] }); C.save(); return D; },
     // テスト用。wipe は、いま使っている方の記録だけを消す
-    rich() { D.money = MAX; C.save(); }, wipe() { put(null); const s = store(); try { if (s) s.removeItem(free ? FKEY : KEY); if (free) { const c = S0; S0 = null; F0 = stockUp(null); S0 = c; D = F0; C.save(); } return true; } catch (e) { return false; } },
+    rich() { D.money = MAX; C.save(); }, wipe() { put(null); const s = store(); try { if (s) s.removeItem(key()); if (free) { const c = S0; S0 = null; F0 = stockUp(null); S0 = c; D = F0; C.save(); } return true; } catch (e) { return false; } },
     // 見た目に出る物：部品と、屋根の飾り・ドアのシール
     looks(c) { c = c || C.car(); return Object.assign({}, c.parts, c.deco ? { deco: c.deco } : null, c.seal ? { seal: c.seal } : null); }, dress(id) { const c = C.car(), k = G.DECO[id].seal ? "seal" : "deco"; if (c[k] === id) delete c[k]; else c[k] = id; C.save(); },
     car() { return D.cars[D.active]; }, spec(c) { c = c || C.car(); return G.specOf(c.id, c); },

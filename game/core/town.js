@@ -34,11 +34,14 @@
   const NAT_ADD = [0.002, 0.003, 0.004], homeSpec = (S, h) => { if (h) { S.tyre = Object.assign({}, S.tyre); for (const n in h) S.tyre[n] = (S.tyre[n] || 1) * h[n]; } return S; };      // 全国大会の相手：回を追うごとの強さと、土地ごとに得意な路面
   const T = G.town = {
     KEY, RACE, WHO, PORTER, ALL, get data() { return D; }, clean,
-    load() { const s = store(); try { D = s ? clean(JSON.parse(s.getItem(KEY))) : D; } catch (e) { D = null; } return D; },
-    has() { if (D) return true; const s = store(); try { return !!(s && clean(JSON.parse(s.getItem(KEY)))); } catch (e) { return false; } },
-    save() { const s = store(); try { if (s) s.setItem(KEY, JSON.stringify(D)); return true; } catch (e) { return false; } },
+    load() { const s = store(); try { D = s ? clean(JSON.parse(s.getItem(KEY + C.tail()))) : D; } catch (e) { D = null; } return D; },
+    has() { if (D) return true; const s = store(); try { return !!(s && clean(JSON.parse(s.getItem(KEY + C.tail())))); } catch (e) { return false; } },
+    save() { const s = store(); try { if (s) s.setItem(KEY + C.tail(), JSON.stringify(D)); return true; } catch (e) { return false; } },
+    // 記録の番号を変えたら、町の記録も読み直す
+    turn() { D = null; return T.load(); }, peek(i) { try { return clean(JSON.parse(store().getItem(KEY + C.tailOf(i)))); } catch (e) { return i === C.slot ? D : null; } },
+    drop(i) { const s = store(); try { if (s) s.removeItem(KEY + C.tailOf(i)); } catch (e) { return false; } if (i === C.slot) D = null; return true; },
     fresh(seed) { D = clean({ v: 1, seed: seed || 1 + Math.floor(Math.random() * 1e9) }); T.save(); return D; },
-    wipe() { D = null; const s = store(); try { if (s) s.removeItem(KEY); } catch (e) { } },
+    wipe() { D = null; const s = store(); try { if (s) s.removeItem(KEY + C.tail()); } catch (e) { } },
     // ===== 日付 =====
     month: (d) => Math.floor((d == null ? D.day : d) / 28), week: (d) => Math.floor((d == null ? D.day : d) / 7) % 4, dow: (d) => (d == null ? D.day : d) % 7, sunday: (d) => T.dow(d) === 6, left: () => 6 - T.dow(),
     // 天気。大会の日は、昼の天気がそのまま大会の天気になる

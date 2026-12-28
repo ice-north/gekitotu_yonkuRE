@@ -132,7 +132,7 @@
     // 十字キー。地図の中はここで動かし、板と帯の中は、動ける先のボタンを返す
     step(dx, dy) { const z = zone(); if (!z) { put(onMark()); return null; } if (z === "t_map") { const k = toward(dx, dy); if (k) hover(k); else if (tight ? dy > 0 : dx > 0) put(first()); else if (dy < 0) put($("t_top").querySelector("button")); return null; } return [...$(z).querySelectorAll("button:not([disabled])")]; },
     // 板や帯のはしまで来たとき
-    edge(dx, dy) { const z = zone(); if (z === "t_top" ? dy > 0 : tight ? dy < 0 : dx < 0) put(onMark()); else if (z === "t_panel" && dy < 0) put($("t_top").querySelector("nav button")); }, get modal() { return talk || PLAY.modal ? $("t_talk") : sheet ? $("t_sheet") : null; }, reset() { PLAY.reset(); talk = from = null; goT = 0; sheet = ""; sel = "home"; last = -1; },
+    edge(dx, dy) { const z = zone(); if (z === "t_top" ? dy > 0 : tight ? dy < 0 : dx < 0) put(onMark()); else if (z === "t_panel" && dy < 0) put($("t_top").querySelector("nav button")); }, get modal() { return talk || PLAY.modal ? $("t_talk") : sheet ? $("t_sheet") : null; }, reset() { PLAY.reset(); talk = from = null; goT = 0; sheet = sure = note = ""; sel = "home"; last = -1; },
     // 毎コマ：模型を動かし、印を場所に合わせる
     update(dt, w, h) {
       PLAY.update(dt);
