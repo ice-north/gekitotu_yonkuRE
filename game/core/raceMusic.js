@@ -38,6 +38,8 @@
   const pick = document.createElement("button"), off = document.createElement("button"), tx1 = document.createElement("small"); pick.id = "rm_pick"; off.id = "rm_off"; off.textContent = "はずす"; tx1.id = "rm_tx"; el.append(pick, off, tx1);
   pick.addEventListener("click", () => { if (!busy) inp.click(); }); off.addEventListener("click", () => { clear(); pick.focus(); });
   function paint() { pick.textContent = busy || (list.length || town ? "選びなおす" : inp.webkitdirectory ? "曲のフォルダを選ぶ" : "曲を選ぶ"); off.hidden = !list.length && !town || !!busy; tx1.textContent = [list.length ? `${list.length}曲からランダム` : busy ? "" : "いまは、会場ごとの曲", town ? "町の曲も入っています" : "", msg].filter(Boolean).join("。"); }
+  // 町の曲の作者（設定のいちばん下）
+  { const q = G.SONG_DATA, e = document.getElementById("s_song"); if (q && e) { e.hidden = false; e.textContent = `町の曲「${q.title}」 作曲：${q.by}（${q.from}）。曲だけを取り出して使うこと・配ることは禁止です。`; } }
   // ----- はじまり -----
   const ready = (async () => {
     paint(); let a = []; try { a = await tx("readonly", s => s.getAll()) || []; } catch (e) { /* 使えないブラウザ */ }
