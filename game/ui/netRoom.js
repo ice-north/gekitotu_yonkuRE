@@ -1,4 +1,4 @@
-// game/ui/netRoom.js - 「遠くの人と対戦」の画面：招待コードでつなぐ → 部屋で車とコースを選ぶ → レース
+// game/ui/netRoom.js - 「オンライン対戦」の画面：招待コードでつなぐ → 部屋で車とコースを選ぶ → レース
 //   相手から届いた物は信用しない：名前は記号を取り、車・部品・コースは、あるものだけを通す。強すぎる部品（ストーリーの宝物）は G.fairSet で外れる
 (function (G) {
   const $ = (id) => document.getElementById(id), P = G.play, cfg = P.cfg, O = Object.assign({ name: "", car: 18, own: 0, course: "garden1", rev: 0, wx: "", tm: "", cpu: 4 }, cfg.online), keep = () => { cfg.online = O; P.save(); }, cars = G.CARS.length, CPU = [0, 2, 4];
