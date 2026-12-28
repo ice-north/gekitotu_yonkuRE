@@ -22,12 +22,14 @@
     const n = q.nat || {}, day = int(q.day, 0, 1e5, 0), s = int(q.slot, 0, 2, 0), log = (Array.isArray(n.log) ? n.log : []).filter((x, i, l) => x && Number.isInteger(x.y) && x.y >= 0 && [0, 1, 2, 3, 4, 5, 10, 11, 12].includes(x.p) && l.findIndex(z => z && z.y === x.y) === i).map(x => ({ y: x.y, p: x.p })).slice(-40), here = !!n.in && day === natDay(natY(day)), who = (Array.isArray(n.who) ? n.who : []).filter((k, i, l) => (G.NAT_REP[k] || G.NAT_PORT.includes(k)) && l.indexOf(k) === i).slice(0, 2), out = !!n.out || s > 0 && who.length < 2;
     return { in: here, out: here && out, pl: int(n.pl, 0, 2, 0), who: here && !out ? who : [], sl: int(n.sl, 0, 10, 0), log };
   }
+  // epi＝「話したいこと」で選んだ返事（1か2） chat＝聞いた立ち話
   // swap＝交換の道の進みぐあい（0 まだ聞いていない 1〜 何人めが欲しがっているか 人数+1 地図を持っている 人数+2 掘り当てた） used＝交換に出したたからもの dug＝最後に掘った時
   // 小学生の遊びの記録。box＝たからもの mat＝材料 got＝最後にひろった時 base＝基地の段 deco＝飾りの数 toys・pocket＝おもちゃ gn・kn＝ガチャとくじを引いた数 bro＝お兄ちゃんに勝った数と最後の週 loan＝借りている部品
   function play(q) {
     const N = (o, ref, m) => Object.keys(ref).reduce((r, k) => { const n = int(o && o[k], 0, m, 0); if (n) r[k] = n; return r; }, {}), l = q.loan, s = q.stall, toys = N(q.toys, G.TOYS, 99);
     const sw = {}; for (const R of G.TOWN_SWAP) { const n = int(q.swap && q.swap[R.id], 0, R.step.length + 2, 0); if (n) sw[R.id] = n; }
-    return { swap: sw, used: N(q.used, G.TOWN_BOX, 999), dug: int(q.dug, -1, 1e6, -1), box: N(q.box, G.TOWN_BOX, 999), mat: int(q.mat, 0, 999, 0), got: int(q.got, -1, 1e6, -1), base: int(q.base, 0, G.TOWN_BASE.length - 1, 0), deco: N(q.deco, G.DECO, 999), toys, pocket: Object.keys(toys).includes(q.pocket) ? q.pocket : "", gn: int(q.gn, 0, 1e6, 0), kn: int(q.kn, 0, 1e6, 0), bro: { n: int(q.bro && q.bro.n, 0, 99, 0), w: int(q.bro && q.bro.w, -1, 1e5, -1) }, loan: l && G.part(l.id) && Number.isInteger(l.d) ? { id: l.id, d: l.d } : null, stall: s && Number.isInteger(s.d) ? { d: s.d, n: N(s.n, G.TOWN_STALL, 9) } : null };
+    const ep = {}; for (const k in G.TOWN_EPI) { const n = int(q.epi && q.epi[k], 0, 2, 0); if (n) ep[k] = n; }
+    return { epi: ep, chat: (Array.isArray(q.chat) ? q.chat : []).filter((x, i, l) => !!G.TOWN_CHAT[x] && l.indexOf(x) === i), swap: sw, used: N(q.used, G.TOWN_BOX, 999), dug: int(q.dug, -1, 1e6, -1), box: N(q.box, G.TOWN_BOX, 999), mat: int(q.mat, 0, 999, 0), got: int(q.got, -1, 1e6, -1), base: int(q.base, 0, G.TOWN_BASE.length - 1, 0), deco: N(q.deco, G.DECO, 999), toys, pocket: Object.keys(toys).includes(q.pocket) ? q.pocket : "", gn: int(q.gn, 0, 1e6, 0), kn: int(q.kn, 0, 1e6, 0), bro: { n: int(q.bro && q.bro.n, 0, 99, 0), w: int(q.bro && q.bro.w, -1, 1e5, -1) }, loan: l && G.part(l.id) && Number.isInteger(l.d) ? { id: l.id, d: l.d } : null, stall: s && Number.isInteger(s.d) ? { d: s.d, n: N(s.n, G.TOWN_STALL, 9) } : null };
   }
   const PLv = (p) => !!G.TOWN[p].venue, MUL = [1, 1.4, 1.9, 2.5];
   const nearV = (p) => PLv(p) ? p : RACE.map(k => [Math.hypot(G.TOWN[k].x - G.TOWN[p].x, G.TOWN[k].z - G.TOWN[p].z), k]).sort((a, b) => a[0] - b[0])[0][1];      // いちばん近い会場
@@ -192,8 +194,17 @@
       const l = T.lv(k), set = F.say[l < 2 ? 0 : l < 4 ? 1 : 2]; out.lines.push(l >= 4 && r() < 0.4 ? one(F.say[1], r) : one(set, r)); if (l >= 2 && r() < 0.6 && WHO.includes(k)) { const h = T.hint(); if (h) out.lines.push(h); }
       if (l >= 3 && !D.gift.includes(k)) { D.gift.push(k); const p = G.part(F.gift), have = C.data.parts.includes(p.id), money = have ? Math.round(p.price * 0.6 / 50) * 50 : 0; if (have) C.data.money = Math.min(9999999, C.data.money + money); else C.data.parts.push(p.id); C.save(); out.lines = [F.give]; out.gift = { id: p.id, money }; }
       else if (l >= 4 && !D.paint.includes(k)) { D.paint.push(k); out.paint = true; }
-      T.child(k, out, first); const Q = G.PORT_RAIL; if (k === Q.friend && !D.port.open && !out.gift && l >= Q.lv) { D.port.open = true; out.lines = [Q.say]; out.ticket = true; } T.save(); return out;
+      T.child(k, out, first); const Q = G.PORT_RAIL; if (k === Q.friend && !D.port.open && !out.gift && l >= Q.lv) { D.port.open = true; out.lines = [Q.say]; out.ticket = true; }
+      const plain = !out.gift && !out.paint && !out.base && !out.ticket && !out.memo, e = D.epi[k]; if (plain && T.wants(k)) { out.lines = G.TOWN_EPI[k].pre; out.epi = true; } else if (plain && e && first && rnd("later", k, D.day)() < 0.25) out.lines[0] = G.TOWN_EPI[k].pick[e - 1].later;      // 選んだ返事を、おぼえている
+      T.save(); return out;
     },
+    // 「話したいこと」がある人：「話し相手」になっていて、まだ聞いていない
+    wants(k) { return !D.nat.in && !!G.TOWN_EPI[k] && !D.epi[k] && T.lv(k) >= 2; },
+    // 返事をする（i は 0 か 1）。どちらを選んでも、仲よくなる
+    answer(k, i) { if (!T.wants(k)) return null; const n = T.lv(k); D.epi[k] = i ? 2 : 1; T.like(k, 2); T.save(); return { lines: G.TOWN_EPI[k].pick[i ? 1 : 0].lines, up: T.lv(k) > n ? T.lv(k) : 0 }; },
+    // その場所で聞ける立ち話。2人とも顔見知りで、いっしょにいるとき
+    chatAt(l) { return D.nat.in ? null : G.TOWN_CHAT.find(q => !D.chat.includes(q.i) && q.who.every(k => l.includes(k) && T.lv(k) >= 1)) || null; },
+    heard(i) { if (D.chat.includes(i) || !G.TOWN_CHAT[i]) return; D.chat.push(i); for (const k of G.TOWN_CHAT[i].who) T.like(k, 1); T.save(); },
     // 小学生の主人公への話：学校のこと。小学生と「話し相手」になっていれば、ひみつ基地に誘われる
     child(k, out, first) {
       const B = G.TOWN_BASE_SAY[k], Q = G.TOWN_CHILD[k], r = rnd("child", k, D.day); if (B && !D.base && !out.gift && T.lv(k) >= 2) { D.base = 1; out.lines = [B.ask]; out.base = true; return; }
