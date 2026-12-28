@@ -14,7 +14,7 @@
   // opts: { course, laps, seed, cars: [{ id（マシン番号）, spec, color, name, ai? { type, skill } }] }
   function Race3(o) {
     this.tr = o.track || new G.Track3(o.course); this.laps = o.laps || this.tr.laps; this.t = -START; this.tick = 0; this.ev = []; this.over = false; this.done = 0; this.ko = o.ko || 0; this.dmg = o.dmg || 1; this.last = o.last || 0; this.cutAt = this.last * 1.25;
-    let sd = (o.seed || 1) % 2147483647 || 1; this.rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647;
+    this.sd = (o.seed || 1) % 2147483647 || 1; this.uid = 0; this.rnd = () => (this.sd = this.sd * 16807 % 2147483647) / 2147483647;      /* sd と uid（置き物の通し番号）は、オンライン対戦で状態を写すときにも使う */
     const tr = this.tr; G.racingLine(tr);
     this.cars = o.cars.map((d, i) => {
       const c = G.newCar(d.spec); Object.assign(c, { id: i, model: d.id, color: d.color, name: d.name, drv: d.drv || null, parts: d.parts || null, team: d.team == null ? -1 : d.team, human: !d.ai, item: !o.noItems && d.item || null, kos: 0, outs: 0, rank: i, fin: 0, best: 0, lapT: 0, laps: [], stuck: 0, cl: null, push: 0, scar: 0, hitBy: -1, hitAt: -9, ctl: { steer: 0, thr: 0, brk: 0 } });
@@ -176,8 +176,8 @@
   // ===== アイテム =====
   P.useItem = function (c) {
     const it = c.item, f = [Math.sin(c.yaw), Math.cos(c.yaw)]; c.item = null; send(this, "use", c.id, it);
-    if (it === "screws") { const x = c.x - f[0] * 1.5, z = c.z - f[1] * 1.5, L = this.tr.locate(x, z, c.loc.i, {}); this.traps.push({ x, z, y: this.tr.height(L.s, L.lat), s: L.s, prog0: L.s, lat: L.lat, by: c.id, t: 22, arm: 0.5 }); if (this.traps.length > 14) this.traps.shift(); }
-    else if (it === "band") this.shots.push({ x: c.x + f[0], z: c.z + f[1], y: c.y + 0.35, dir: c.yaw, v: Math.max(24, c.speed + 11), by: c.id, t: 2.6, i: c.loc.i, hop: 0, L: {} });
+    if (it === "screws") { const x = c.x - f[0] * 1.5, z = c.z - f[1] * 1.5, L = this.tr.locate(x, z, c.loc.i, {}); this.traps.push({ n: ++this.uid, x, z, y: this.tr.height(L.s, L.lat), s: L.s, prog0: L.s, lat: L.lat, by: c.id, t: 22, arm: 0.5 }); if (this.traps.length > 14) this.traps.shift(); }
+    else if (it === "band") this.shots.push({ n: ++this.uid, x: c.x + f[0], z: c.z + f[1], y: c.y + 0.35, dir: c.yaw, v: Math.max(24, c.speed + 11), by: c.id, t: 2.6, i: c.loc.i, hop: 0, L: {} });
     else if (it === "shield") c.shield = 9;
     else if (it === "cell") { c.battery = Math.min(100, c.battery + 55); c.free = 0.9; }
     else if (it === "tape") { c.hp = Math.min(100, c.hp + 50); c.flat = 0; c.scar = 0; }
