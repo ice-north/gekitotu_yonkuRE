@@ -86,7 +86,7 @@
   }
   // ----- 会話 -----
   // 1行は、文だけか [話す人, 文, 表情]。人が "me" なら、あなた。2人以上が出る会話では、左右に顔を並べ、話している方を明るくする
-  const EMO = { win: "♪", sad: "…", wow: "！" }, face = (k, m) => { const id = k === "me" ? "@me" : "@" + k + (m ? ":" + m : ""); return seen[id] = seen[id] || P.icon(id); }; let ty = null, tyKey = "", tyEnd = 0;      // ty＝1文字ずつ出している途中 { n, s }
+  const EMO = { win: "♪", sad: "…", wow: "！" }, face = (k, m) => { const id = k === "me" ? "@boy" : "@" + k + (m ? ":" + m : ""); return seen[id] = seen[id] || P.icon(id); }; let ty = null, tyKey = "", tyEnd = 0;      // ty＝1文字ずつ出している途中 { n, s }
   const cast = (q) => { const l = []; for (const x of q.lines) if (Array.isArray(x) && !l.includes(x[0])) l.push(x[0]); if (q.epi) return [q.who, "me"]; return l.length > 1 ? l.slice(0, 2) : [l[0] || q.who]; };
   function say() {
     const q = talk, ln = q.lines[q.i], pair = Array.isArray(ln), k = pair ? ln[0] : q.who, d = G.DRIVERS[k] || { jp: "あなた" }, txt = pair ? ln[1] : ln, g = q.gift, end = q.i >= q.lines.length - 1, ask = end && q.epi && !q.ans; let more = "", act = btn("say", "", end ? "またね" : "つぎへ", "go", "data-first");
@@ -174,7 +174,7 @@
       const done = []; q.sort((a, b) => b[2] - a[2]); for (const [b, X, Y] of q) {
         const on = b.classList.contains("on"), k = on ? 1.14 : 1, W2 = b.offsetWidth, H2 = b.offsetHeight, bw = W2 * k / 2 + 5, up = on && key ? 40 : 5, x = Math.max(box[0] + bw, Math.min(box[2] - bw, X)); let y = Math.max(box[1] + H2 * k + up, Y), n = 0;
         while (n++ < 6) { const o = done.find(o => Math.abs(o[0] - x) < (o[2] + W2) / 2 + 3 && y > o[1] - o[3] - 7 && y - H2 < o[1] + 3); if (!o || Y - (o[1] - o[3] - 8) > 58 || o[1] - o[3] - 8 - H2 < box[1] + 4) break; y = o[1] - o[3] - 8; }
-        const t = Math.min(0, y - Y), v = lift.has(b) ? lift.get(b) : t, z = y > Y ? 0 : v + (t - v) * Math.min(1, dt * 12); lift.set(b, z); const yy = y > Y ? y : Y + z; done.push([x, y, W2, H2]); b.style.setProperty("--up", Math.max(0, Y - yy) + "px"); b.style.transform = `translate(${x}px,${yy}px) translate(-50%,-100%)${on ? ` scale(${k})` : ""}`;
+        const t = Math.min(0, y - Y), v = lift.has(b) ? lift.get(b) : t, z = y > Y ? 0 : v + (t - v) * Math.min(1, dt * 12); lift.set(b, z); const yy = y > Y ? y : Y + z; done.push([x, y, W2, H2]); { const [mx, my] = M.me(), hid = !on && M.moving && Math.abs(mx * w - x) < W2 / 2 + 14 && my * h > yy - H2 && my * h - 48 < yy; if (b.classList.contains("thru") !== hid) b.classList.toggle("thru", hid); }      /* 歩いている主人公にかぶる札は、透かす */  b.style.setProperty("--up", Math.max(0, Y - yy) + "px"); b.style.transform = `translate(${x}px,${yy}px) translate(-50%,-100%)${on ? ` scale(${k})` : ""}`;
       }
       cursor(dt, w, h);
     }, lay,

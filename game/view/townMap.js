@@ -1,4 +1,4 @@
-// game/view/townMap.js - ストーリーの町の模型。ボクセル調の小さな町を、ななめ上から見る。道を自分のマシンが走る
+// game/view/townMap.js - ストーリーの町の模型。ボクセル調の小さな町を、ななめ上から見る。道を主人公が歩く
 (function (G) {
   G.makeTownMap = function (R, pmrem, D) {      // D＝よその町の地図（view/portMap.js）。なければ、いまの町
     const T = THREE, scene = new T.Scene(), cam = new T.PerspectiveCamera(26, 16 / 9, 1, 160), PL = D ? D.PL : G.TOWN; scene.background = new T.Color("#9cc3dc"); scene.fog = new T.Fog("#9cc3dc", 60, 120);
@@ -82,15 +82,16 @@
       if (n > 3) { b(2.4, 0, -0.2, 0.3, 1.5, 0.3, "#6b4a2e"); b(2.4, 1.3, -0.2, 1.3, 0.9, 1.3, "#4a8a40"); b(2.4, 2.1, -0.2, 0.8, 0.5, 0.8, "#5c9f50"); for (let i = 0; i < 6; i++) b(1.1 + i * 0.2, 1.12 - Math.sin((i + 0.5) / 6 * 3.14) * 0.16, 0.3, 0.14, 0.05, 0.34, "#c89a64"); }
       if (n > 4) { b(-0.9, 2.8, -0.4, 0.07, 1.3, 0.07, "#f4f1e6"); b(-0.5, 3.6, -0.4, 0.8, 0.46, 0.05, "#2f62b8"); b(-0.5, 3.74, -0.36, 0.2, 0.2, 0.05, "#ffe04a", 0.5); for (let i = 0; i < 6; i++) b(-1 + i * 0.4, 0.86, 0.9, 0.12, 0.15, 0.12, "#ffd98a", 0.9); }
     }
-    // ----- 自分のマシン -----
+    // ----- 主人公。自分のマシンを抱えて歩く -----
+    const boy = G.makeBoy(), lean = new T.Group(); let walked = 0; lean.add(boy.g); lean.scale.setScalar(1.5); lean.rotation.x = -0.32; scene.add(lean);      // 上から見下ろすので、大きめにして、少しこちらへ起こす
     let car = null, ck = "", pos = D ? D.start : "home", path = [], done = null, gone = 0, yaw = 0, t = 0, look = new T.Vector3(0, 0, 0), focus = pos, snap = true, zoom = 0, goal = 0, low = false, drop = 0, wet = false; const at2 = [...N[pos]], toy = D && D.toys ? D.toys({ T, scene, unit, mat }) : null;
     const route = (a, b) => { const from = { [a]: null }, q = [a]; while (q.length) { const n = q.shift(); if (n === b) break; for (const m of link[n]) if (!(m in from)) { from[m] = n; q.push(m); } } const l = [b]; while (from[l[0]]) l.unshift(from[l[0]]); const p = [N[a]]; for (let i = 1; i < l.length; i++) { let e = roads[E.findIndex(([x, y]) => x === l[i - 1] && y === l[i] || y === l[i - 1] && x === l[i])].slice(); if (Math.hypot(e[0][0] - N[l[i - 1]][0], e[0][1] - N[l[i - 1]][1]) > 0.01) e.reverse(); p.push(...e.slice(1)); } return p; };
     const g = {
       scene, cam, get pos() { return pos; }, get moving() { return path.length > 0; },
-      set(id, color, parts) { const k = id + (color || "#") + JSON.stringify(parts || {}); if (k === ck) return; ck = k; if (car) { scene.remove(car); car.userData.off(); } car = G.carMesh.create(id, color || null, 0, parts); car.scale.setScalar(0.0105); scene.add(car); },
+      set(id, color, parts) { const k = id + (color || "#") + JSON.stringify(parts || {}); if (k === ck) return; ck = k; if (car) { boy.hold.remove(car); car.userData.off(); } car = G.carMesh.create(id, color || null, 0, parts); car.scale.setScalar(0.006); car.rotation.y = Math.PI / 2; boy.hold.add(car); },
       place(k) { pos = focus = k; path = []; at2[0] = N[k][0]; at2[1] = N[k][1]; snap = true; }, look(k) { focus = k; },
       // 寄りぐあい（0〜1）。talk＝下に会話の枠が出ているので、場所を上のほうに置く
-      near(v, talk) { goal = v; low = talk; }, me() { V.set(at2[0], 0, at2[1] + 0.35).project(cam); return [V.x * 0.5 + 0.5, 0.5 - V.y * 0.5]; },
+      near(v, talk) { goal = v; low = talk; }, me() { V.set(at2[0], 0, at2[1] + 0.5).project(cam); return [V.x * 0.5 + 0.5, 0.5 - V.y * 0.5]; },
       // k へ走る。着いたら cb
       go(k, cb) { focus = k; if (k === pos && !path.length) { cb(); return; } path = path.length ? route(Object.keys(link).sort((a, b) => Math.hypot(N[a][0] - at2[0], N[a][1] - at2[1]) - Math.hypot(N[b][0] - at2[0], N[b][1] - at2[1]))[0], k) : route(pos, k).slice(1); pos = k;   /* 走っている途中なら、近くの角から */ done = cb; gone = 0; }, skip() { if (path.length) { const l = path[path.length - 1]; at2[0] = l[0]; at2[1] = l[1]; path = []; const f = done; done = null; if (f) f(); } },
       // 朝・昼・夕方と天気で、光の色をかえる
@@ -106,8 +107,8 @@
       // free＝文字の板でかくれない範囲 [左, 上, 右, 下]（画素）
       update(dt, w, h, free) {
         t += dt; const fw = Math.max(80, free[2] - free[0]), fh = Math.max(80, free[3] - free[1]), tall = fw / fh < 1.2;
-        if (path.length) { gone += dt; let s = Math.min(13, 5 + gone * 12) * dt; while (s > 0 && path.length) { const [x, z] = path[0], dx = x - at2[0], dz = z - at2[1], n = Math.hypot(dx, dz); if (n > 0.01) yaw = Math.atan2(dx, dz); if (n <= s) { at2[0] = x; at2[1] = z; path.shift(); s -= n; } else { at2[0] += dx / n * s; at2[1] += dz / n * s; s = 0; } } if (!path.length) { const f = done; done = null; if (f) f(); } }
-        if (car) { let d = yaw - car.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); car.rotation.y += snap ? d : d * Math.min(1, 14 * dt); car.position.set(at2[0], 0.06 + (path.length ? Math.abs(Math.sin(t * 26)) * 0.025 : 0), at2[1]); }
+        if (path.length) { gone += dt; let s = Math.min(11, 4 + gone * 10) * dt; walked += s; while (s > 0 && path.length) { const [x, z] = path[0], dx = x - at2[0], dz = z - at2[1], n = Math.hypot(dx, dz); if (n > 0.01) yaw = Math.atan2(dx, dz); if (n <= s) { at2[0] = x; at2[1] = z; path.shift(); s -= n; } else { at2[0] += dx / n * s; at2[1] += dz / n * s; s = 0; } } if (!path.length) { const f = done; done = null; if (f) f(); } }
+        { const on = path.length > 0; let d = (on ? yaw : 0) - boy.g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); boy.g.rotation.y += snap ? d : d * Math.min(1, (on ? 14 : 7) * dt); lean.position.set(at2[0], 0.05, at2[1] + 0.1); boy.step(walked, on, t); }      // 着いたら、こちらを向く
         // 横長なら町の全体。縦長なら、選んでいる場所のまわりへ寄る
         const p = PL[focus], tx = tall ? p.x * 0.8 : p.x * 0.07 + (D ? 1.1 : 0), tz = tall ? p.z * 0.75 - 0.5 : p.z * 0.06 - 1.4, k = snap ? 1 : 1 - Math.exp(-5 * dt); zoom += (goal - zoom) * k; drop += ((low ? 1 : 0) - drop) * k; pick.position.set(p.x, 0.15, p.z); { const u = 1.75 + Math.sin(t * 4) * 0.12; pick.scale.set(u, 1, u); } look.x += (tx - look.x) * k; look.z += (tz - look.z) * k; snap = false; if (toy) toy(t);
         const tn = Math.tan(13 * Math.PI / 180), hw = tall ? 9.5 : D ? 22.4 : 21.5, hh = tall ? 11 : 13.6, dist = Math.max(hw / (tn * fw / fh), hh / tn) * (1 - zoom * 0.75), cx = look.x + (p.x - look.x) * zoom, cz = look.z + (p.z + drop * dist * 0.13 - look.z) * zoom; cam.fov = 26; cam.aspect = fw / fh; const a = 0.9; cam.position.set(cx, Math.sin(a) * dist, cz + Math.cos(a) * dist); cam.near = 5; cam.far = dist + 60; cam.lookAt(cx, 0, cz); scene.fog.near = (rain.visible || scene.fog.near < 40 ? dist - 14 : dist + 6); scene.fog.far = scene.fog.near + 62;
