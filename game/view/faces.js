@@ -60,13 +60,13 @@
     if (has("beard")) { B("#e4e2dc", W * 0.86, 0.36, 0.2, 0, -0.62, f - 0.02); B("#f2f0ea", 0.54, 0.24, 0.18, 0, -0.84, f - 0.02); two(s => B("#f2f0ea", 0.3, 0.12, 0.12, s * 0.17, -0.29, f + 0.07, [0, 0, s * -0.25])); } if (has("cap")) { B(ac, W + 0.2, 0.36, D + 0.18, 0, H / 2 + 0.06, -0.02); B(sh(ac, 0.8), W + 0.06, 0.1, 0.6, 0, H / 2 - 0.1, f + 0.28); B("#f0eee6", 0.3, 0.2, 0.05, 0, H / 2 + 0.08, f + 0.1); }
     if (has("scarf")) { B(ac, W + 0.24, 0.34, D + 0.18, 0, -0.78, 0); B(sh(ac, 0.82), 0.34, 0.66, 0.16, 0.34, -1.1, f - 0.04, [0, 0, -0.12]); } if (has("shell")) { B(ac, 0.22, 0.22, 0.12, -W * 0.4, 0.46, f + 0.14, [0, 0, 0.78]); B("#ff9a80", 0.1, 0.1, 0.12, -W * 0.4, 0.46, f + 0.17, [0, 0, 0.78]); }
   };
-  // 町を歩く主人公。レースのときはヘルメットをかぶる（FACE_ME）ので、帽子と服の色をそろえてある
-  G.FACE_BOY = { skin: "#f2c9a0", hair: "#3a2a22", style: "short", eye: "#3a2c22", brow: 0.08, mouth: "smile", shirt: "#d8342c", kid: 1, acc: ["cap"], ac: "#ffcb28" };
+  // 町を歩く主人公。レースのときはヘルメットをかぶる（FACE_ME）ので、服の赤とリュックの黄色を、ヘルメット姿にそろえてある
+  G.FACE_BOY = { skin: "#f2c9a0", hair: "#6b3d1e", style: "spiky", eye: "#3a2c22", brow: 0.08, mouth: "smile", shirt: "#d8342c", kid: 1, acc: [], ac: "#ffcb28" };
   // 全身。足もとが y=0、正面が +z、背の高さは約1.5。hold に、抱えて歩く物を入れる。step(歩いた道のり, 歩いているか, 時間) で手足を動かす
   G.makeBoy = function () {
     const T = THREE, g = new T.Group(), body = new T.Group(), head = new T.Group(), hold = new T.Group(), F = G.FACE_BOY, K = G.toyKit(body), o = { roughness: 0.8, envMapIntensity: 0.4 }, B = (k, c, w, h, d, x, y, z, r) => k.box(c, w, h, d, x, y, z, o, r);
     g.add(body); body.add(head, hold); G.buildFace(G.toyKit(head), F, ""); head.scale.setScalar(0.5); head.position.y = 1.08;      // 首から上と、肩まで
-    B(K, F.shirt, 0.6, 0.36, 0.38, 0, 0.5, 0); B(K, "#24407c", 0.58, 0.16, 0.38, 0, 0.32, 0); B(K, "#2f7d46", 0.46, 0.4, 0.18, 0, 0.56, -0.27); B(K, "#e8dfc8", 0.3, 0.14, 0.05, 0, 0.5, -0.37);      // 服・半ズボン・リュック
+    B(K, F.shirt, 0.6, 0.36, 0.38, 0, 0.5, 0); B(K, "#24407c", 0.58, 0.16, 0.38, 0, 0.32, 0); B(K, F.ac, 0.46, 0.4, 0.18, 0, 0.56, -0.27); B(K, "#e8dfc8", 0.3, 0.14, 0.05, 0, 0.5, -0.37);      // 服・半ズボン・リュック
     const legs = [-1, 1].map(s => { const l = new T.Group(), k = G.toyKit(l); l.position.set(s * 0.15, 0.3, 0); B(k, "#24407c", 0.24, 0.12, 0.3, 0, -0.04, 0); B(k, F.skin, 0.17, 0.12, 0.2, 0, -0.13, 0); B(k, "#ffffff", 0.2, 0.12, 0.34, 0, -0.24, 0.04); body.add(l); return l; });
     for (const s of [-1, 1]) { B(K, F.shirt, 0.17, 0.2, 0.24, s * 0.38, 0.6, 0.04); B(K, F.skin, 0.14, 0.14, 0.4, s * 0.36, 0.47, 0.24); }      // 腕は、前でマシンを抱える
     hold.position.set(0, 0.4, 0.46); g.traverse(m => { if (m.isMesh) m.castShadow = true; });
