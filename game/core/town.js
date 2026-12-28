@@ -265,7 +265,7 @@
       if (R.type === "duel") { const X = G.DRIVERS[R.who[0]], B = G.RIVALS[R.who[0]] || X.away && X; o.who = { key: R.who[0], jp: X.jp, win: B ? B.win : X.say.hit, lose: B ? B.lose : X.say.lose }; } if (R.bro) Object.assign(o.who, { win: G.TOWN_BRO.lose, lose: R.last3 ? G.TOWN_BRO.win3 : G.TOWN_BRO.win }); return o;
     },
     // ===== 仕事の組み立て =====
-    pay: (g, rush) => Math.round(G.TOWN_JOB_PAY[g] * MUL[D.rank] * (rush ? 2 : 1) / 10) * 10,
+    pay: (g, rush) => Math.round(G.TOWN_JOB_PAY[g] * MUL[D.rank] * (rush ? 2 : 1) * (D.port.in ? G.PORT_RAIL.job : 1) / 10) * 10,
     jobEvent(J, seed) { const me = C.car(), r = rnd("work", D.day, D.slot, J.place); return { type: "job", course: J.course, laps: 1, seed, noItems: true, me: { id: me.id, spec: C.spec(), color: me.color || null, name: "あなた", parts: C.looks(me) }, rivals: [], work: { kind: J.kind, seed: 1 + Math.floor(r() * 1e6) }, town: { job: J, place: J.place } }; },
     // w＝終わった仕事（sim/job.js）、t＝かかった秒数
     jobDone(o, w, t) { const k = o.town.job.who, g = w.grade(), fast = g > 0 && t <= w.quick, base = T.pay(g, o.town.job.rush), kb = fast ? Math.round(base * 0.15 / 10) * 10 : 0, a = T.lv(k); T.like(k, o.town.job.rush ? 4 : 2); if (o.town.job.rush && D.ev) D.ev.done = true; D.job = k; C.data.money = Math.min(9999999, C.data.money + base + kb); C.data.stat.earned += base + kb; C.save(); T.pass(1); return { grade: g, base, kb, ups: T.lv(k) > a ? [[k, T.lv(k)]] : [] }; },
@@ -279,7 +279,7 @@
     },
     // 終わったレースの記録。all＝全員の成績（大会の点に使う）
     finish(o, r, all) {
-      const t = o.town, E = t.ev, tm = E && o.me.team === 0 ? T.score(o, all) : null, m = tm ? tm.pl === 0 ? 3 : tm.pl === 1 && tm.list.length > 2 ? 2 : 0 : C.judge(o, r), mul = MUL[D.rank], big = E ? E.kind === "season" ? 2.5 : E.id === "away" ? 2 : E.kind === "story" ? 1.2 : 1.6 : t.nat != null ? G.NAT.prize[t.nat] : t.final ? 5 : t.heat ? 1 : t.cup ? 2.4 : t.port && (t.kid || !t.spar) ? 1.5 : t.spar ? 0.45 : 1, base = Math.round(G.TOWN_PRIZE[3 - m] * mul * big / 10) * 10, kb = Math.round(Math.min(12, r.kos) * 25 * mul / 10) * 10, ups = [], was = D.rank, champ0 = D.champ;
+      const t = o.town, E = t.ev, tm = E && o.me.team === 0 ? T.score(o, all) : null, m = tm ? tm.pl === 0 ? 3 : tm.pl === 1 && tm.list.length > 2 ? 2 : 0 : C.judge(o, r), mul = MUL[D.rank], big = E ? E.kind === "season" ? 2.5 : E.id === "away" ? 2 : E.kind === "story" ? 1.2 : 1.6 : t.nat != null ? G.NAT.prize[t.nat] : t.final ? 5 : t.heat ? 1 : t.cup ? 2.4 : (t.spar && !(t.port && t.kid) ? 0.45 : 1) * (t.port ? G.PORT_RAIL.prize : 1), base = Math.round(G.TOWN_PRIZE[3 - m] * mul * big / 10) * 10, kb = Math.round(Math.min(12, r.kos) * 25 * mul / 10) * 10, ups = [], was = D.rank, champ0 = D.champ;
       const S = E && E.kind === "story" ? G.TOWN_STORY[E.id] : null; for (const v of o.rivals) { if (!ALL.includes(v.drv)) continue; const a = T.lv(v.drv); T.like(v.drv, S && S.who.includes(v.drv) ? 4 : t.spar || t.cup || E ? 2 : 1); if (T.lv(v.drv) > a) ups.push([v.drv, T.lv(v.drv)]); }
       const evr = E ? { tm, story: null, paint: null } : null, had = D.port.open, ticket = () => { D.port.open = true; }; if (E) {
         if (D.ev) D.ev.done = true; if (S) { if (!D.story.includes(S.i)) D.story.push(S.i); const pos = (k) => { const x = (all || []).find(x => x.drv === k); return x ? x.rank : 9; }; evr.story = (pos(S.who[0]) < pos(S.who[1]) ? S.a : S.b).concat(r.rank === 0 ? S.me : []); }
