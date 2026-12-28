@@ -48,7 +48,7 @@
   const EXT = ["mp3", "m4a", "ogg", "wav"], MB = window.GK_BGM || null, found = {}, blobs = {}, try1 = (src) => new Promise(ok => { const a = new Audio(); a.preload = "metadata"; a.onloadedmetadata = () => ok(true); a.onerror = () => ok(false); a.src = src; });
   const inBlob = (n) => blobs[n] = blobs[n] || (() => { const b = atob(MB[n].d), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return URL.createObjectURL(new Blob([u], { type: { mp3: "audio/mpeg", m4a: "audio/mp4", ogg: "audio/ogg", wav: "audio/wav" }[n.split(".").pop()] })); })();
   // ゲームに入っている町の曲（game/data/townSong.js）。手元の曲が無いときに使う
-  function packed() { const q = G.SONG_DATA; if (!q) return null; const b = atob(q.d), u = new Uint8Array(b.length); let s = q.k; for (let i = 0; i < u.length; i++) { s = s * 16807 % 2147483647; u[i] = b.charCodeAt(i) ^ (s >> 8 & 255); } return { src: URL.createObjectURL(new Blob([u], { type: "audio/mpeg" })), g: q.g }; }
+  function packed(q = G.SONG_DATA) { if (!q) return null; const b = atob(q.d), u = new Uint8Array(b.length); let s = q.k; for (let i = 0; i < u.length; i++) { s = s * 16807 % 2147483647; u[i] = b.charCodeAt(i) ^ (s >> 8 & 255); } return { src: URL.createObjectURL(new Blob([u], { type: "audio/mpeg" })), g: q.g }; }
   function find(name) {
     return found[name] = found[name] || (async () => {
       const f = BGM[name], q = RACE_BGM[name], list = []; if (f) { if (f[0].startsWith("../SE/")) return await hasSE() ? { src: url("SE", f[0].slice(6)), g: f[1] } : null; list.push([f[0], f[1], LOOP_AT]); } if (name === "town") list.push([TOWN, 0.32], [TOWN, 0.32, 0, "BGM_RC/"]); if (q) { list.push([q, 0.32]); if (name !== "hub" && name !== "town" && name !== "win" && name !== "goal") list.push(["race", 0.32]); }
@@ -171,7 +171,7 @@
   G.sound = {
     close,
     bgm, prep, over: overlay, se, stopSE, engine, amb, duck(k) { duck = k; }, rate(k) { rate = k; }, stop() { bgm(null); engine(null); amb(null); }, get set() { return set; }, log, get now() { return now && !now.dead ? now.name : null; }, playing: () => [now, over, ...old].filter(q => q && !q.dead && !q.held && !q.wait && q.to > 0).map(q => q.name),
-    volume(k, v) { set[k] = Math.max(0, Math.min(10, v)); set.mute = false; save(); }, mute() { set.mute = !set.mute; save(); if (G.sound.onmute) G.sound.onmute(set.mute); }, put(name, h) { if (h) found[name] = Promise.resolve(h); else delete found[name]; }, local: () => Promise.all([find("title").then(q => !!q), hasSE()]), find, FX: Object.keys(FX), FILES: SE, useKit(k) { if (kit) kit.engine(null); kit = k; engineT = 0; }, get kit() { return kit; }, wake,
+    volume(k, v) { set[k] = Math.max(0, Math.min(10, v)); set.mute = false; save(); }, mute() { set.mute = !set.mute; save(); if (G.sound.onmute) G.sound.onmute(set.mute); }, unpack: packed, put(name, h) { if (h) found[name] = Promise.resolve(h); else delete found[name]; }, local: () => Promise.all([find("title").then(q => !!q), hasSE()]), find, FX: Object.keys(FX), FILES: SE, useKit(k) { if (kit) kit.engine(null); kit = k; engineT = 0; }, get kit() { return kit; }, wake,
   };
   addEventListener("keydown", (e) => { if (e.code === "KeyM" && !e.repeat && !/INPUT|TEXTAREA/.test((e.target || {}).tagName || "")) G.sound.mute(); });
 })(window.GAME = window.GAME || {});

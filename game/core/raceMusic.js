@@ -13,9 +13,12 @@
     for (const q of list) S.put(q.id, null); if (town) S.put("town", null); town = "";      // 町の曲（sound.js の TOWN_BGM）が入っていたら、レースには出さず、町で流す const gone = urls; setTimeout(() => gone.forEach(u => URL.revokeObjectURL(u)), 4000); urls = []; bag = []; last = "";
     list = a.map(q => { const u = URL.createObjectURL(q.b), T = titleOf(q.n) === G.TOWN_BGM, id = T ? "town" : "rc:" + q.n; urls.push(u); S.put(id, { src: u, g: q.g }); if (T) town = id; return { id, n: titleOf(q.n) }; }).filter(q => q.id !== "town"); paint();
   }
+  // ゲームに入っているレースの曲（game/data/songs/）。読みこみ終わったものから、走りだす前に1曲ずつほどいておく。自分の曲を選んでいる人には、そちらだけを流す
+  const pool = []; function open1() { const q = (G.RACE_SONGS || []).find(q => q.d); if (!q) return false; const h = S.unpack(q), id = "in:" + q.title; q.d = null; S.put(id, h); pool.push({ id, n: q.title }); return true; }
+  const openAll = () => { if (open1()) setTimeout(openAll, 250); };
   // つぎの曲：全部がひと回りするまで同じ曲は出さない。ひと回りしたときも、同じ曲を続けない
   function next() {
-    if (!list.length) return ""; if (!bag.length) { bag = list.map(q => q.id); for (let i = bag.length; i-- > 1;) { const j = Math.floor(Math.random() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; } if (bag.length > 1 && bag[bag.length - 1] === last) bag.unshift(bag.pop()); }
+    if (!list.length && !pool.length) open1(); const from = list.length ? list : pool; if (!from.length) return ""; if (!bag.length) { bag = from.map(q => q.id); for (let i = bag.length; i-- > 1;) { const j = Math.floor(Math.random() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; } if (bag.length > 1 && bag[bag.length - 1] === last) bag.unshift(bag.pop()); }
     return last = bag.pop();
   }
   // 曲ごとの大きさのちがいをそろえる（tools/bundle.cjs と同じ決まり）。読めないファイルは null
@@ -37,14 +40,15 @@
   inp.addEventListener("change", () => { take(inp.files).then(() => { inp.value = ""; }); });
   const pick = document.createElement("button"), off = document.createElement("button"), tx1 = document.createElement("small"); pick.id = "rm_pick"; off.id = "rm_off"; off.textContent = "はずす"; tx1.id = "rm_tx"; el.append(pick, off, tx1);
   pick.addEventListener("click", () => { if (!busy) inp.click(); }); off.addEventListener("click", () => { clear(); pick.focus(); });
-  function paint() { pick.textContent = busy || (list.length || town ? "選びなおす" : inp.webkitdirectory ? "曲のフォルダを選ぶ" : "曲を選ぶ"); off.hidden = !list.length && !town || !!busy; tx1.textContent = [list.length ? `${list.length}曲からランダム` : busy ? "" : "いまは、会場ごとの曲", town ? "町の曲も入っています" : "", msg].filter(Boolean).join("。"); }
-  // 町の曲の作者（設定のいちばん下）
-  { const q = G.SONG_DATA, e = document.getElementById("s_song"); if (q && e) { e.hidden = false; e.textContent = `町の曲「${q.title}」 作曲：${q.by}（${q.from}）。曲だけを取り出して使うこと・配ることは禁止です。`; } }
+  function paint() { pick.textContent = busy || (list.length || town ? "選びなおす" : inp.webkitdirectory ? "曲のフォルダを選ぶ" : "曲を選ぶ"); off.hidden = !list.length && !town || !!busy; tx1.textContent = [list.length ? `${list.length}曲からランダム` : busy ? "" : (G.RACE_SONGS || []).length ? `いまは、ゲームの${G.RACE_SONGS.length}曲からランダム` : "いまは、会場ごとの曲", town ? "町の曲も入っています" : "", msg].filter(Boolean).join("。"); }
+  // 曲名と作者（設定のいちばん下）
+  function credit() { const e = document.getElementById("s_song"), one = (q) => `「${q.title}」${q.by ? " " + q.by : ""}`, r = G.RACE_SONGS || [], t = G.SONG_DATA; if (!e || !t && !r.length) return; e.hidden = false; e.textContent = [t && "町の曲：" + one(t), r.length && "レースの曲：" + r.map(one).join("、"), "配布元：" + [...new Set([t, ...r].filter(Boolean).map(q => q.from))].join("・"), "曲だけを取り出して使うこと・配ることは禁止です。"].filter(Boolean).join("　"); }
+  const loaded = () => { credit(); paint(); openAll(); }; credit(); if (document.readyState === "complete") loaded(); else addEventListener("load", loaded);
   // ----- はじまり -----
   const ready = (async () => {
     paint(); let a = []; try { a = await tx("readonly", s => s.getAll()) || []; } catch (e) { /* 使えないブラウザ */ }
     if (!a.length && window.GK_RC) a = Object.entries(window.GK_RC).map(([n, q]) => { const s = atob(q.d), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return { n, b: new Blob([u], { type: type(n) }), g: q.g || 0.32 }; });
     if (a.length && !list.length && !town && !busy) use(a);
   })();
-  G.raceMusic = { next, take, clear, ready, get list() { return list.map(q => q.n); } };
+  G.raceMusic = { next, take, clear, ready, get pool() { return pool.map(q => q.n); }, get list() { return list.map(q => q.n); } };
 })(window.GAME = window.GAME || {});
