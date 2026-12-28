@@ -23,16 +23,19 @@
     return { in: here, out: here && out, pl: int(n.pl, 0, 2, 0), who: here && !out ? who : [], sl: int(n.sl, 0, 10, 0), log };
   }
   // epi＝「話したいこと」で選んだ返事（1か2） chat＝聞いた立ち話
+  // vow＝親友との2つ目の話（1 相手が勝った 2 あなたが勝った） dare＝その日に「はじき出し」をした人 chased＝最後に追いかけっこをした時
   // swap＝交換の道の進みぐあい（0 まだ聞いていない 1〜 何人めが欲しがっているか 人数+1 地図を持っている 人数+2 掘り当てた） used＝交換に出したたからもの dug＝最後に掘った時
   // 小学生の遊びの記録。box＝たからもの mat＝材料 got＝最後にひろった時 base＝基地の段 deco＝飾りの数 toys・pocket＝おもちゃ gn・kn＝ガチャとくじを引いた数 bro＝お兄ちゃんに勝った数と最後の週 loan＝借りている部品
   function play(q) {
     const N = (o, ref, m) => Object.keys(ref).reduce((r, k) => { const n = int(o && o[k], 0, m, 0); if (n) r[k] = n; return r; }, {}), l = q.loan, s = q.stall, toys = N(q.toys, G.TOYS, 99);
     const sw = {}; for (const R of G.TOWN_SWAP) { const n = int(q.swap && q.swap[R.id], 0, R.step.length + 2, 0); if (n) sw[R.id] = n; }
     const ep = {}; for (const k in G.TOWN_EPI) { const n = int(q.epi && q.epi[k], 0, 2, 0); if (n) ep[k] = n; }
-    return { epi: ep, chat: (Array.isArray(q.chat) ? q.chat : []).filter((x, i, l) => !!G.TOWN_CHAT[x] && l.indexOf(x) === i), swap: sw, used: N(q.used, G.TOWN_BOX, 999), dug: int(q.dug, -1, 1e6, -1), box: N(q.box, G.TOWN_BOX, 999), mat: int(q.mat, 0, 999, 0), got: int(q.got, -1, 1e6, -1), base: int(q.base, 0, G.TOWN_BASE.length - 1, 0), deco: N(q.deco, G.DECO, 999), toys, pocket: Object.keys(toys).includes(q.pocket) ? q.pocket : "", gn: int(q.gn, 0, 1e6, 0), kn: int(q.kn, 0, 1e6, 0), bro: { n: int(q.bro && q.bro.n, 0, 99, 0), w: int(q.bro && q.bro.w, -1, 1e5, -1) }, loan: l && G.part(l.id) && Number.isInteger(l.d) ? { id: l.id, d: l.d } : null, stall: s && Number.isInteger(s.d) ? { d: s.d, n: N(s.n, G.TOWN_STALL, 9) } : null };
+    const vw = {}; for (const k in G.TOWN_VOW) { const n = int(q.vow && q.vow[k], 0, 2, 0); if (n) vw[k] = n; }
+    return { vow: vw, dare: q.dare && Number.isInteger(q.dare.d) ? { d: q.dare.d, k: (Array.isArray(q.dare.k) ? q.dare.k : []).filter((k, i, l) => ALL.includes(k) && l.indexOf(k) === i).slice(0, 2) } : null, chased: int(q.chased, -1, 1e6, -1), epi: ep, chat: (Array.isArray(q.chat) ? q.chat : []).filter((x, i, l) => !!G.TOWN_CHAT[x] && l.indexOf(x) === i), swap: sw, used: N(q.used, G.TOWN_BOX, 999), dug: int(q.dug, -1, 1e6, -1), box: N(q.box, G.TOWN_BOX, 999), mat: int(q.mat, 0, 999, 0), got: int(q.got, -1, 1e6, -1), base: int(q.base, 0, G.TOWN_BASE.length - 1, 0), deco: N(q.deco, G.DECO, 999), toys, pocket: Object.keys(toys).includes(q.pocket) ? q.pocket : "", gn: int(q.gn, 0, 1e6, 0), kn: int(q.kn, 0, 1e6, 0), bro: { n: int(q.bro && q.bro.n, 0, 99, 0), w: int(q.bro && q.bro.w, -1, 1e5, -1) }, loan: l && G.part(l.id) && Number.isInteger(l.d) ? { id: l.id, d: l.d } : null, stall: s && Number.isInteger(s.d) ? { d: s.d, n: N(s.n, G.TOWN_STALL, 9) } : null };
   }
   const PLv = (p) => !!G.TOWN[p].venue, MUL = [1, 1.4, 1.9, 2.5];
   const nearV = (p) => PLv(p) ? p : RACE.map(k => [Math.hypot(G.TOWN[k].x - G.TOWN[p].x, G.TOWN[k].z - G.TOWN[p].z), k]).sort((a, b) => a[0] - b[0])[0][1];      // いちばん近い会場
+  const late = {};      // 2つ目の話を「あとで」にした日
   const NAT_ADD = [0.002, 0.003, 0.004], homeSpec = (S, h) => { if (h) { S.tyre = Object.assign({}, S.tyre); for (const n in h) S.tyre[n] = (S.tyre[n] || 1) * h[n]; } return S; };      // 全国大会の相手：回を追うごとの強さと、土地ごとに得意な路面
   const T = G.town = {
     KEY, RACE, WHO, PORTER, ALL, get data() { return D; }, clean,
@@ -40,7 +43,7 @@
     has() { if (D) return true; const s = store(); try { return !!(s && clean(JSON.parse(s.getItem(KEY + C.tail())))); } catch (e) { return false; } },
     save() { const s = store(); try { if (s) s.setItem(KEY + C.tail(), JSON.stringify(D)); return true; } catch (e) { return false; } },
     // 記録の番号を変えたら、町の記録も読み直す
-    turn() { D = null; return T.load(); }, peek(i) { try { return clean(JSON.parse(store().getItem(KEY + C.tailOf(i)))); } catch (e) { return i === C.slot ? D : null; } },
+    turn() { D = null; for (const k in late) delete late[k]; return T.load(); }, peek(i) { try { return clean(JSON.parse(store().getItem(KEY + C.tailOf(i)))); } catch (e) { return i === C.slot ? D : null; } },
     drop(i) { const s = store(); try { if (s) s.removeItem(KEY + C.tailOf(i)); } catch (e) { return false; } if (i === C.slot) D = null; return true; },
     fresh(seed) { D = clean({ v: 1, seed: seed || 1 + Math.floor(Math.random() * 1e9) }); T.save(); return D; },
     wipe() { D = null; const s = store(); try { if (s) s.removeItem(KEY + C.tail()); } catch (e) { } },
@@ -195,11 +198,25 @@
       if (l >= 3 && !D.gift.includes(k)) { D.gift.push(k); const p = G.part(F.gift), have = C.data.parts.includes(p.id), money = have ? Math.round(p.price * 0.6 / 50) * 50 : 0; if (have) C.data.money = Math.min(9999999, C.data.money + money); else C.data.parts.push(p.id); C.save(); out.lines = [F.give]; out.gift = { id: p.id, money }; }
       else if (l >= 4 && !D.paint.includes(k)) { D.paint.push(k); out.paint = true; }
       T.child(k, out, first); const Q = G.PORT_RAIL; if (k === Q.friend && !D.port.open && !out.gift && l >= Q.lv) { D.port.open = true; out.lines = [Q.say]; out.ticket = true; }
-      const plain = !out.gift && !out.paint && !out.base && !out.ticket && !out.memo, e = D.epi[k]; if (plain && T.wants(k)) { out.lines = G.TOWN_EPI[k].pre; out.epi = true; } else if (plain && e && first && rnd("later", k, D.day)() < 0.25) out.lines[0] = G.TOWN_EPI[k].pick[e - 1].later;      // 選んだ返事を、おぼえている
+      const plain = !out.gift && !out.paint && !out.base && !out.ticket && !out.memo, e = D.epi[k]; if (plain && T.wants(k)) { out.lines = G.TOWN_EPI[k].pre; out.epi = true; } else if (plain && T.vows(k) && late[k] !== D.day) { const V = G.TOWN_VOW[k]; out.lines = V.lines; out.vow = V.ttl; } else if (plain && e && first && rnd("later", k, D.day)() < 0.25) out.lines[0] = G.TOWN_EPI[k].pick[e - 1].later;      // 選んだ返事を、おぼえている
       T.save(); return out;
     },
     // 「話したいこと」がある人：「話し相手」になっていて、まだ聞いていない
     wants(k) { return !D.nat.in && !!G.TOWN_EPI[k] && !D.epi[k] && T.lv(k) >= 2; },
+    // ===== 町を歩いて出会うもの：2つ目の話・はじき出し・追いかけっこ・返事で残る物（中身は data/townMore.js） =====
+    // 「親友」になって、1つ目の話を聞いていれば、1人に1回だけ。「あとで」なら、つぎの日にまた話してくれる
+    vows(k) { return !D.nat.in && !!G.TOWN_VOW[k] && !D.vow[k] && !!D.epi[k] && T.lv(k) >= 4; }, vowLate(k) { late[k] = D.day; },
+    vowEnd(k, win) { if (!T.vows(k)) return null; const V = G.TOWN_VOW[k], n = T.lv(k); D.vow[k] = win ? 2 : 1; T.like(k, 4); const money = Math.round(500 * MUL[D.rank] / 10) * 10; C.data.money = Math.min(9999999, C.data.money + money); C.data.stat.earned += money; C.save(); T.save(); return { ttl: V.ttl, lines: win ? V.win : V.lose, money, up: T.lv(k) > n ? T.lv(k) : 0 }; },
+    // はじき出しに誘っている人。1日に2回まで。相手から勝負が始まることはない。at＝いまの時間に、だれがどこにいるか
+    dares(at) { if (D.nat.in || D.day * 3 + D.slot === 0) return []; const n = D.dare && D.dare.d === D.day ? D.dare.k : [], r = rnd("dare", D.day), here = new Set(Object.values(at).flat()); return mix(ALL, r).filter(k => here.has(k) && !n.includes(k)).slice(0, Math.max(0, (rnd("daren", D.day)() < 0.5 ? 1 : 2) - n.length)); },
+    darePay: () => Math.round(120 * MUL[D.rank] / 10) * 10, ringSkill: (k) => Math.min(0.85, 0.25 + D.rank * 0.15 + (G.DRIVERS[k].boss ? 0.15 : 0) + (G.PORTFOLK[k] ? 0.1 : 0)),
+    // 時間は進まない。負けても、何も失わない
+    dareEnd(k, win) { const n = T.lv(k), money = win ? T.darePay() : 0; if (!D.dare || D.dare.d !== D.day) D.dare = { d: D.day, k: [] }; D.dare.k.push(k); T.like(k, 1); if (money) { C.data.money = Math.min(9999999, C.data.money + money); C.data.stat.earned += money; C.save(); } T.save(); return { money, up: T.lv(k) > n ? T.lv(k) : 0 }; },
+    // 追いかけっこ：4回に1回ほど。逃げたものの持ち主が、町に出ているとき。place＝持ち主のいる場所
+    chase(at) { const k = D.day * 3 + D.slot, r = rnd("chase", k); if (D.nat.in || D.port.in || k < 2 || D.chased === k || T.sunday() || r() > 0.28) return null; const l = G.TOWN_CHASE.map((q, i) => ({ i, place: Object.keys(at).find(p => at[p].includes(q.who)) })).filter(q => q.place && q.place !== "base"); if (!l.length) return null; const q = one(l, r); return Object.assign({ place: q.place }, G.TOWN_CHASE[q.i]); },
+    chaseEnd(q) { const n = T.lv(q.who), money = Math.round(150 * MUL[D.rank] / 10) * 10; D.chased = D.day * 3 + D.slot; T.like(q.who, 2); C.data.money = Math.min(9999999, C.data.money + money); C.data.stat.earned += money; C.save(); T.save(); return { money, up: T.lv(q.who) > n ? T.lv(q.who) : 0 }; },
+    // 返事で町に残った物 [人, 場所, 形, 名前]
+    props: () => Object.keys(G.TOWN_PROP).filter(k => D.epi[k]).map(k => [k, G.TOWN_PROP[k][0], ...G.TOWN_PROP[k][D.epi[k]]]),
     // 返事をする（i は 0 か 1）。どちらを選んでも、仲よくなる
     answer(k, i) { if (!T.wants(k)) return null; const n = T.lv(k); D.epi[k] = i ? 2 : 1; T.like(k, 2); T.save(); return { lines: G.TOWN_EPI[k].pick[i ? 1 : 0].lines, up: T.lv(k) > n ? T.lv(k) : 0 }; },
     // その場所で聞ける立ち話。2人とも顔見知りで、いっしょにいるとき
@@ -268,7 +285,7 @@
     event(R, seed) {
       const nt = R.nat != null, cup = R.name && !nt ? 1 : 0, lv = R.port || nt ? Math.min(LAST, D.rank + 1) : D.rank, A0 = G.LEAGUES[D.rank], B0 = G.LEAGUES[lv], mx = nt ? [0.5, 0.65, 0.8][R.nat] : 0.5, L = R.port || nt ? { car: A0.car + (B0.car - A0.car) * mx, skill: A0.skill + (B0.skill - A0.skill) * mx, mood: B0.mood } : B0, me = C.car(), sl = Math.min(10, (nt ? D.nat.sl * 1.5 : R.port ? D.port.sl * 1.5 : cup ? D.lost * (R.final || R.heat ? 2 : 1.5) : D.slack) * (lv === 0 ? 2 : 1)), r = rnd("ev", D.day, D.slot, R.place, R.who.join()), used = [me.id], add = nt ? NAT_ADD[R.nat] + (D.rank === LAST ? 0.004 : 0) : R.port ? (D.rank === LAST ? 0.004 : 0) : R.final ? 0 : cup ? -0.004 : -0.01;
       const riv = (k, i) => { const X = G.DRIVERS[k], B = G.RIVALS[k], cars = B ? [B.car] : X.car, id = cars.find(c => !used.includes(c)), car = id == null ? cars[0] : id, twin = id == null; used.push(car); return { id: car, drv: k, color: B ? B.color : twin ? ["#c30f18", "#1f3d9a", "#1c8a45", "#e8b81e", "#7a3cae"][i % 5] : null, name: X.jp, spec: homeSpec(G.specOf(car, null, L.car + add - sl * 0.022), nt && X.home), ai: { type: X.type || B.type, drv: k, err: sl * 0.09, skill: Math.min(0.99, L.skill + add + (r() - 0.5) * 0.05 + (X.sk || 0) + (B && R.final ? 0.03 : 0) + (nt && X.king ? 0.02 : 0)), mood: L.mood * Math.max(0.2, 1 - sl * 0.1) } }; };
-      const o = { type: R.type, course: R.course, laps: 3, seed, me: { id: me.id, spec: C.spec(), color: me.color || null, name: "あなた", parts: C.looks(me) }, rivals: R.who.map(riv), grid: R.grid, town: { cup, final: !!R.final, heat: !!R.heat, spar: !!R.spar, place: R.place, name: R.name || "", port: !!R.port, nat: nt ? R.nat : null } };
+      const o = { type: R.type, course: R.course, laps: 3, seed, me: { id: me.id, spec: C.spec(), color: me.color || null, name: "あなた", parts: C.looks(me) }, rivals: R.who.map(riv), grid: R.grid, town: { cup, final: !!R.final, heat: !!R.heat, spar: !!R.spar, place: R.place, vow: R.vow || "", name: R.name || "", port: !!R.port, nat: nt ? R.nat : null } };
       const E = R.ev; if (E) {
         o.town.ev = E; o.town.to = R.to; if (R.type === "last") Object.assign(o, { last: G.TOWN_LAST, laps: 99 }); if (R.team) { o.me.team = 0; o.rivals.forEach((q, i) => { q.team = R.team[i]; }); }
         // 同じマシン：会場で借りた1車種。部品も調整もなし。色だけがちがう
@@ -306,7 +323,7 @@
         const X = T.groups(D.day), ok = m > 0, who = (all || []).filter(x => x.drv).sort((a, b) => a.rank - b.rank).map(x => x.drv).concat(X.a).filter((k, i, l) => l.indexOf(k) === i).slice(0, ok ? 2 : 3); D.heat = { d: D.day, ok, pl: Math.min(5, r.rank), who }; if (!ok) { D.cup.push({ d: D.day, m: 0, h: 1 }); D.lost = Math.min(10, D.lost + 1); } next = { ok, who, go: X.go };
       } else if (t.cup) { D.cup.push({ d: D.day, m }); if (!t.final) for (const x of all || []) if (x.drv) D.pts[x.drv] = (D.pts[x.drv] || 0) + Math.max(0, 6 - x.rank); if (m === 3) { D.lost = 0; ticket(); } else D.lost = Math.min(10, D.lost + 1); if (t.final && m === 3) { if (D.rank < LAST) { D.rank++; D.slack = 0; } else D.champ = true; } }
       else if (t.port) { if (r.rank === 0) D.port.w++; D.port.sl = m ? Math.max(0, D.port.sl - (m === 3 ? 2 : 1)) : Math.min(10, D.port.sl + 1); } else if (!t.spar && !E) D.slack = m ? Math.max(0, D.slack - (m === 3 ? 2 : 1)) : Math.min(10, D.slack + 1);
-      C.data.money = Math.min(9999999, C.data.money + base + kb); C.data.stat.races++; C.data.stat.kos += r.kos; C.data.stat.earned += base + kb; C.save(); T.pass(1); return { medal: m, base, kb, ups, next, nat: ntr, rep: !rep0 && !ntr && T.rep(), lend, ev: evr, up: D.rank > was, ticket: D.port.open && !had, champ: D.champ && !champ0 };
+      C.data.money = Math.min(9999999, C.data.money + base + kb); C.data.stat.races++; C.data.stat.kos += r.kos; C.data.stat.earned += base + kb; C.save(); T.pass(1); const vow = t.vow ? T.vowEnd(t.vow, r.rank === 0) : null; return { medal: m, vow, base, kb, ups, next, nat: ntr, rep: !rep0 && !ntr && T.rep(), lend, ev: evr, up: D.rank > was, ticket: D.port.open && !had, champ: D.champ && !champ0 };
     },
   };
   // お店に並ぶ品：町の進みで増える。前の版のキャリアで先に進んでいた記録は、その段のまま
