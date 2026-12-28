@@ -122,6 +122,15 @@
   };
   $("town").addEventListener("click", (e) => { const b = e.target.closest("button[data-t]"); if (!b || b.disabled) return; if (!["rest", "ride", "race", "job", "spar", "natback"].includes(b.dataset.t)) sure = ""; ACT[b.dataset.t](b.dataset.v); if (b.dataset.t === "go" && document.body.classList.contains("bykey")) put(first()); });      // キーとパッドの決定は、板の中へ進む
   const mine = () => { const c = C.car(); M.set(c.id, c.color, C.looks(c)); };
+  // カーソルの矢印。地図では札の上、板と会話ではボタンの左、上の帯ではボタンの下。場所が変わるときは、すべって動くので目で追える
+  let cx = 0, cy = 0, cr = 0, was = false, at = null; const calm = matchMedia("(prefers-reduced-motion:reduce)");
+  function cursor(dt, w, h) {
+    const a = document.activeElement, on = document.body.classList.contains("bykey") && a && a.tagName === "BUTTON" && $("town").contains(a) && a.offsetParent, z = !on ? "" : zone() || "modal", e = $("t_cur"), q = $("t_way"); if ($("town").dataset.z !== z) $("town").dataset.z = z;
+    e.hidden = !on; q.hidden = z !== "t_panel" && z !== "t_top"; if (!on) { was = false; at = null; return; } if (at !== a) { at = a; if (z !== "t_map" && !$("t_sheet").contains(a)) a.scrollIntoView({ block: "nearest" }); }      // 板や予定表の、見えない所へ行かないように
+    const r = a.getBoundingClientRect(), [x, y, t] = z === "t_map" ? [r.left + r.width / 2, r.top - 6, 0] : z === "t_top" ? [r.left + r.width / 2, r.bottom + 6, 180] : [r.left + 10, r.top + r.height / 2, -90], k = was && !calm.matches ? 1 - Math.exp(-dt * 20) : 1;
+    cx += (x - cx) * k; cy += (y - cy) * k; cr += (t - cr) * k; was = true; e.style.transform = `translate(${cx}px,${cy}px) rotate(${cr}deg)`;
+    if (!q.hidden) { const T = "Esc・Bボタン：地図へもどる"; if (q.textContent !== T) q.textContent = T; q.style.transform = `translate(${box[0] + 12}px,${box[3] - 46}px)`; }
+  }
   G.townUI = {
     evTitle: evTtl,
     open() {
@@ -130,9 +139,9 @@
     },
     back() { if (PLAY.back()) return true; if (talk) { talk = null; draw(); return true; } if (sheet) { sheet = ""; draw(); return true; } if (document.body.classList.contains("bykey") && zone() !== "t_map") return put(onMark()); return false; },
     // 十字キー。地図の中はここで動かし、板と帯の中は、動ける先のボタンを返す
-    step(dx, dy) { const z = zone(); if (!z) { put(onMark()); return null; } if (z === "t_map") { const k = toward(dx, dy); if (k) hover(k); else if (tight ? dy > 0 : dx > 0) put(first()); else if (dy < 0) put($("t_top").querySelector("button")); return null; } return [...$(z).querySelectorAll("button:not([disabled])")]; },
+    step(dx, dy, rep) { const z = zone(); if (!z) { put(onMark()); return null; } if (z === "t_map") { const k = toward(dx, dy); if (k) hover(k); else if (rep) return null; else if (tight ? dy > 0 : dx > 0) put(first()); else if (dy < 0) put($("t_top").querySelector("button")); return null; } return [...$(z).querySelectorAll("button:not([disabled])")]; },
     // 板や帯のはしまで来たとき
-    edge(dx, dy) { const z = zone(); if (z === "t_top" ? dy > 0 : tight ? dy < 0 : dx < 0) put(onMark()); else if (z === "t_panel" && dy < 0) put($("t_top").querySelector("nav button")); }, get modal() { return talk || PLAY.modal ? $("t_talk") : sheet ? $("t_sheet") : null; }, reset() { PLAY.reset(); talk = from = null; goT = 0; sheet = sure = note = ""; sel = "home"; last = -1; },
+    edge(dx, dy, rep) { if (rep) return; const z = zone(); if (z === "t_top" ? dy > 0 : tight ? dy < 0 : dx < 0) put(onMark()); else if (z === "t_panel" && dy < 0) put($("t_top").querySelector("nav button")); }, get modal() { return talk || PLAY.modal ? $("t_talk") : sheet ? $("t_sheet") : null; }, reset() { PLAY.reset(); talk = from = null; goT = 0; sheet = sure = note = ""; sel = "home"; last = -1; },
     // 毎コマ：模型を動かし、印を場所に合わせる
     update(dt, w, h) {
       PLAY.update(dt);
@@ -141,6 +150,7 @@
       // 画面の外のイベントは、はしの矢印で向きを知らせる。押すと、そこを選ぶ
       for (const b of $("t_edge").children) { const [x, y] = M.where(b.dataset.v), X = x * w, Y = y * h, off = X < box[0] - 10 || X > box[2] + 10 || Y < box[1] || Y > box[3] + 20; if (b.hidden === off) b.hidden = !off; if (!off) continue; const bw = b.offsetWidth / 2 + 6, bh = b.offsetHeight / 2 + 6, cx = (box[0] + box[2]) / 2, cy = (box[1] + box[3]) / 2; b.style.transform = `translate(${Math.max(box[0] + bw, Math.min(box[2] - bw, X))}px,${Math.max(box[1] + bh, Math.min(box[3] - bh, Y))}px) translate(-50%,-50%)`; b.firstChild.style.transform = `rotate(${Math.atan2(Y - cy, X - cx)}rad)`; }
       for (const [b, X, Y] of q) { const on = b.classList.contains("on"), k = on ? 1.14 : 1, bw = b.offsetWidth * k / 2 + 5, up = on && document.body.classList.contains("bykey") ? 40 : 5; b.style.transform = `translate(${Math.max(box[0] + bw, Math.min(box[2] - bw, X))}px,${Math.max(box[1] + b.offsetHeight * k + up, Y)}px) translate(-50%,-100%)${on ? ` scale(${k})` : ""}`; }
+      cursor(dt, w, h);
     }, lay,
     // 仕事のあと
     worked(o, w, t) {

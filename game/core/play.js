@@ -411,9 +411,9 @@
   let lastPad = null, padT = 0;
   // いま、キーやパッドで選んでいるか。選んでいる間だけ、枠と矢印をはっきり出す（ブラウザの :focus-visible は、マウスのあとのパッドで消えるため）
   const byKey = (on) => document.body.classList.toggle("bykey", on); addEventListener("pointerdown", () => byKey(false), true); addEventListener("pointermove", (e) => { if (e.pointerType === "mouse" && Math.abs(e.movementX) + Math.abs(e.movementY) > 2) byKey(false); }); addEventListener("keydown", (e) => { if (/^(Arrow|Tab|Enter)/.test(e.key)) byKey(true); }, true);
-  function move(dx, dy) {
-    byKey(true); if (screen === "town" && !G.townUI.modal) { const l = G.townUI.step(dx, dy); if (!l) return; return nextBtn(l, dx, dy) || G.townUI.edge(dx, dy); }
-    const fxb = $("buyfx"), root = screen === "hub" && !fxb.hidden ? fxb : screen === "town" && G.townUI.modal || $(screen); if (!root) return; const all = [...root.querySelectorAll("button:not([hidden]):not([disabled])")].filter(b => b.offsetParent && b.style.visibility !== "hidden"), a = document.activeElement; if (!root.contains(a) || a === root) { if (all[0]) all[0].focus(); return; } nextBtn(all, dx, dy);
+  function move(dx, dy, rep) {      // rep＝押し続けている。町では、押し続けても別の所（板や帯）へは移らない
+    byKey(true); if (screen === "town" && !G.townUI.modal) { const l = G.townUI.step(dx, dy, rep); if (!l) return; return nextBtn(l, dx, dy) || G.townUI.edge(dx, dy, rep); }
+    const fxb = $("buyfx"), root = screen === "hub" && !fxb.hidden ? fxb : screen === "town" && G.townUI.modal || $(screen); if (!root) return; const all = [...root.querySelectorAll("button:not([hidden]):not([disabled])")].filter(b => b.offsetParent && b.style.visibility !== "hidden"), a = document.activeElement; if (!root.contains(a) || a === root) { if (all[0]) all[0].focus(); return; } if (!nextBtn(all, dx, dy) && dy && root.id === "t_sheet") root.scrollBy({ top: dy * 110 });      // 予定表やなかま帳は、上下で中身を動かす
   }
   // all の中で、いまのボタンから見て、押した向きのいちばん近いものへ移る。なければ false
   function nextBtn(all, dx, dy) {
@@ -421,8 +421,8 @@
     let best = null, bs = 1e9; for (const b of all) { if (b === a) continue; const r = b.getBoundingClientRect(), x = dx ? (dx > 0 ? r.left - r0.right : r0.left - r.right) : Math.max(0, r.left - r0.right, r0.left - r.right), y = dy ? (dy > 0 ? r.top - r0.bottom : r0.top - r.bottom) : Math.max(0, r.top - r0.bottom, r0.top - r.bottom), f = dx ? x : y, c = dx ? y : x; if (f < -4) continue; const s = f + c * 3 + Math.abs(dx ? r.top + r.height / 2 - r0.top - r0.height / 2 : r.left + r.width / 2 - r0.left - r0.width / 2) * 0.2; if (s < bs) { bs = s; best = b; } }
     if (best) { best.focus(); best.scrollIntoView({ block: "nearest" }); } return !!best;
   }
-  addEventListener("keydown", (e) => { if (screen === "replay") return rpKey(e); if (!screen) return; const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (d) move(...d); });
-  function padMenu(dt) { const I = G.input3, p = I.pad(); if (!p) return; const b = (i) => p.buttons[i] && p.buttons[i].pressed, ht = I.hat() || [0, 0], x = ht[0] || (p.axes[0] > 0.6 || b(15) ? 1 : 0) - (p.axes[0] < -0.6 || b(14) ? 1 : 0), y = ht[1] || (p.axes[1] > 0.6 || b(13) ? 1 : 0) - (p.axes[1] < -0.6 || b(12) ? 1 : 0), k = x + "," + y; if (!x && !y) lastPad = null; else if (k !== lastPad || (padT -= dt) < 0) { padT = k === lastPad ? 0.12 : 0.38; lastPad = k; move(x, x ? 0 : y); } if (I.padPressed(0)) { byKey(true); const f = document.activeElement; if (f && f.click && f !== document.body) f.click(); } if (I.padPressed(1)) goBack(); }
+  addEventListener("keydown", (e) => { if (screen === "replay") return rpKey(e); if (!screen) return; const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (d) move(...d, e.repeat); });
+  function padMenu(dt) { const I = G.input3, p = I.pad(); if (!p) return; const b = (i) => p.buttons[i] && p.buttons[i].pressed, ht = I.hat() || [0, 0], x = ht[0] || (p.axes[0] > 0.6 || b(15) ? 1 : 0) - (p.axes[0] < -0.6 || b(14) ? 1 : 0), y = ht[1] || (p.axes[1] > 0.6 || b(13) ? 1 : 0) - (p.axes[1] < -0.6 || b(12) ? 1 : 0), k = x + "," + y; if (!x && !y) lastPad = null; else if (k !== lastPad || (padT -= dt) < 0) { const rep = k === lastPad; padT = rep ? 0.12 : 0.38; lastPad = k; move(x, x ? 0 : y, rep); } if (I.padPressed(0)) { byKey(true); const f = document.activeElement; if (f && f.click && f !== document.body) f.click(); } if (I.padPressed(1)) goBack(); }
 
   // ===== タッチ =====
   const tc = G.input3.touch; function useTouch() { if (tc.on) return; tc.on = true; cfg.auto = 1; $("pad").hidden = false; document.body.classList.add("touch"); }
