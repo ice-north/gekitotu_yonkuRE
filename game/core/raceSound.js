@@ -55,7 +55,7 @@
   function screen(n, venue, race) {
     rev(null);
     if (n) { S.engine(null); S.amb(null); } S.duck(n === "pause" ? 0.35 : 1); if (n && n !== "pause") want = "";
-    if (n === "home") S.bgm("title"); else if (n === "menu" || n === "hub" || n === "duo") S.bgm("hub"); else if (n === "town") S.bgm("town"); else if (n === "res") S.bgm("result");
+    if (n === "home") S.bgm("title"); else if (n === "menu" || n === "first" || n === "hub" || n === "duo") S.bgm("hub"); else if (n === "town") S.bgm("town"); else if (n === "res") S.bgm("result");
     else if (n === "") { if (race !== ran) { ran = race; count = 9; S.bgm(null); S.prep(venue); want = venue; } else if (!S.now && !want) play(venue); }
   }
   // メニューのボタン

@@ -20,13 +20,6 @@
   const bars = (id, st, nx, nid) => SV.show({ id: id + here(), std: stat(id, null), now: stat(id, st), next: nx ? stat(nid == null ? id : nid, nx) : null });
   const pic = (id) => { if (!tr3[id]) { const c = document.createElement("canvas"); c.width = 216; c.height = 128; const x = c.getContext("2d"); x.scale(2, 2); P.shape2(x, new G.Track3(G.courseOf(id)), 108, 64, 7, 4, "#fff"); tr3[id] = c.toDataURL(); } return tr3[id]; }, course = (id) => G.courseOf(id);
 
-  // ----- はじめて：最初の1台 -----
-  function starter() {
-    const id = carPick == null ? G.STARTERS[0] : carPick, I = G.CAR_INFO[id]; P.garage.set(id, ""); bars(id, null); $("cname").innerHTML = `${G.CAR_JP[id]}<small>${I.drive === 2 ? "後輪駆動" : "四輪駆動"}・${I.cls}量級</small>`;
-    $("htop").innerHTML = `<h1>最初のマシンを選ぶ</h1>`; $("tabs").innerHTML = "";
-    const say = { 18: "出足と曲がりがよい。迷ったらこれ", 19: "加速とドリフトが得意。最高速は低め", 1: "カーブが得意。滑らせて充電しやすい", 0: "くせがなく、少し頑丈" };
-    $("body").innerHTML = `<div class="cars">${G.STARTERS.map(i => btn("st", i, `<b>${G.CAR_JP[i]}</b><small>${say[i]}</small><small class="chips">${carChips(i)}</small>`, i === id ? "on" : "")).join("")}</div><p class="say">ほかの22台は、賞金をためてあとから買えます。</p>`; $("foot").innerHTML = btn("begin", id, "このマシンで始める", "go");
-  }
   // ----- レース -----
   function races() {
     const L = G.LEAGUES[lg], [type, cid, who] = L.ev[ev], d = course(cid), o = C.event(lg, ev, 1), m = C.medal(lg, ev), W = who && G.RIVALS[who], lv = C.level(lg, ev), LV = G.LEAGUES[lv], RU = C.rule(lg, ev), un = C.unfit(lg, ev), star = (e) => `<i class="st" aria-label="強さ${C.level(lg, e) + 1}">${"★".repeat(C.level(lg, e) + 1)}</i>`, best = C.data.best[C.evId(lg, ev)];
@@ -101,7 +94,8 @@
   function head(id) { const I = G.CAR_INFO[id]; $("cname").innerHTML = `${G.CAR_JP[id]}<small>${I.drive === 2 ? "後輪駆動" : "四輪駆動"}・${I.cls}量級</small>`; }
   function draw() {
     const a = document.activeElement, keep = a && a.dataset && a.dataset.a ? [a.dataset.a, a.dataset.v] : null, sy = $("body").scrollTop;
-    if (!C.data) starter(); else {
+    if (!C.data) return P.show("first");      // まだ1台も持っていない
+    {
       const c = C.car(), D = C.data; P.garage.set(c.id, c.color, look()); P.garage.room(stock()); head(c.id); if (!((tab === "car" || tab === "shop" && aisle === "car") && carPick != null && carPick !== c.id)) bars(c.id, mine());
       $("htop").innerHTML = `<h1>${G.hub.town && G.town.data && G.town.data.nat.in ? tab === "shop" ? "ゲキトツ堂の出張店" : "選手ひかえ室" : G.hub.town ? C.shop() === "port" ? tab === "shop" ? "いかり屋" : "いかり屋の作業台" : tab === "shop" ? "ゲキトツ堂" : store ? "ゲキトツ堂の作業台" : "わが家のガレージ" : D.champ ? "フリー大会のチャンピオン" : "フリー大会"}</h1>${C.free ? "" : `<p class="money">${yen(D.money)}</p>`}`; $("tabs").innerHTML = TABS.filter(q => q[0] === "race" ? C.free : q[0] !== "shop" || store && !C.free).map(([k, n]) => btn("tab", k, n, k === tab ? "on" : "", `aria-pressed="${k === tab}"`)).join("");
       ({ race: races, shop, car: cars, part: parts, tune, color: colors })[tab]();
@@ -112,7 +106,6 @@
   const paid = v => { const m = C.data.money, p = G.part(v); if (!C.buyPart(v, true)) return; SH.cheer(v, p.jp, m, "さっそく付ける", "あとで付ける", y => { if (y) { C.fit(v); SV.badge(P.icon(v)); note = p.jp + " を付けた！"; P.garage.turn(9); } else note = p.jp + " を手に入れた！ パーツ画面で付けられます"; pick = null; draw(); }); }, paidCar = v => { const m = C.data.money, old = C.car().id; if (!C.buyCar(+v)) return; SH.cheer("#" + v, G.CAR_JP[v], m, "乗って帰る", "いまのマシンで帰る", y => { if (!y) C.use(old); note = G.CAR_JP[v] + (y ? " に乗りかえた！" : " を手に入れた！"); carPick = null; P.garage.turn(9); draw(); const r = G.garageRank(C.data.cars.length); if (r > G.garageRank(C.data.cars.length - 1)) wide(true, "up"); }); };
   const buyBtn = () => { const b = $("foot").querySelector(".buy"); if (b) b.focus({ preventScroll: true }); };
   const ACT = {
-    st: v => { carPick = +v; }, begin: v => { C.fresh(+v); carPick = null; P.show("town"); return true; },
     tab: v => { tab = v; pick = carPick = null; if (v === "shop") { SH.greet(); if (aisle !== "car") slot = aisle; } }, goshop: v => { tab = "shop"; pick = carPick = null; aisle = v === "car" ? v : slot = +v; top0 = true; }, aisle: v => { pick = carPick = null; aisle = v === "car" ? v : slot = +v; },
     goto: v => { const p = G.part(v); aisle = slot = G.SLOTS.findIndex(s => s.id === p.slot); pick = v; seek = true; }, spart: v => { pick = v; P.garage.turn(3); }, scar: v => { carPick = +v; P.garage.turn(3); },
     // 買う：かならず確認の画面をはさむ
