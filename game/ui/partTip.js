@@ -40,13 +40,14 @@ flap: "ブレーキやカーブで板が立ち、止まる力と曲がる力が�
   G.slotCard = (s, p) => `<h3>${s.jp}<small>${s.main}</small></h3><p>${s.d}</p>${p ? `<p class="now">いま付けている物：<b>${p.jp}</b></p><ul>${G.partRows(p).map(row).join("")}</ul>${G.partX(p) ? `<p class="x">★ ${G.partX(p)}</p>` : ""}` : `<p class="now">いまは標準品。得意も弱点もない</p>`}`;
   // root＝画面 card(ボタン)＝中身（なければ ""）。指でさわったときは出さない（画面の下に説明が出るため）
   // panel＝部品の一覧。左に空きがあれば、一覧にかぶらないよう、その外側に出す
-  G.makeTip = function (root, card, panel) {
+  G.makeTip = function (root, card, panel, keepOff) {
     const e = document.createElement("div"); e.id = "ptip"; e.setAttribute("role", "tooltip"); e.hidden = true; root.append(e); let on = null, timer = 0, key = false, down = -999, mx = -1, my = -1;
     const hide = () => { clearTimeout(timer); if (on) on.removeAttribute("aria-describedby"); on = null; e.hidden = true; };
     const show = (b) => {
       if (!b.isConnected) return; const h = card(b); if (!h) return hide(); if (on && on !== b) on.removeAttribute("aria-describedby"); on = b; b.setAttribute("aria-describedby", "ptip"); e.innerHTML = h; e.hidden = false;
       const r = b.getBoundingClientRect(), L = panel.getBoundingClientRect().left, w = e.offsetWidth, t = e.offsetHeight, W = innerWidth, H = innerHeight, g = 10; let x, y; if (L - w - g >= 6) { x = L - w - g; y = r.top + r.height / 2 - t / 2; } else { x = r.left; y = r.top - t - g >= 6 ? r.top - t - g : r.bottom + g; }
-      e.style.left = Math.max(6, Math.min(W - w - 6, x)) + "px"; e.style.top = Math.max(6, Math.min(H - t - 6, y)) + "px";
+      x = Math.max(6, Math.min(W - w - 6, x)); if (keepOff) { const k = keepOff.getBoundingClientRect(); if (k.width && x < k.right && x + w > k.left && y + t > k.top - 6 && y < k.bottom) { if (k.top - t - 6 >= 6) y = k.top - t - 6; else if (k.right + 6 + w <= W - 6 && k.right + 6 + w <= L) x = k.right + 6; } }      // 能力のグラフには重ねない
+      e.style.left = x + "px"; e.style.top = Math.max(6, Math.min(H - t - 6, y)) + "px";
     };
     const find = (ev) => ev.target.closest ? ev.target.closest("button[data-a]") : null;
     root.addEventListener("pointerover", (ev) => { if (ev.pointerType === "touch") return; key = false; const b = find(ev); if (b === on && b) return; clearTimeout(timer); if (!b || !card(b)) return hide(); timer = setTimeout(() => show(b), e.hidden ? 160 : 40); });

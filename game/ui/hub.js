@@ -18,7 +18,7 @@
   const face = () => { const c = C.car(); return c; };
   // 能力の表示。id のマシンが st の状態で、next があれば「変えたあと」と比べる。タイヤは、選んでいるコースの路面での効き目
   const SV = G.makeStatView($("stats"), $("pops")), track = (cid) => trk[cid] = trk[cid] || new G.Track3(course(cid)), here = () => evNow()[1], stat = (id, st) => { const S = G.specOf(id, st); return G.statsOf(S, G.tyreOn(track(here()), S), G.susOn(track(here()), S)); };
-  const bars = (id, st, nx, nid) => SV.show({ id: id + here(), std: stat(id, null), now: stat(id, st), next: nx ? stat(nid == null ? id : nid, nx) : null });
+  let shown = null; const bars = (...a) => { shown = a; barsNow(...a); }, barsNow = (id, st, nx, nid) => SV.show({ id: id + here(), std: stat(id, null), now: stat(id, st), next: nx ? stat(nid == null ? id : nid, nx) : null });
   const pic = (id) => { if (!tr3[id]) { const c = document.createElement("canvas"); c.width = 216; c.height = 128; const x = c.getContext("2d"); x.scale(2, 2); P.shape2(x, new G.Track3(G.courseOf(id)), 108, 64, 7, 4, "#fff"); tr3[id] = c.toDataURL(); } return tr3[id]; }, course = (id) => G.courseOf(id);
 
   // ----- レース -----
@@ -38,22 +38,22 @@
   const surf = (d) => [...new Set([d.surf, ...d.features.filter(f => f.type === "surf").map(f => f.to)])].map(s => G.SURFACES[s].jp).join("・");
   // ----- マシン -----
   function cars() {
-    const D = C.data, now = C.car().id, id = carPick == null ? now : carPick, own = C.owned(id) >= 0, I = G.CAR_INFO[id], lock = I.lg > C.stock(); if (id !== now) { P.garage.set(id, own ? D.cars[C.owned(id)].color : "", (own ? D.cars[C.owned(id)] : C.car()).parts); const st = own ? D.cars[C.owned(id)] : C.car(); bars(now, mine(), st, id); head(id); }
+    const D = C.data, id = C.car().id, now = id;
     const list = D.cars.map(c => c.id);
-    $("body").innerHTML = `<p class="fit soul">${G.CAR_JP[id]}<small>${soul(id)}</small></p><div class="cars">${list.map(i => { const q = G.CAR_INFO[i], ow = C.owned(i) >= 0; return btn("car", i, `<b>${G.CAR_JP[i]}</b><small>${i === now ? "使用中" : C.free ? "" : ow ? "所有" : q.lg > C.stock() ? lockAt(q.lg) + "から" : yen(q.price)}</small><small class="chips">${carChips(i)}</small>`, (i === id ? "on " : "") + (ow ? "own " : "") + (q.lg > C.stock() && !ow ? "lock" : "")); }).join("")}</div>${C.free ? `<p class="say">全26台を、自由に選べます。組み立ては、マシンごとに覚えます。</p>` : `<p class="say">パーツは一度買えば、どのマシンにも付けられます。</p>${store && C.shop() !== "port" ? btn("goshop", "car", "ショップで、ほかのマシンを見る", "toshop") : ""}`}`;
-    $("foot").innerHTML = id === now ? toRace() : own ? btn("use", id, "このマシンに乗る", "go") : lock ? btn("x", 0, lockTo(I.lg) + "と買えます", "go", "disabled") : btn("buyc", id, D.money < I.price ? `お金が足りません（あと ${yen(I.price - D.money)}）` : `${yen(I.price)} で買う`, "go", D.money < I.price ? "disabled" : "");
+    $("body").innerHTML = `<p class="fit soul">${G.CAR_JP[id]}<small>${soul(id)}</small></p><div class="cars">${list.map(i => { const q = G.CAR_INFO[i], ow = C.owned(i) >= 0; return btn("car", i, `<b>${G.CAR_JP[i]}</b><small>${i === now ? "使用中" : C.free ? "" : ow ? "所有" : q.lg > C.stock() ? lockAt(q.lg) + "から" : yen(q.price)}</small><small class="chips">${carChips(i)}</small>`, (i === id ? "on " : "") + (ow ? "own " : "") + (q.lg > C.stock() && !ow ? "lock" : "")); }).join("")}</div>${C.free ? `<p class="say">全26台を、自由に選べます。${C.net ? "付けた部品と調整は、マシンを替えてもそのまま残ります。" : "組み立ては、マシンごとに覚えます。"}</p>` : `<p class="say">パーツは一度買えば、どのマシンにも付けられます。</p>${store && C.shop() !== "port" ? btn("goshop", "car", "ショップで、ほかのマシンを見る", "toshop") : ""}`}`;
+    $("foot").innerHTML = toRace();
   }
   // ----- パーツ -----
   function parts() {
-    const S = G.SLOTS[slot], on = C.car().parts[S.id] || "", id = pick == null ? on : pick, p = G.part(id), D = C.data, own = !p || D.parts.includes(id), lock = p && p.lg > C.stock(), st = { parts: Object.assign({}, C.car().parts), tune: C.car().tune }; if (p) st.parts[S.id] = id; else delete st.parts[S.id]; if (id !== on) bars(C.car().id, mine(), st);
+    const S = G.SLOTS[slot], on = C.car().parts[S.id] || "", id = on, p = G.part(id), D = C.data, st = mine();
     const TS = ["dirt", "mud", "grass", "sand", "asphalt", "concrete", "stone", "steel", "carpet", "tatami", "wood", "snow", "deep", "ice"], c0 = C.car(), base = stat(c0.id, mine()), withP = (q) => { const o = Object.assign({}, c0.parts); if (q) o[S.id] = q.id; else delete o[S.id]; return stat(c0.id, { parts: o, tune: c0.tune }).map((v, i) => v - base[i]); };
-    const cid = here(), run = new Set([course(cid).surf, ...course(cid).features.filter(f => f.type === "surf").map(f => f.to)]), t0 = lapT(cid, c0.id, mine()), dl = id !== on ? lapT(cid, c0.id, st) - t0 : null;
+    const cid = here(), run = new Set([course(cid).surf, ...course(cid).features.filter(f => f.type === "surf").map(f => f.to)]), t0 = lapT(cid, c0.id, mine());
     $("body").innerHTML = `<div class="sets"><b>${G.buildName(c0.id, mine())}</b>${[0, 1, 2].map(i => { const q = D.sets[i], same = q && JSON.stringify([q.parts, q.tune]) === JSON.stringify([c0.parts, c0.tune]); return `<span class="${same ? "on" : ""}">${btn("recall", i, `<small>組み合わせ${i + 1}</small>${q ? G.buildName(c0.id, q) : "（空き）"}${q ? `<span class="mini">${G.SLOTS.map(s => q.parts[s.id] ? ic(q.parts[s.id]) : "").join("")}</span>` : ""}`, "", q ? "" : "disabled")}${btn("keep", i, "保存", "", `aria-label="いまの組み合わせを${i + 1}に保存"`)}</span>`; }).join("")}</div>
-      <p class="fit">${course(cid).name}（${forWhat()}）：標準とくらべて${G.courseOf(cid).goal || trackOf(cid).goal ? "" : "1周"} ${diff(t0 - lapT(cid, c0.id, std()))}${dl != null ? `　→　付け替えると ${diff(dl)}` : ""}<small>コンピューターが走った目安。体当たりの強さは入っていません</small></p>
+      <p class="fit">${course(cid).name}（${forWhat()}）：標準とくらべて${G.courseOf(cid).goal || trackOf(cid).goal ? "" : "1周"} ${diff(t0 - lapT(cid, c0.id, std()))}<span id="fitd"></span><small>コンピューターが走った目安。体当たりの強さは入っていません</small></p>
       ${fits(cid, st)}<div class="slots">${G.SLOTS.map((s, i) => { const q = G.part(C.car().parts[s.id]); return btn("slot", i, `${ic(q ? q.id : s.id)}<small>${s.jp}</small><b>${q ? q.jp : "標準"}</b>`, i === slot ? "on" : q ? "own" : ""); }).join("")}</div>
       <p class="role"><b>${S.jp}：${S.main}</b>${S.d}</p>
       <div class="opts">${[null, ...G.PARTS.filter(q => q.slot === S.id && D.parts.includes(q.id))].map(q => { const i = q ? q.id : "", ow = !q || D.parts.includes(i); return btn("part", i, `${ic(q ? q.id : S.id)}<span><b>${q ? q.jp : "標準の" + S.jp}</b>${q ? `<q>${q.kind}</q>` : ""}<small>${q ? `<i class="gd">○ ${q.good}</i><i class="bd">× ${q.bad}</i>` : `<i class="gd">○ 弱点がない</i><i class="bd">× 得意もない</i>`}</small><small class="chips">${q && q.sp ? `<i class="sp">★ ${q.sp}</i>` : ""}${i === on ? "" : G.statChips(withP(q))}</small></span><em>${i === on ? "使用中" : C.free ? "" : ow ? "所有" : q.lg > C.stock() ? lockAt(q.lg) + "から" : yen(q.price)}</em>`, (i === id ? "on " : "") + (ow ? "own " : "") + (q && q.lg > C.stock() ? "lock" : "")); }).join("")}${C.free || !store ? "" : btn("goshop", slot, `ショップで、ほかの${S.jp}を見る`, "toshop")}</div>${p && p.slot === "tyre" ? `<div class="ty"><h2>${p.jp}の食いつき<small>赤い枠＝${course(cid).name}の路面</small></h2>${TS.concat("wet").map(k => { const v = Math.round(((k === "wet" ? p.wet || 1 : p.ty && p.ty[k] || 1) - 1) * 100), w = Math.min(50, Math.abs(v) * 1.7); return `<div class="${(k === "wet" ? track(cid).wet : run.has(k)) ? "on" : ""}"><span>${k === "wet" ? "雨の日" : G.SURFACES[k].jp}</span><p><b class="${v > 0 ? "up" : "dn"}" style="width:${w}%;left:${v > 0 ? 50 : 50 - w}%"></b></p><em class="${v > 0 ? "up" : v < 0 ? "dn" : ""}">${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v)}%</em></div>`; }).join("")}</div>` : ""}`;
-    $("foot").innerHTML = revBtn(S.id, id) + (id === on ? toRace() : own ? btn("fit", id, p ? "これを付ける" : "標準に戻す", "go") : lock ? btn("x", 0, lockTo(p.lg) + "と買えます", "go", "disabled") : btn("buy", id, D.money < p.price ? `お金が足りません（あと ${yen(p.price - D.money)}）` : `${yen(p.price)} で買って付ける`, "go", D.money < p.price ? "disabled" : ""));
+    $("foot").innerHTML = revBtn(S.id, id) + toRace();
   }
   // ----- 調整 -----
   // ----- 増えていくガレージ -----
@@ -76,7 +76,7 @@
   // そのコースで、いまの組み立てがどう乱れるか。b を渡すと、付け替えたあとの見立てにする
   const fits = (cid, st) => `<div class="fits"><h2>${course(cid).name}での走り</h2>${G.fitOf(trackOf(cid), G.specOf(C.car().id, st)).map(f => `<p class="l${f.l}"><b>${["◎", "△", "×"][f.l]} ${f.k}</b><span>${f.t}${f.h ? `<small>→ ${f.h}</small>` : ""}</span></p>`).join("")}</div>`;
   function tune() {
-    const c = C.car(), cid = here(); $("body").innerHTML = `<p class="fit">${course(cid).name}（${forWhat()}）：標準とくらべて${trackOf(cid).goal ? "" : "1周"} ${diff(lapT(cid, c.id, mine()) - lapT(cid, c.id, std()))}<small>${G.buildName(c.id, mine())}</small></p>${fits(cid, mine())}<div class="tunes">${G.TUNES.map(t => { const v = c.tune[t.id] || 0; return `<div><h2>${t.jp}</h2><div class="step"><span>${t.lo}</span>${[-2, -1, 0, 1, 2].map(k => btn("tn", t.id + "," + k, k > 0 ? "+" + k : k, k === v ? "on" : "", `aria-label="${t.jp} ${k}"`)).join("")}<span>${t.hi}</span></div></div>`; }).join("")}</div><p class="say">${tip()}</p>`;
+    const c = C.car(), cid = here(); $("body").innerHTML = `<p class="fit">${course(cid).name}（${forWhat()}）：標準とくらべて${trackOf(cid).goal ? "" : "1周"} ${diff(lapT(cid, c.id, mine()) - lapT(cid, c.id, std()))}<span id="fitd"></span><small>${G.buildName(c.id, mine())}</small></p>${fits(cid, mine())}<div class="tunes">${G.TUNES.map(t => { const v = c.tune[t.id] || 0; return `<div><h2>${t.jp}</h2><div class="step"><span>${t.lo}</span>${[-2, -1, 0, 1, 2].map(k => btn("tn", t.id + "," + k, k > 0 ? "+" + k : k, k === v ? "on" : "", `aria-label="${t.jp} ${k}"`)).join("")}<span>${t.hi}</span></div></div>`; }).join("")}</div><p class="say">${tip()}</p>`;
     $("foot").innerHTML = toRace();
   }
   const tip = () => "調整はいつでもタダです。直線の長いコースはギア比を最高速へ。土や雪が多いコースはサスを悪路へ。カーブで滑らせて充電したいなら、バランスをドリフトへ。";
@@ -88,16 +88,16 @@
   function colors() { const c = C.car(); $("body").innerHTML = `<div class="pal">${P.COL.concat(C.gold() ? [G.GOLD] : [], C.silver() ? [G.SILVER] : [], C.chrome() ? [G.CHROME] : [], G.town.paints().map(q => q[1])).map(k => btn("col", k, "", k === c.color ? "on" : "", `aria-label="${k === G.GOLD ? "金の車体色" : k === G.SILVER ? "銀の車体色" : k === G.CHROME ? "黒いメッキの車体色" : k === G.NAT.hue ? "日本一の紅の車体色" : k ? "色 " + k : "実車の色"}" style="background:${k === G.GOLD ? "linear-gradient(135deg,#8a5a10,#ffe9a0 45%,#d8a21c 60%,#7a4c0c)" : k === G.SILVER ? "linear-gradient(135deg,#6a727c,#ffffff 45%,#c2c9d1 60%,#58606a)" : k === G.CHROME ? "linear-gradient(135deg,#14161b,#9aa2b0 45%,#3a3f49 60%,#0c0d10)" : k === G.NAT.hue ? "linear-gradient(135deg,#5a060e,#ff8a7a 45%,#c8141f 60%,#4a040a)" : k || "linear-gradient(135deg,#d33,#eee 50%,#36c)"}"`)).join("")}</div><p class="say">左上は実車の色です。色はいつでもタダで替えられます。</p>${decos()}`; $("foot").innerHTML = toRace(); }
 
   // ガレージに出す姿：部品を選んでいる間は、付ける前でも、付けた姿を見せる
-  const look = () => { const o = C.looks(); if ((tab === "part" || tab === "shop" && aisle !== "car") && pick != null) { const s = G.SLOTS[slot].id; if (pick) o[s] = pick; else delete o[s]; } return o; };
+  const look = () => { const o = C.looks(); if (tab === "shop" && aisle !== "car" && pick != null) { const s = G.SLOTS[slot].id; if (pick) o[s] = pick; else delete o[s]; } return o; };
   const soul = (id) => `<i class="gd">○ ${G.CAR_SOUL[id].good}</i><i class="bd">× ${G.CAR_SOUL[id].bad}</i>`;
   // 26台の平均と比べて、目立つ能力の札（上から2つと、いちばん低いもの）
   const carChips = (id) => { const A = carChips.a = carChips.a || G.CARS.map((_, i) => G.statsOf(G.specOf(i))), d = A[id].map((v, k) => v - A.reduce((s, q) => s + q[k], 0) / A.length), o = d.map((v, k) => [v, k]).sort((a, b) => b[0] - a[0]), keep = new Set([o[0][1], o[1][1], o[7][1]]); return G.statChips(d.map((v, k) => keep.has(k) && Math.abs(v) > 3 ? v : 0)); };
   function head(id) { const I = G.CAR_INFO[id]; $("cname").innerHTML = `${G.CAR_JP[id]}<small>${I.drive === 2 ? "後輪駆動" : "四輪駆動"}・${I.cls}量級</small>`; }
   function draw() {
-    const a = document.activeElement, keep = a && a.dataset && a.dataset.a ? [a.dataset.a, a.dataset.v] : null, sy = $("body").scrollTop;
+    const a = document.activeElement, keep = a && a.dataset && a.dataset.a ? [a.dataset.a, a.dataset.v] : null, sy = $("body").scrollTop; peekB = null; clearTimeout(peekT);
     if (!C.data) return P.show("first");      // まだ1台も持っていない
     {
-      const c = C.car(), D = C.data; P.garage.set(c.id, c.color, look()); P.garage.room(stock()); head(c.id); if (!((tab === "car" || tab === "shop" && aisle === "car") && carPick != null && carPick !== c.id)) bars(c.id, mine());
+      const c = C.car(), D = C.data; P.garage.set(c.id, c.color, look()); P.garage.room(stock()); head(c.id); if (!(tab === "shop" && aisle === "car" && carPick != null && carPick !== c.id)) bars(c.id, mine());
       $("htop").innerHTML = `<h1>${G.hub.net ? "対戦のセッティング" : G.hub.town && G.town.data && G.town.data.nat.in ? tab === "shop" ? "ゲキトツ堂の出張店" : "選手ひかえ室" : G.hub.town ? C.shop() === "port" ? tab === "shop" ? "いかり屋" : "いかり屋の作業台" : tab === "shop" ? "ゲキトツ堂" : store ? "ゲキトツ堂の作業台" : "わが家のガレージ" : D.champ ? "フリー大会のチャンピオン" : "フリー大会"}</h1>${C.free ? "" : `<p class="money">${yen(D.money)}</p>`}`; $("tabs").hidden = !!(G.hub.net && G.hub.net.ready); $("tabs").innerHTML = TABS.filter(q => q[0] === "race" ? C.free && !G.hub.net : q[0] !== "shop" || store && !C.free).map(([k, n]) => btn("tab", k, n, k === tab ? "on" : "", `aria-pressed="${k === tab}"`)).join("");
       if (G.hub.net) G.hub.net.bar(); $("nbar").hidden = !G.hub.net; if (G.hub.net && G.hub.net.ready) { $("body").innerHTML = `<div class="nwait"><h2>確定しました</h2><p>相手が確定すると、すぐにレースが始まります。</p></div>`; $("foot").innerHTML = btn("nok", 0, "確定を取り消して、組み直す", "go"); } else ({ race: races, shop, car: cars, part: parts, tune, color: colors })[tab]();
     }
@@ -117,19 +117,34 @@
     wide: () => { wide(true); return true; }, unwide: () => { wide(false); draw(); $("look").focus({ preventScroll: true }); return true; }, mount: v => { C.use(+v); eye = null; draw(); P.garage.glow(-1); room(); P.garage.turn(9); return true; },
     ride: v => { const l = C.data.cars.map(c => c.id), i = l.indexOf(eye == null ? C.car().id : eye); eye = l[(i + +v + l.length) % l.length]; P.garage.glow(eye); room(); const b = $("rmf").querySelector(`[data-a=ride][data-v="${v}"]`); if (b) b.focus({ preventScroll: true }); return true; }, lg: v => { lg = +v; ev = next(lg); }, ev: v => { ev = +v; },
     swap: v => { C.use(+v); note = G.CAR_JP[v] + " に乗りかえた"; P.garage.turn(6); }, run: () => { if (!C.unfit(lg, ev)) { P.run(C.event(lg, ev, P.seed())); return true; } },
-    car: v => { carPick = +v; }, use: v => { C.use(+v); carPick = null; }, buyc: v => { if (C.buyCar(+v)) { note = G.CAR_JP[v] + " を手に入れた！"; carPick = null; P.garage.turn(9); } },
+    car: v => { if (+v !== C.car().id && C.use(+v)) P.garage.turn(6); },      /* 選んだら、すぐ乗る */
     rev: v => { const [s, id] = v.split(","), p = Object.assign({}, C.car().parts, { [s]: id }), tr = track(here()); G.raceSound.rev(p.motor || "", { tyre: p.tyre || "", surf: course(here()).surf, wet: tr.wet, drift: s === "tyre" }); return true; },
-    slot: v => { slot = +v; pick = null; }, part: v => { pick = v; }, fit: v => { if (v) C.fit(v); else C.strip(G.SLOTS[slot].id); SV.badge(P.icon(v || G.SLOTS[slot].id)); pick = null; P.garage.turn(6); }, buy: v => { if (C.buyPart(v)) { SV.badge(P.icon(v)); note = G.part(v).jp + " を付けた！"; pick = null; P.garage.turn(6); } },
+    slot: v => { slot = +v; pick = null; }, /* 選んだら、すぐ付ける */ part: v => { const s = G.SLOTS[slot].id; if ((C.car().parts[s] || "") === v) return; if (v) C.fit(v); else C.strip(s); SV.badge(P.icon(v || s)); P.garage.turn(6); },
     tn: v => { const [k, n] = v.split(","); C.tune(k, +n); }, recall: v => { if (C.recall(+v)) { note = `組み合わせ${+v + 1}に付け替えた`; pick = null; P.garage.turn(6); } }, keep: v => { C.keep(+v); note = `いまの組み合わせを${+v + 1}に保存した`; }, col: v => { C.car().color = v; C.save(); }, deco: v => { const c = C.car(); if (c.deco !== v && c.seal !== v) { C.dress(v); P.garage.turn(6); } }, undeco: k => { const c = C.car(); if (c[k]) C.dress(c[k]); }, home: () => { P.show(G.hub.net ? "net" : G.hub.town ? C.data ? "town" : "slots" : "menu"); return true; }, set: () => { P.show("settings"); return true; }, x: () => {},
   };
   const next = (l) => { const n = G.LEAGUES[l].ev.length; for (let e = 0; e < n; e++) if (!C.medal(l, e)) return e; return 0; };
   $("hub").addEventListener("click", (e) => { const b = e.target.closest("button[data-a]"); if (!b || b.disabled) return; note = ""; if (b.dataset.a !== "rev") G.raceSound.rev(null); if (b.dataset.a !== "wipe") sure = false; if (!ACT[b.dataset.a](b.dataset.v)) draw(); });
+  // カーソルを合わせた物（部品・調整・組み合わせ・マシン）に替えると、能力がどう変わるかを、左下のグラフに出す
+  let peekB = null, peekT = 0;
+  function peekSet(b) {
+    if (!b || !C.data || G.hub.net && G.hub.net.ready) return null; const { a, v } = b.dataset, c = C.car(), st = { parts: Object.assign({}, c.parts), tune: Object.assign({}, c.tune) }; let id = c.id;
+    if (a === "part" || a === "spart") { const s = a === "part" ? G.SLOTS[slot].id : G.part(v).slot; if (v) st.parts[s] = v; else delete st.parts[s]; } else if (a === "tn") { const [k, n] = v.split(","); st.tune[k] = +n; } else if (a === "recall" && C.data.sets[v]) Object.assign(st, C.data.sets[v]);
+    else if (a === "car" || a === "scar") { id = +v; const i = C.owned(id); if (i >= 0 && !C.net) Object.assign(st, { parts: C.data.cars[i].parts, tune: C.data.cars[i].tune }); } else return null;
+    return id === c.id && G.SLOTS.every(s => (st.parts[s.id] || "") === (c.parts[s.id] || "")) && G.TUNES.every(t => (st.tune[t.id] || 0) === (c.tune[t.id] || 0)) ? null : { id, st };
+  }
+  function peek(b) {
+    if (b === peekB) return; const had = peekB; peekB = null; clearTimeout(peekT); const q = peekSet(b), d = $("fitd"); if (d) d.textContent = ""; const c = C.data && C.car();
+    if (!q) { if (had && c && shown) { barsNow(...shown); head(shown[3] == null ? shown[0] : shown[3]); } return; }      // 離れたら、合わせる前の表示へ戻す
+    peekB = b; barsNow(c.id, mine(), q.st, q.id); head(q.id);
+    if (d) peekT = setTimeout(() => { if (peekB !== b || !d.isConnected) return; const cid = here(); d.innerHTML = `　→　替えると ${diff(lapT(cid, q.id, q.st) - lapT(cid, c.id, mine()))}`; }, 220);      // 秒数は、実際に走らせて計るので、止まってから
+  }
+  { const at = (e) => e.target.closest ? e.target.closest("button[data-a]") : null; $("hub").addEventListener("pointerover", (e) => { if (e.pointerType !== "touch") peek(at(e)); }); $("hub").addEventListener("pointerleave", () => peek(null)); $("hub").addEventListener("focusin", (e) => { if (document.body.classList.contains("bykey")) peek(at(e)); }); }
   // カーソルを合わせた部品の説明。ほかの部品と比べた変化は、いま付けている物との差で出す
   G.makeTip($("hub"), (b) => {
     if (!C.data) return ""; const { a, v } = b.dataset, i = a === "slot" || a === "aisle" ? G.SLOTS[v] : null; if (i) return G.slotCard(i, G.part(C.car().parts[i.id])); if (a !== "part" && a !== "spart") return "";
     const p = G.part(v), s = p ? p.slot : G.SLOTS[slot].id, on = G.part(C.car().parts[s]), c = C.car(), o = Object.assign({}, c.parts); if (p) o[s] = p.id; else delete o[s]; const x = stat(c.id, mine()), y = stat(c.id, { parts: o, tune: c.tune }), ch = G.statChips(y.map((q, k) => q - x[k])), sm = (on ? on.id : "") === (p ? p.id : "");
     const more = sm ? `<p class="now">いま付けている</p>` : `<p class="now">いまの${on ? "<b>" + on.jp + "</b>" : "標準品"}から付け替えると</p><p class="chips">${ch || (s === "elec" ? "性能の数字はそのまま。能力だけが変わる" : "能力の大きな変化はない")}</p>`; return p ? G.partCard(p, more) : `<h3>標準の${G.SLOTS[slot].jp}</h3><p>得意も弱点もない。どのコースでも、ふつうに走る。</p>${more}`;
-  }, $("panel"));
+  }, $("panel"), $("stats"));
   P.garage.bind($("turn"));
   G.hub = {
     reset() { tab = "race"; lg = ev = slot = aisle = 0; pick = carPick = null; eye = null; top0 = true; P.garage.room({ cars: [], n: 1, parts: [], cups: [] }); },

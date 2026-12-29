@@ -84,7 +84,7 @@
     tune(id, v) { C.car().tune[id] = Math.max(-2, Math.min(2, Math.round(v) || 0)); C.save(); },
     owned: (id) => D.cars.findIndex(c => c.id === id),
     buyCar(id) { const I = G.CAR_INFO[id]; if (!I || C.owned(id) >= 0 || I.lg > C.stock() || C.shop() !== "home" || D.money < I.price) return false; D.money -= I.price; const s = G.newSetup(); s.parts = Object.assign({}, C.car().parts); D.cars.push(Object.assign({ id, color: "" }, s)); D.active = D.cars.length - 1; C.save(); return true; },
-    use(id) { const i = C.owned(id); if (i < 0) return false; D.active = i; C.save(); return true; },
+    use(id) { const i = C.owned(id); if (i < 0) return false; if (net && i !== D.active) { const a = C.car(); D.cars[i].parts = Object.assign({}, a.parts); D.cars[i].tune = Object.assign({}, a.tune); }      /* オンライン対戦では、組んだ部品と調整を、乗りかえた車へ持っていく */ D.active = i; C.save(); return true; },
     // ===== レースの組み立て =====
     times(l, course, sl) { return G.TT[l].map((k, i) => Math.round(G.PAR[course] * k * (i === 2 ? 1 + (sl || 0) * 0.02 : 1) * 10) / 10); },      // 再挑戦でゆるむのは、銅の目標だけ
     event(l, e, seed) {
