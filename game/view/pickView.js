@@ -13,16 +13,17 @@
     const seats = ids.map((id, i) => { const g = new T.Group(), a = i / n * Math.PI * 2, plate = new T.Group(); g.position.set(Math.sin(a) * RAD, 0, Math.cos(a) * RAD); g.rotation.y = a; stage.add(g); g.add(plate); cyl(0.98, 0.09, -0.045, M(tint[id], { roughness: 0.45 }), plate); cyl(0.9, 0.012, 0.004, M("#2b2f37", { roughness: 0.6 }), plate); const car = G.carMesh.create(id, null, 0, {}); car.scale.setScalar(0.01); car.position.y = 0.01; plate.add(car); plate.rotation.y = 0.7; return { g, plate, car, id, yaw: 0.7 }; });
     const key = new T.SpotLight("#fff4de", 70, 16, 0.36, 0.55, 1.5); key.position.set(-2, 5.4, RAD + 3.2); key.target.position.set(0, 0, RAD); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0006; const rim = new T.DirectionalLight("#bcd2ff", 1.3); rim.position.set(4, 3, -3); scene.add(key, key.target, rim, new T.HemisphereLight("#dbe4f5", "#6a5a48", 0.85));
     { const E = new T.Scene(); E.background = new T.Color("#4a5260"); const q = (c, k, w, h, x, y, z) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k), side: 2 })); m.position.set(x, y, z); m.lookAt(0, 0, 0); E.add(m); }; q("#fff3da", 8, 5, 1.6, -3, 8, 3); q("#cfe0ff", 5, 1.4, 6, 8, 4, 2); q("#b9a27c", 0.8, 30, 30, 0, -6, 0); scene.environment = pmrem.fromScene(E, 0.04).texture; }
-    let sel = 0, rot = 0, t = 0, drag = null, vel = 0, pop = 0, gone = -1; const near = (a) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2)), turnTo = () => -sel / n * Math.PI * 2;
+    let sel = 0, rot = 0, goal = 0, t = 0, drag = null, vel = 0, pop = 0, gone = -1; const near = (a) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2)), turnTo = () => -sel / n * Math.PI * 2;
     const V = {
-      scene, cam, seats, get gone() { return gone; }, get turning() { return Math.abs(near(turnTo() - rot)) > 0.02; },
-      open(i) { gone = -1; sel = i; rot = turnTo(); back.set(tint[ids[i]]).multiplyScalar(0.32); for (const s of seats) { s.car.position.set(0, 0.01, 0); s.car.rotation.set(0, 0, 0); s.yaw = 0.7; } },
-      pick(i) { if (i === sel) return; sel = i; pop = 1; vel = 0; },
+      scene, cam, seats, get gone() { return gone; }, get turning() { return Math.abs(goal - rot) > 0.02; },
+      open(i) { gone = -1; sel = i; rot = goal = turnTo(); back.set(tint[ids[i]]).multiplyScalar(0.32); for (const s of seats) { s.car.position.set(0, 0.01, 0); s.car.rotation.set(0, 0, 0); s.yaw = 0.7; } },
+      // dir＝押した向き（1 右、-1 左）。続けて押しても、その向きのまま回る。なければ近いほうへ
+      pick(i, dir) { if (i === sel) return; sel = i; goal += dir ? -dir / n * Math.PI * 2 : near(turnTo() - goal); pop = 1; vel = 0; },
       // 決めた：手前の車が、横へ走り去る
       leave() { gone = 0; },
       // 画面の rect（空いている所）の真ん中に、手前の車が来る
       update(dt, w, h, r) {
-        t += dt; rot += near(turnTo() - rot) * (calm ? 1 : Math.min(1, 7 * dt)); stage.rotation.y = rot; pop = Math.max(0, pop - dt * 2.6); if (!calm) rays.rotation.y += dt * 0.05; want.set(tint[ids[sel]]).multiplyScalar(0.32); back.lerp(want, Math.min(1, 6 * dt)); scene.fog.color.copy(back);
+        t += dt; rot += (goal - rot) * (calm ? 1 : Math.min(1, 7 * dt)); stage.rotation.y = rot; pop = Math.max(0, pop - dt * 2.6); if (!calm) rays.rotation.y += dt * 0.05; want.set(tint[ids[sel]]).multiplyScalar(0.32); back.lerp(want, Math.min(1, 6 * dt)); scene.fog.color.copy(back);
         bulbs.forEach((b, i) => { b.material.color.set(calm || (i + Math.floor(t * 3)) % 2 ? "#ffd64a" : "#8a6a20"); });
         seats.forEach((s, i) => {
           if (i === sel && gone < 0) { if (!drag && !calm) s.yaw += (0.5 + vel) * dt; vel *= Math.exp(-2 * dt); } else if (i === sel) { const to = Math.PI / 2 + Math.PI * 2 * Math.round((s.yaw - Math.PI / 2) / (Math.PI * 2)); s.yaw += (to - s.yaw) * Math.min(1, 14 * dt); } else s.yaw += near(0.7 - s.yaw) * Math.min(1, 4 * dt);

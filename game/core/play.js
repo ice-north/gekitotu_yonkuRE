@@ -414,7 +414,8 @@
   // いま、キーやパッドで選んでいるか。選んでいる間だけ、枠と矢印をはっきり出す（ブラウザの :focus-visible は、マウスのあとのパッドで消えるため）
   const byKey = (on) => document.body.classList.toggle("bykey", on); addEventListener("pointerdown", () => byKey(false), true); addEventListener("pointermove", (e) => { if (e.pointerType === "mouse" && Math.abs(e.movementX) + Math.abs(e.movementY) > 2) byKey(false); }); addEventListener("keydown", (e) => { if (/^(Arrow|Tab|Enter)/.test(e.key)) byKey(true); }, true);
   function move(dx, dy, rep) {      // rep＝押し続けている。町では、押し続けても別の所（板や帯）へは移らない
-    byKey(true); if (screen === "town" && !G.townUI.modal) { const l = G.townUI.step(dx, dy, rep); if (!l) return; return nextBtn(l, dx, dy) || G.townUI.edge(dx, dy, rep); }
+    byKey(true); if (screen === "first" && dx && G.firstUI.step(dx)) return;
+    if (screen === "town" && !G.townUI.modal) { const l = G.townUI.step(dx, dy, rep); if (!l) return; return nextBtn(l, dx, dy) || G.townUI.edge(dx, dy, rep); }
     const fxb = $("buyfx"), root = screen === "hub" && !fxb.hidden ? fxb : screen === "town" && G.townUI.modal || $(screen); if (!root) return; const all = [...root.querySelectorAll("button:not([hidden]):not([disabled])")].filter(b => b.offsetParent && b.style.visibility !== "hidden"), a = document.activeElement; if (!root.contains(a) || a === root) { if (all[0]) all[0].focus(); return; } if (!nextBtn(all, dx, dy) && dy && root.id === "t_sheet") root.scrollBy({ top: dy * 110 });      // 予定表やなかま帳は、上下で中身を動かす
   }
   // all の中で、いまのボタンから見て、押した向きのいちばん近いものへ移る。なければ false
