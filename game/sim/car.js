@@ -34,7 +34,7 @@
       charge: 1, use: 1, bst: 1, tough: 1, push: 1, tyre: null, hop: 0, hopBy: 1, bog: 0, skid: 0, iceSkid: 0, whee: 0, soak: 0, flat: 0, belly: 0 };   // たまりやすさ・ブーストの減り・ブーストの強さ・頑丈さ・押す力・タイヤ（路面ごとの食いつき）
   };
   G.newCar = function (spec) {
-    return { spec, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, om: 0, steer: 0, drift: 0, B: 0, driftT: 0, driftLen: 0, ground: true, air: 0, battery: 40, boosting: false, surf: "dirt",
+    return { spec, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, om: 0, steer: 0, drift: 0, B: 0, driftT: 0, driftLen: 0, driftBat: 0, ground: true, air: 0, battery: 40, boosting: false, surf: "dirt",
       hp: 100, inv: 0, shove: 0, spinT: 0, spinDir: 0, jam: 0, flat: 0, tackT: 0, tackDir: 0, tackCd: 0, free: 0, draft: 0, rubber: 1, shield: 0, soft: 0, skidT: 0, skidCd: 0, skidDir: 1, load: 0, sunk: 0, aq: 0, inW: 0, spray: 0, whT: 0, whOk: 1, hops: 0, pops: 0, wade: 0, burn: 0, regen: 0, flap: 0, flapS: 0, wind: 0, gearN: 0, shiftT: 0, turCd: 0, res: 1, resLap: -1, over: null, tilt: 0, dead: 0, clock: 0,
       loc: { i: 0, s: 0, lat: 0 }, prog: 0, lap: 0, pitch: 0, roll: 0, slope: 0, side: 0, bank: 0, speed: 0, u: 0, slip: 0, phi: 0, bump: 0, ev: [] };
   };
@@ -102,7 +102,7 @@
       const k = Math.max(0, 1 - 0.95 * dt); c.vx *= k; c.vz *= k;
     } else if (c.ground) {
       // ドリフトの開始
-      if (!c.drift && !c.cl && c.tackT <= 0 && c.shove <= 0 && inp.brk > 0.3 && Math.abs(c.steer) > 0.35 && u > T.driftStartSpeed) { c.drift = Math.sign(c.steer); c.driftT = 0; c.driftLen = 0; c.B = 0; c.rel = 0; c.phi = Math.atan2(c.vx, c.vz); c.ev.push("drift"); }
+      if (!c.drift && !c.cl && c.tackT <= 0 && c.shove <= 0 && inp.brk > 0.3 && Math.abs(c.steer) > 0.35 && u > T.driftStartSpeed) { c.drift = Math.sign(c.steer); c.driftT = 0; c.driftLen = 0; c.driftBat = 0; c.B = 0; c.rel = 0; c.phi = Math.atan2(c.vx, c.vz); c.ev.push("drift"); }
       if (c.drift) {
         const d = c.drift, st = c.steer * d;
         c.driftT += dt;
@@ -114,7 +114,7 @@
         c.vx = Math.sin(phi) * nv; c.vz = Math.cos(phi) * nv;
         const ny = phi - d * c.B; c.om = -G.wrapPi(ny - c.yaw) / dt; c.yaw = ny;
         const gain = Math.max(0, c.B - 0.2) * nv * T.driftCharge * S.charge * (S.regen ? 0.5 : 1) * dt; c.driftLen += gain;
-        if (!S.dturbo) c.battery = Math.min(100, c.battery + gain);
+        if (!S.dturbo) { const b0 = c.battery; c.battery = Math.min(100, b0 + gain); c.driftBat += c.battery - b0; }   // driftBat=実際に増えた分（満タンであふれた分は数えない）
         // 終わり：遅くなった・逆にハンドルを切った・しばらくハンドルを戻した（一瞬ゆるめただけでは切れない）
         c.rel = st < 0.12 && inp.brk < 0.3 ? (c.rel || 0) + dt : 0;
         if (nv < 5.5 || c.shove > 0.05 || c.rel > 0.2 || (st < -0.35 && c.driftT > 0.12)) {

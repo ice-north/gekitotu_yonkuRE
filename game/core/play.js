@@ -133,7 +133,7 @@
     else if (e === "refloat") { rv.ring(c.x, c.y, c.z, 2, "#8fe3ff", 0.5); if (mine) say("岸にもどった", 0); }
     else if (e === "pad") { if (mine) I3.rumble(0.4, 160); for (let i = 0; i < 10; i++) fx.puff(c.x, c.y + 0.2, c.z, c.vx * 0.2 + (Math.random() - 0.5) * 6, 1 + Math.random() * 2, c.vz * 0.2 + (Math.random() - 0.5) * 6, 0.16, -0.2, 0.3, "#59d8ff", 1, 4); if (mine) say("加速パネル！", 1); }
     else if (e[0] === "wall") { const L = c.loc, n = [-L.tz * e[2], L.tx * e[2]]; fx.sparks(c.x + n[0] * 0.5, c.y, c.z + n[1] * 0.5, Math.min(12, 3 + e[1])); v.b.vr += e[2] * e[1] * 0.25; if (mine) shake = Math.max(shake, Math.min(0.55, e[1] * 0.05)); }
-    else if (e === "driftEnd" && mine && !c.spec.dturbo && c.driftLen > 9) say((c.driftLen > 28 ? "スーパードリフト！ +" : "ドリフト +") + Math.round(c.driftLen), c.driftLen > 28 ? 2 : 0);
+    else if (e === "driftEnd" && mine && !c.spec.dturbo && c.driftLen > 9) say((c.driftLen > 28 ? "スーパードリフト！ " : "ドリフト！ ") + (Math.round(c.driftBat) > 0 ? "バッテリー +" + Math.round(c.driftBat) : "バッテリー満タン"), c.driftLen > 28 ? 2 : 0);
   }
   // 選手の一言：顔と言葉を、順位表の下に出す。撃破のときは必ず、せり合いの決着ではときどき
   let cutT = 0, cutAt = -9; function react(e) {
