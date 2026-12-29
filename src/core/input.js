@@ -53,22 +53,29 @@
   }
 
   // 接続中のパッド（接続順）。1P=1台目、2P=2台目
-  function pads() {
+  // 1コマの中では同じ値を使い回す（update() のたびに読み直す）
+  let snap = null; const pads = () => snap || fresh();
+  function fresh() {
     let list = []; try { list = Array.from(navigator.getGamepads()); } catch (e) { /* パッドが使えない環境 */ }
     return list.filter(Boolean);
   }
+  // ボタンは画面の描画と別に、こまかく見張る。1コマより短く押しても取りこぼさない
+  const was = {}; let edge = {}, tap = {};
+  function poll(l) { for (const p of l) { const w = was[p.index] || (was[p.index] = []); p.buttons.forEach((b, i) => { const v = !!(b && b.pressed); if (v && !w[i]) (edge[p.index] || (edge[p.index] = {}))[i] = true; w[i] = v; }); } }
+  let timer = 0; const guard = () => { if (!timer && snap.length) timer = setInterval(() => { if (snap.length) poll(fresh()); }, 4); };   // パッドがつながってから動かす
+  const down = (pad, i) => !!(pad.buttons[i] && pad.buttons[i].pressed || tap[pad.index] && tap[pad.index][i]);
   function padHeld(pad, action) {
     if (!pad) return false;
     const cfg = padConfig[action];
     if (cfg) {
-      if (cfg.type === "button") { const b = pad.buttons[cfg.index]; if (b && b.pressed) return true; }
+      if (cfg.type === "button") { if (down(pad, cfg.index)) return true; }
       else if (cfg.type === "axis") {
         const v = pad.axes[cfg.index] || 0;
         if ((cfg.dir < 0 && v < -0.5) || (cfg.dir > 0 && v > 0.5)) return true;
       }
     }
     if (DPAD[action] != null) { const h = hat(pad); if (h && ((action === "left" && h[0] < 0) || (action === "right" && h[0] > 0) || (action === "up" && h[1] < 0) || (action === "down" && h[1] > 0))) return true; }
-    if (DPAD[action] != null) { const b = pad.buttons[DPAD[action]]; if (b && b.pressed) return true; }
+    if (DPAD[action] != null) { if (down(pad, DPAD[action])) return true; }
     return false;
   }
   // 十字キーを軸9番の値で送るパッド：-1（上）から時計回りに8方向。はなすと1より大きい値になる
@@ -93,6 +100,7 @@
     players: 1,      // 2P対戦中は2
     ACTIONS,
     update() {
+      snap = fresh(); guard(); poll(snap); tap = edge; edge = {};
       prevKeys = curKeys;
       curKeys = Object.assign({}, keys);
       prev = cur;
