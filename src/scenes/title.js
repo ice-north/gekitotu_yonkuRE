@@ -6,7 +6,7 @@
   G.OLD = /[?&]old=1/.test(location.search); let MENU = [];
   const menu = () => { MENU = G.OLD ? [{ label: "START", go: () => G.scene.go("mode") }] : [{ label: "はじめから", go: () => { G.session.mode = "battle"; G.input.players = 1; G.session.stage = 0; G.session.carry = null; Object.assign(G.session.players[0], { car: G.battleSave.load().car, color: G.battleSave.load().color }); G.scene.go("carSelect", { player: 0 }); } }]; if (!G.OLD && G.battleSave.load().reach > 0) MENU.unshift({ label: "つづきから", go: () => G.scene.go("stageSelect") }); if (!G.OLD && G.battleSave.load().reach > 0) MENU.push({ label: "トロフィー", go: () => G.scene.go("trophies") }); MENU.push({ label: "CONFIG", go: () => G.scene.go("config") }, { label: "モードせんたくへ", go: G.toModes }); };
   // 入口（モード選択）へもどる。1ファイル版では画面ごと読み直す
-  G.toModes = () => { if (window.GK_BUNDLE) { history.replaceState(null, "", "#mode"); location.reload(); } else location.href = "index.html#mode"; }; const Y0 = 530, DY = 60;
+  G.toModes = () => { if (G.sound.shell) G.sound.tell("modes"); else if (window.GK_BUNDLE) { history.replaceState(null, "", "#mode"); location.reload(); } else location.href = "index.html#mode"; }; const Y0 = 530, DY = 60;
   let idx = 0, t = 0, demo = null, demoCourse = 0, logo = null, logoFontsOk = false, shine = null, cursorY = 0;
 
   function newDemo() {

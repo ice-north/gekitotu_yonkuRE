@@ -112,9 +112,11 @@ table{width:100%;border-collapse:collapse;margin:14px 0 4px;font-variant-numeric
 #town.ringing #t_map,#town.ringing #t_edge,#town.ringing #t_panel,#town.ringing #t_todo,#town.ringing #t_tool,#town.ringing #t_way,#town.ringing #t_cur{visibility:hidden}#town.ringing #t_map button{visibility:hidden!important}
 @media(max-aspect-ratio:1/1){#t_tool{top:auto;bottom:calc(44% + 8px)}#town.away #t_tool{bottom:52px}}@media(max-height:480px) and (min-aspect-ratio:1/1){#t_tool{top:auto;bottom:8px}}
 @media(prefers-reduced-motion:reduce){#t_map em.cup,#t_cur i,#t_talk figure,#t_talk figure i{animation:none!important}}
+/* 読み込みが終わるまでは、レースの枠を出さない */
+.boot>*{visibility:hidden!important}.boot:after{content:"よみこみ中…";position:fixed;inset:0;display:grid;place-items:center;color:#fbf8ef;font-size:20px;font-weight:800;letter-spacing:.1em}
 </style>
 </head>
-<body>
+<body class="boot">
 <canvas id="gl" tabindex="-1"></canvas><canvas id="ov"></canvas>
 <div class="hud" id="tl"><div id="rk"><b id="rank">1</b><span>位</span></div><p><span id="lapk">周 </span><b id="lapn">1/3</b></p><p id="lapt">0:00.00</p><p id="goal"></p><ol id="list"></ol><div id="cut"></div></div>
 <div class="hud" id="tr"><canvas id="map" width="352" height="272"></canvas></div>

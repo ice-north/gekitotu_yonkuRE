@@ -54,7 +54,7 @@
 
   // 接続中のパッド（接続順）。1P=1台目、2P=2台目
   function pads() {
-    const list = navigator.getGamepads ? Array.from(navigator.getGamepads()) : [];
+    let list = []; try { list = Array.from(navigator.getGamepads()); } catch (e) { /* パッドが使えない環境 */ }
     return list.filter(Boolean);
   }
   function padHeld(pad, action) {

@@ -16,7 +16,7 @@
   };
   G.battleSong = (stage) => ["st1", "st2", "st3", "st4", "st2", "st3", "st4"][stage] || "st1";
   // レースの曲：ここの名前で BGM/ に置く。会場の曲が無ければ race（全会場で共通）、それも無ければオリジナルの曲
-  const RACE_BGM = { hub: "race_menu", town: "town", garden: "garden", gym: "gym", beach: "beach", snow: "snow", room: "room", site: "site", roof: "roof", festival: "festival", mountain: "mountain", stadium: "stadium", win: "win", goal: "goal" };
+  const RACE_BGM = { mode: "mode", hub: "race_menu", town: "town", garden: "garden", gym: "gym", beach: "beach", snow: "snow", room: "room", site: "site", roof: "roof", festival: "festival", mountain: "mountain", stadium: "stadium", win: "win", goal: "goal" };
   // 町の曲：この名前の曲があれば使う（拡張子は問わない）。置き場所は BGM/ でも BGM_RC/ でもよい。無ければ BGM/town、それも無ければゲームに入っている曲、最後にオリジナルの曲
   const TOWN = G.TOWN_BGM = "A_Small_Town,_A_Great_Journey";
   const LOOP_AT = 168, CROSS = 2.5;                 // 手元の曲は3分で小さくなって終わるので、その前に頭と重ねてつなぐ
@@ -24,7 +24,7 @@
   // ===== 音量（0〜10）と消音。2本のゲームで共通 =====
   const KEY = "gekitotu.sound", int = (v, d) => Number.isInteger(v) && v >= 0 && v <= 10 ? v : d; let set = { bgm: 7, se: 8, mute: false };
   try { const q = JSON.parse(localStorage.getItem(KEY)); if (q) set = { bgm: int(q.bgm, 7), se: int(q.se, 8), mute: q.mute === true }; } catch (e) { /* 既定の音量 */ }
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(set)); } catch (e) { /* 保存できなくても鳴らせる */ } }, vol = (k) => set.mute || document.hidden ? 0 : Math.pow(set[k] / 10, 1.6) * 1.75;
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(set)); } catch (e) { /* 保存できなくても鳴らせる */ } tell("set", set); }, vol = (k) => set.mute || document.hidden ? 0 : Math.pow(set[k] / 10, 1.6) * 1.75;
   const log = []; const note = (...a) => { log.push(a.join(" ")); if (log.length > 400) log.shift(); };
 
   // ===== 音を出す装置。ブラウザの決まりで、最初の操作まで鳴らせない =====
@@ -52,7 +52,7 @@
   function packed(q = G.SONG_DATA) { if (!q) return null; const b = atob(q.d), u = new Uint8Array(b.length); let s = q.k; for (let i = 0; i < u.length; i++) { s = s * 16807 % 2147483647; u[i] = b.charCodeAt(i) ^ (s >> 8 & 255); } return { src: URL.createObjectURL(new Blob([u], { type: "audio/mpeg" })), g: q.g }; }
   function find(name) {
     return found[name] = found[name] || (async () => {
-      const f = BGM[name], q = RACE_BGM[name], list = []; if (f) { if (f[0].startsWith("../SE/")) return await hasSE() ? { src: url("SE", f[0].slice(6)), g: f[1] } : null; list.push([f[0], f[1], LOOP_AT]); } if (name === "town") list.push([TOWN, 0.32], [TOWN, 0.32, 0, "BGM_RC/"]); if (q) { list.push([q, 0.32]); if (name !== "hub" && name !== "town" && name !== "win" && name !== "goal") list.push(["race", 0.32]); }
+      const f = BGM[name], q = RACE_BGM[name], list = []; if (f) { if (f[0].startsWith("../SE/")) return await hasSE() ? { src: url("SE", f[0].slice(6)), g: f[1] } : null; list.push([f[0], f[1], LOOP_AT]); } if (name === "town") list.push([TOWN, 0.32], [TOWN, 0.32, 0, "BGM_RC/"]); if (q) { list.push([q, 0.32]); if (name !== "mode" && name !== "hub" && name !== "town" && name !== "win" && name !== "goal") list.push(["race", 0.32]); }
       for (const [n, g, at, d = "BGM/"] of list) for (const x of EXT) { const k = n + "." + x; if (MB ? MB[k] : await try1(d + encodeURIComponent(k))) return { src: MB ? inBlob(k) : d + encodeURIComponent(k), g: MB && MB[k].g || g, at }; } return name === "town" ? packed() : null;
     })();
   }
@@ -83,7 +83,9 @@
     },
   };
   const old = [];
-  function bgm(name, o) { o = o || {}; if (now && now.name === name && !o.again && !now.dead) return; unover(true); if (now) { now.to = 0; if (now.held || now.wait) now.kill(); else old.push(now); } rate = 1; now = name ? new Tune(name, o.once, o.then) : null; if (now) { now.alt = o.alt || ""; now.start(); } }
+  // 入口（launcher.js）の中で開かれているとき：タイトルの曲は入口が鳴らし続けているので、任せる。ほかの曲に変わるときだけ、止めてもらう
+  const SHELL = window.name === "gekitotu" && window.parent !== window, tell = (k, v) => { if (SHELL) window.parent.postMessage({ gekitotu: k, v }, "*"); };
+  function bgm(name, o) { o = o || {}; if (SHELL) { tell(name === "title" ? "play" : "stop"); if (name === "title") name = null; } if (now && now.name === name && !o.again && !now.dead) return; unover(true); if (now) { now.to = 0; if (now.held || now.wait) now.kill(); else old.push(now); } rate = 1; now = name ? new Tune(name, o.once, o.then) : null; if (now) { now.alt = o.alt || ""; now.start(); } }
   // 曲を鳴らさずに用意だけしておく（スタートの合図のあいだに作り、合図が終わったらすぐ始められるように）
   function prep(name) { find(name).then(h => { if (!h) song(name).catch(() => {}); }).catch(() => {}); }
   // いまの曲を止めて別の曲をかぶせ（むてき）、終わったら続きへ戻す
@@ -117,16 +119,22 @@
     taiko: (v) => { tone({ f: 128, to: 58, t: 0.3, v: 0.5 * v, w: "triangle" }); hiss({ f: 420, to: 200, t: 0.05, v: 0.3 * v }); }, rim: (v) => { tone({ f: 640, to: 480, t: 0.05, v: 0.16 * v, w: "triangle" }); hiss({ f: 1700, t: 0.03, v: 0.22 * v }); }, backup: (v) => tone({ f: 1080, t: 0.24, v: 0.07 * v, hold: 0.8 }), tick: (v) => hiss({ f: 3200, t: 0.02, v: 0.3 * v, q: 6 }),
     // バトルの仕掛け
     repair: () => { for (let i = 0; i < 4; i++) hiss({ f: 2600 + i * 250, t: 0.03, v: 0.35, at: i * 0.07, q: 5 }); tone({ f: 440, to: 880, t: 0.24, v: 0.12, at: 0.24, w: "triangle", hold: 0.6 }); }, door: () => { hiss({ f: 260, to: 520, t: 0.34, v: 0.5, a: 0.04 }); metal(0.45, 0.06, 0.3); tone({ f: 82, to: 66, t: 0.3, v: 0.16, w: "sawtooth", lp: 500 }); }, flare: () => { hiss({ f: 300, to: 1500, t: 0.55, v: 0.6, a: 0.12, k: "lowpass" }); tone({ f: 70, to: 46, t: 0.5, v: 0.25, w: "triangle" }); },
+    // 入口：ジャーン（画面が出る）、シュッ（左右に動く）、キュピーン＋ドン（決まる）
+    jan: () => { for (const f of [147, 220, 294, 370, 440, 587, 740]) for (const d of [0.994, 1.006]) tone({ f: f * d, to: f * d * 0.985, t: 0.55, v: 0.05, w: "sawtooth", lp: 4200, hold: 0.25 }); hiss({ f: 3800, to: 900, t: 0.3, v: 0.3 }); tone({ f: 110, to: 55, t: 0.3, v: 0.3, w: "triangle" }); },
+    swish: () => { hiss({ f: 900, to: 4200, t: 0.11, v: 0.3, a: 0.03, q: 1.4 }); menu(988, 0.06, 0.16, 0.05); },
+    kime: () => { [1175, 1480, 1760, 2349].forEach((f, i) => tone({ f, t: i === 3 ? 0.5 : 0.09, v: 0.1, at: i * 0.045, w: "triangle", hold: 0.3 })); tone({ f: 2349, to: 4698, t: 0.3, v: 0.05, at: 0.14, w: "sine" }); tone({ f: 180, to: 48, t: 0.32, v: 0.5, at: 0.02, w: "triangle" }); hiss({ f: 2600, to: 300, t: 0.28, v: 0.4, at: 0.02 }); },
     respawn: () => [392, 587, 784].forEach((f, i) => tone({ f, t: 0.12, v: 0.11, at: i * 0.07, w: "triangle", hold: 0.5 })),
   };
   // 曲に埋もれないように、効果音ごとの大きさをそろえる倍率（波形を測って決めた）
-  const UP = { count: 1.6, beep: 1.6, go: 1.4, cursor: 2.0, ok: 2.0, no: 1.5, hit: 4.2, hurt: 3.1, wall: 3.2, clang: 3.3, destroy: 1.9, item: 2.4, brake: 8.3, score: 2.0, dash: 3.1, fanfare: 2.2, warp: 2.5, warn: 2.4, burn: 5.0, bump: 6.8, tackle: 5.5, strike: 2.7, parry: 2.5, land: 2.0, jump: 3.0, pad: 3.0, boom: 1.8, spin: 2.2, charge: 4.0, lap: 2.2, use: 4.0, noise: 2.7, smash: 4.0, glass: 3, can: 3, paper: 3, wood: 1.7, pop: 3, snow: 3, soft: 3, whistle: 1.8, burst: 1.15, taiko: 1.1, rim: 6, backup: 2, tick: 12, repair: 2.5, door: 2.5, flare: 2, down: 2.0, respawn: 2.0 };
+  const UP = { jan: 2, swish: 3, kime: 1.4, count: 1.6, beep: 1.6, go: 1.4, cursor: 2.0, ok: 2.0, no: 1.5, hit: 4.2, hurt: 3.1, wall: 3.2, clang: 3.3, destroy: 1.9, item: 2.4, brake: 8.3, score: 2.0, dash: 3.1, fanfare: 2.2, warp: 2.5, warn: 2.4, burn: 5.0, bump: 6.8, tackle: 5.5, strike: 2.7, parry: 2.5, land: 2.0, jump: 3.0, pad: 3.0, boom: 1.8, spin: 2.2, charge: 4.0, lap: 2.2, use: 4.0, noise: 2.7, smash: 4.0, glass: 3, can: 3, paper: 3, wood: 1.7, pop: 3, snow: 3, soft: 3, whistle: 1.8, burst: 1.15, taiko: 1.1, rim: 6, backup: 2, tick: 12, repair: 2.5, door: 2.5, flare: 2, down: 2.0, respawn: 2.0 };
   // 同じ音が一度に重なりすぎないようにする間隔（秒）
   const GAP = { hit: 0.05, hurt: 0.08, wall: 0.12, destroy: 0.04, brake: 0.3, bump: 0.06, strike: 0.06, land: 0.1, smash: 0.05, burn: 0.3, clang: 0.2, boom: 0.06, door: 0.3, flare: 0.4, burst: 0.15 }, lastAt = {}, pool = {};
   let kit = null;      // レース用の音の作り手（raceKit.js）。入っていれば、そこにある音はそちらで鳴らす
   const io = () => live && ctx() && C.state === "running" ? { C, bus: seBus, nbuf } : null;
   function se(name, v, pan) {
-    v = v == null ? 1 : Math.max(0, Math.min(1.5, v)); if (!live || v < 0.04 || !vol("se")) return; const t = performance.now() / 1000; if (t - (lastAt[name] || -9) < (GAP[name] || 0.02)) return; lastAt[name] = t;
+    v = v == null ? 1 : Math.max(0, Math.min(1.5, v)); if (!live || v < 0.04 || !vol("se")) return; const t = performance.now() / 1000;
+    if (ctx() && C.state === "suspended" && !document.hidden) { C.resume().then(() => { if (C && C.state === "running" && performance.now() / 1000 - t < 0.4) se(name, v, pan); }).catch(() => {}); return; }      // 最初の1回：音の装置が起きるのを待って鳴らす
+    if (t - (lastAt[name] || -9) < (GAP[name] || 0.02)) return; lastAt[name] = t;
     if (kit && kit.has(name)) { const q = io(); if (q) { kit.play(q, name, v, pan || 0); note("音", name, kit.name); } return; }
     const f = SE[name], o = f && f[2] || {}, rt = (o.r || 1) * (1 + (Math.random() * 2 - 1) * (o.vary || 0));
     if (f && buf[f[0]] && C.state === "running") { const n = C.createBufferSource(), g = C.createGain(), t0 = C.currentTime; n.buffer = buf[f[0]]; n.playbackRate.value = rt; g.gain.value = f[1] * 1.6 * v; n.connect(g); g.connect(seBus); n.start(t0, o.at || 0); if (o.len) { g.gain.setValueAtTime(f[1] * 1.6 * v, t0 + o.len - 0.03); g.gain.linearRampToValueAtTime(0, t0 + o.len); n.stop(t0 + o.len + 0.02); } (held[name] = held[name] || []).push(n); n.onended = () => { held[name] = held[name].filter(q => q !== n); }; note("音", name, "手元"); return; }
@@ -172,6 +180,7 @@
   addEventListener("pagehide", (e) => { if (!e.persisted) close(); else { for (const q of [now, over]) if (q) q.hold(); } }); addEventListener("pageshow", (e) => { if (e.persisted && (over || now)) (over || now).back(); });
 
   G.sound = {
+    shell: SHELL, tell, adopt(q) { if (q) set = { bgm: int(q.bgm, 7), se: int(q.se, 8), mute: q.mute === true }; },
     close,
     bgm, prep, over: overlay, se, stopSE, engine, amb, duck(k) { duck = k; }, rate(k) { rate = k; }, stop() { bgm(null); engine(null); amb(null); }, get set() { return set; }, log, get now() { return now && !now.dead ? now.name : null; }, playing: () => [now, over, ...old].filter(q => q && !q.dead && !q.held && !q.wait && q.to > 0).map(q => q.name),
     volume(k, v) { set[k] = Math.max(0, Math.min(10, v)); set.mute = false; save(); }, mute() { set.mute = !set.mute; save(); if (G.sound.onmute) G.sound.onmute(set.mute); }, unpack: packed, put(name, h) { if (h) found[name] = Promise.resolve(h); else delete found[name]; }, local: () => Promise.all([find("title").then(q => !!q), hasSE()]), find, FX: Object.keys(FX), FILES: SE, useKit(k) { if (kit) kit.engine(null); kit = k; engineT = 0; }, get kit() { return kit; }, wake,
