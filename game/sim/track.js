@@ -9,6 +9,7 @@
   function Track3(def) {
     const sc = {}; this.wx = def.wx || ""; this.wet = def.wx === "rain"; this.sun = !G.VENUE_TIME || G.INDOOR[def.venue] || /rain|snow/.test(this.wx) ? 0 : ({ day: 1, dusk: 0.5, night: 0 }[def.tm || G.VENUE_TIME[def.venue]] || 0) * (def.wx === "fog" ? 0.4 : 1); /* moon＝月あかり。月が見えない所でも、ためておいた光で少しはたらく */ this.moon = !G.VENUE_TIME || G.INDOOR[def.venue] || /rain|snow|fog/.test(this.wx) ? 0.35 : { night: 1, dusk: 0.65 }[def.tm || G.VENUE_TIME[def.venue]] || 0.35;      /* sun＝日ざしの強さ */ this.surf = (n) => sc[n] || (sc[n] = G.weatherSurf(n, this.wx));      // 天気を入れた路面の性質
     this.def = def; this.laps = def.laps; this.runoff = def.runoff;
+    this.goal = def.drag ? G.DRAG.line + def.drag : 0;      // goal＝直線レースのゴール（道の始まりからの長さ。輪のコースでは0）
     const k0 = def.scale || 1, P = def.pts.map(p => [p[0] * k0, p[1] * k0, p[2], p[3]]), n = P.length, fine = [];
     const cr = (a, b, c, d, t) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
     for (let i = 0; i < n; i++) for (let k = 0; k < 40; k++) {
@@ -16,23 +17,25 @@
       fine.push([0, 1, 2, 3].map(j => cr(q[0][j], q[1][j], q[2][j], q[3][j], t)).concat(i + t));
     }
     // 等間隔に並べ直す
-    const cum = [0]; for (let i = 0; i < fine.length; i++) { const a = fine[i], b = fine[(i + 1) % fine.length]; cum.push(cum[i] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
-    const N = this.N = Math.max(8, Math.round(cum[fine.length])), len = this.len = cum[fine.length], ds = this.ds = len / N, start = (((def.rev ? cum[(n - 1) * 40] - (def.start || 0) - 2 : def.start || 0)) % len + len) % len;      // start … スタート線を、最初の点からどれだけ先に置くか
+    if (def.drag) fine.push([0, 0, 0, 0, 0], [1, 0, 0, 0, 0]); const cum = [0]; for (let i = 0; i < fine.length; i++) { const a = fine[i], b = fine[(i + 1) % fine.length]; cum.push(cum[i] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
+    const len = this.len = def.drag ? this.goal + G.DRAG.tail + 34 : cum[fine.length], N = this.N = Math.max(8, Math.round(len)), ds = this.ds = len / N, start = (((def.rev ? cum[(n - 1) * 40] - (def.start || 0) - 2 : def.start || 0)) % len + len) % len;      // start … スタート線を、最初の点からどれだけ先に置くか
     this.x = new Float64Array(N); this.z = new Float64Array(N); this.y = new Float64Array(N); this.half = new Float64Array(N); this.cp = new Float64Array(N);
-    for (let i = 0, j = 0; i < N; i++) {
+    if (!def.drag) for (let i = 0, j = 0; i < N; i++) {
       const s = (i * ds + start) % len; if (s < cum[j]) j = 0; while (cum[j + 1] < s) j++;
       const t = (s - cum[j]) / (cum[j + 1] - cum[j] || 1), a = fine[j], b = fine[(j + 1) % fine.length], m = (k) => a[k] + (b[k] - a[k]) * t;
       this.x[i] = m(0); this.z[i] = m(1); this.y[i] = m(2); this.half[i] = Math.max(2.4, m(3) / 2); this.cp[i] = a[4] + (t > 0 && b[4] > a[4] ? (b[4] - a[4]) * t : 0);
     }
+    if (def.drag) this.straight(def);
     this.tx = new Float64Array(N); this.tz = new Float64Array(N); this.dir = new Float64Array(N); this.curv = new Float64Array(N);
     const I = this.I = (i) => ((i % N) + N) % N;
     for (let i = 0; i < N; i++) { const dx = this.x[I(i + 1)] - this.x[I(i - 1)], dz = this.z[I(i + 1)] - this.z[I(i - 1)], l = Math.hypot(dx, dz) || 1; this.tx[i] = dx / l; this.tz[i] = dz / l; this.dir[i] = Math.atan2(dx, dz); }
+    if (def.drag) { this.tx.fill(1); this.tz.fill(0); this.dir.fill(Math.PI / 2); }
     // 曲がり具合（右カーブが正）。前後でならす
     const raw = Array.from({ length: N }, (_, i) => -wrapPi(this.dir[I(i + 2)] - this.dir[I(i - 2)]) / (4 * ds));
     for (let i = 0; i < N; i++) { let s = 0; for (let k = -4; k <= 4; k++) s += raw[I(i + k)]; this.curv[i] = s / 9; }
     // 仕掛け：始まりの道のり s0 を求めておく
     // 逆走では、点の番号も後ろから数える
-    this.sAt = (at) => { if (def.rev) at = (n * 2 - 1 - at) % n; let b = 0, md = 1e9; for (let i = 0; i < N; i++) { const d = Math.abs(this.cp[i] - at); if (d < md) { md = d; b = i; } } return b * ds; };
+    this.sAt = (at) => { if (def.drag) return at; if (def.rev) at = (n * 2 - 1 - at) % n; let b = 0, md = 1e9; for (let i = 0; i < N; i++) { const d = Math.abs(this.cp[i] - at); if (d < md) { md = d; b = i; } } return b * ds; };
     // 川：通り道をなめらかにして、道と出会う場所を順に求める（逆走でも同じ川を指す）
     if (def.river) { const Q = def.river.pts, m = Q.length, R = this.river = []; for (let i = 0; i < m - 1; i++) for (let k = 0; k < 16; k++) { const t = k / 16, q = [-1, 0, 1, 2].map(o => Q[Math.max(0, Math.min(m - 1, i + o))]); R.push([cr(q[0][0], q[1][0], q[2][0], q[3][0], t) * k0, cr(q[0][1], q[1][1], q[2][1], q[3][1], t) * k0]); } this.riverW = def.river.w * k0; }
     this.riverD = (x, z) => { let md = 1e9; const R = this.river; for (let i = 0; i < R.length - 1; i++) { const a = R[i], b = R[i + 1], ux = b[0] - a[0], uz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * ux + (z - a[1]) * uz) / (ux * ux + uz * uz))); md = Math.min(md, Math.hypot(x - a[0] - ux * t, z - a[1] - uz * t)); } return md; };
@@ -47,13 +50,15 @@
     for (const f of this.tilts) { let k = 0; for (let d = 0; d < f.len; d += 2) k += this.curv[I(Math.round((f.s0 + d) / ds))]; f.sd = Math.sign(k) || 1; }      // 傾いたカーブ：どちらが内側か
     // 橋：下をほかの道が通る区間（前後に少し広げる）
     this.over = new Uint8Array(N); this.cross = [];
-    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+    if (!def.drag) for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
       const ring = Math.min(Math.abs(i - j), N - Math.abs(i - j)); if (ring < 26 || this.y[i] - this.y[j] < 2.2) continue;
       if (Math.hypot(this.x[i] - this.x[j], this.z[i] - this.z[j]) < this.half[i] + this.half[j] + this.runoff * 2) { this.cross.push(i); break; }
     }
     for (const i of this.cross) for (let k = -4; k <= 4; k++) this.over[I(i + k)] = 1;
   }
   const T = Track3.prototype;
+  // 直線レースの道：左から右へ、まっすぐな1本。輪ではないので、終わりと始まりはつながっていない（車はゴールの先で止まるので、そこまで行かない）
+  T.straight = function (def) { const h = def.hill || [[0, 0]], up = (m) => { if (m <= h[0][0]) return h[0][1]; for (let i = 1; i < h.length; i++) if (m < h[i][0]) return h[i - 1][1] + (h[i][1] - h[i - 1][1]) * smooth((m - h[i - 1][0]) / (h[i][0] - h[i - 1][0])); return h[h.length - 1][1]; }; for (let i = 0; i < this.N; i++) { this.x[i] = i - this.N / 2; this.z[i] = 0; this.y[i] = up(i - G.DRAG.line); this.half[i] = def.width / 2; this.cp[i] = i; } };
 
   T.lerpAt = function (arr, s) { const q = ((s / this.ds) % this.N + this.N) % this.N, i = Math.floor(q), t = q - i; return arr[i] + (arr[(i + 1) % this.N] - arr[i]) * t; };
   T.into = function (f, s) { let d = (s - f.s0) % this.len; if (d < 0) d += this.len; return d < f.len ? d : -1; };

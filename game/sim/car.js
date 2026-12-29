@@ -34,7 +34,7 @@
       charge: 1, use: 1, bst: 1, tough: 1, push: 1, tyre: null, hop: 0, hopBy: 1, bog: 0, skid: 0, iceSkid: 0, whee: 0, soak: 0, flat: 0, belly: 0 };   // たまりやすさ・ブーストの減り・ブーストの強さ・頑丈さ・押す力・タイヤ（路面ごとの食いつき）
   };
   G.newCar = function (spec) {
-    return { spec, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, om: 0, steer: 0, drift: 0, B: 0, driftT: 0, driftLen: 0, driftBat: 0, ground: true, air: 0, battery: 40, boosting: false, surf: "dirt",
+    return { spec, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, om: 0, steer: 0, drift: 0, B: 0, driftT: 0, driftLen: 0, driftBat: 0, cellT: 0, ground: true, air: 0, battery: 40, boosting: false, surf: "dirt",
       hp: 100, inv: 0, shove: 0, spinT: 0, spinDir: 0, jam: 0, flat: 0, tackT: 0, tackDir: 0, tackCd: 0, free: 0, draft: 0, rubber: 1, shield: 0, soft: 0, skidT: 0, skidCd: 0, skidDir: 1, load: 0, sunk: 0, aq: 0, inW: 0, spray: 0, whT: 0, whOk: 1, hops: 0, pops: 0, wade: 0, burn: 0, regen: 0, flap: 0, flapS: 0, wind: 0, gearN: 0, shiftT: 0, turCd: 0, res: 1, resLap: -1, over: null, tilt: 0, dead: 0, clock: 0,
       loc: { i: 0, s: 0, lat: 0 }, prog: 0, lap: 0, pitch: 0, roll: 0, slope: 0, side: 0, bank: 0, speed: 0, u: 0, slip: 0, phi: 0, bump: 0, ev: [] };
   };
@@ -61,7 +61,7 @@
       if (c.wade <= 0) { const f = c.over, s0 = c.loc.s, s = (f.s0 + f.up + f.span + f.down * 0.7) % tr.len, b = Math.max(c.battery, 20); let d = s - s0; if (d < -tr.len / 2) d += tr.len; G.placeCar(c, tr, s, Math.max(-2.5, Math.min(2.5, c.loc.lat))); c.prog += d; c.battery = b; c.vx = Math.sin(c.yaw) * 7; c.vz = Math.cos(c.yaw) * 7; c.speed = 7; c.inv = 1.5; c.over = null; c.pitch = c.roll = 0; c.wade = 0; if (c.spec.cata) c.free = 1.2; c.ev.push("refloat"); }
       return;
     }
-    c.clock += dt; for (const k of ["inv", "shove", "spinT", "jam", "flat", "tackT", "tackCd", "free", "shield", "soft", "skidT", "skidCd", "whT", "spray", "inW", "shiftT", "turCd"]) if (c[k] > 0) c[k] = Math.max(0, c[k] - dt);
+    c.clock += dt; for (const k of ["inv", "shove", "spinT", "jam", "flat", "tackT", "tackCd", "free", "shield", "soft", "skidT", "skidCd", "whT", "spray", "inW", "shiftT", "turCd", "cellT"]) if (c[k] > 0) c[k] = Math.max(0, c[k] - dt);
     if (c.jam > 0) inp = Object.assign({}, inp, { steer: Math.max(-1, Math.min(1, inp.steer * 0.5 + Math.sin(c.clock * 11) * 0.3)) });
     if (c.spinT > 0) inp = { thr: 0, brk: 0, steer: 0, boost: false };
     const S = c.spec, H = G.heft(S), sf = tr.surf(c.surf), rough = (k) => k >= 1 ? k : k + (1 - k) * (S.rough - 0.35) * 0.9, press = (k) => k >= 1 ? k : Math.min(1, k + (1 - k) * (S.rough + H.rough - 0.35) * 0.9);   // 悪路に強い車は落ち込みが小さい
@@ -181,7 +181,7 @@
       if (vn > 0) { c.vx -= nx * vn * 1.15; c.vz -= nz * vn * 1.15; const keep = c.cl ? 1 - 0.12 * dt : 1 - Math.min(0.3, vn * 0.03) - 0.3 * dt; c.vx *= keep; c.vz *= keep; if (vn > 1.2) c.ev.push(["wall", vn, -sd]); if (vn > 4) c.drift = 0; }
     }
     // 加速パネルと横風
-    if (c.ground && tr.pads.length) { const q = tr.padAt(L.s, L.lat); if (q) { if (c.free < 0.2) c.ev.push("pad"); c.free = Math.max(c.free, q.t || 0.7); } }
+    if (c.ground && tr.pads.length) { const q = tr.padAt(L.s, L.lat); if (q && q.cell) { if (c.cellT <= 0) { const b0 = c.battery; c.battery = Math.min(100, b0 + q.cell); c.ev.push(["cell", c.battery - b0]); } c.cellT = 0.4; } else if (q) { if (c.free < 0.2) c.ev.push("pad"); c.free = Math.max(c.free, q.t || 0.7); } }
     // 傾いたカーブの高い所（外側）を速く走ると、バッテリーがたまる
     c.high = 0; if (c.tilt > 0.12 && c.ground && c.speed > 12) { const q = tr.tilts.find(f => tr.into(f, L.s) >= 0); if (q && -q.sd * L.lat / L.half > 0.36) { c.high = 1; c.battery = Math.min(100, c.battery + 26 * dt); } }
     if (tr.winds.length) { const q = tr.windAt(L.s); if (q) { const k = q[2] * (c.ground ? 0.55 : 1) * H.wind * dt; c.vx += q[0] * k; c.vz += q[1] * k; if (c.ground) { c.x += q[0] * k * 0.12; c.z += q[1] * k * 0.12; } } }

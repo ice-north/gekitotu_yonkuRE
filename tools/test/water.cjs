@@ -1,6 +1,6 @@
 // 水たまりの試験：入り方・タイヤ・重さの差、波、置き場所ごとの損得。node tools/test/water.cjs
 globalThis.GAME = {}; const G = globalThis.GAME, R = __dirname + "/../../"; require("vm").runInThisContext(require("fs").readFileSync(R + "src/data/cars.js", "utf8"));
-for (const f of ["data/carInfo.js", "data/courses.js", "data/careerData.js", "data/drivers.js", "sim/track.js", "sim/car.js", "sim/setup.js", "sim/driver.js", "sim/race.js"]) require(R + "game/" + f);
+for (const f of ["data/carInfo.js", "data/courses.js", "data/straights.js", "data/careerData.js", "data/drivers.js", "sim/track.js", "sim/car.js", "sim/setup.js", "sim/driver.js", "sim/race.js"]) require(R + "game/" + f);
 let bad = 0; const ok = (c, m) => { console.log((c ? "OK  " : "NG  ") + m); if (!c) bad++; }, dt = 1 / 120, sp = (id, t) => G.specOf(id, { parts: t ? { tyre: t } : {}, tune: {} });
 // まっすぐな平らな道に、長さ14の水。入ってから出るまでに、向きがどれだけ変わるか
 const flat = (to) => ({ wet: false, len: 1e4, surf: n => G.SURFACES[n], def: {}, water: [], isles: [], pads: [], tilts: [], winds: [], gaps: [], moguls: [], runoff: 1, now: 0, height: () => 0, lerpAt: () => 0, surface: (s) => s > 40 && s < 54 ? to : "concrete", locate(x, z, i, o) { o = o || {}; o.i = 0; o.s = z; o.lat = -x; o.half = 500; o.tx = 0; o.tz = 1; return o; }, at: (s, l) => ({ x: -l, y: 0, z: s, dir: 0 }) });

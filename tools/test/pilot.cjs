@@ -5,10 +5,12 @@ module.exports = { TYPE, make(G, who, seed) {
   const P = TYPE[who]; let q = { steer: 0, thr: 1, brk: 0 }, n = 0, z = (seed || 1) % 97;
   // 本物の画面と同じ「操舵の手助け（弱）」を、毎コマ足す
   const help = (me, tr, o) => { if (!me.ground || me.drift || me.speed < 3) return o; const as = G.laneAssist(me, tr, 1); return Object.assign({}, o, { steer: Math.max(-1, Math.min(1, o.steer + as * (1 - Math.min(1, Math.abs(o.steer) * 1.15)))) }); };
-  return (me, tr, race, ko) => {
+  // 直線レース：パネルを見て車線を選ぶ（選び方の確かさは、腕前しだい）
+  const T0 = { boostAt: 38, aim: 0, avoid: 1 }; let mem = { skill: P.sk }; const lane = (me, race) => { const p = { ai: mem, loc: me.loc, speed: me.speed, battery: me.battery, prog: me.prog }; return G.dragLane(p, race, T0); };
+  return (me, tr, race) => {
     const t = race.t; if (n++ % P.lag) return help(me, tr, q = Object.assign({}, q, { tackle: false, item: false }));
-    const off = P.wob * (Math.sin(t * 0.9 + z) * 0.7 + Math.sin(t * 2.3 + z * 2) * 0.5), a = G.autoDrive(me, tr, P.sk, off), v = race.cars.find(c => c !== me && c.dead <= 0 && Math.abs(c.prog - me.prog) < 1.2 && Math.abs(c.loc.lat - me.loc.lat) < 3);
+    const off = P.wob * (Math.sin(t * 0.9 + z) * 0.7 + Math.sin(t * 2.3 + z * 2) * 0.5), a = G.autoDrive(me, tr, P.sk, off + (tr.goal ? lane(me, race) : 0)), v = race.cars.find(c => c !== me && c.dead <= 0 && Math.abs(c.prog - me.prog) < 1.2 && Math.abs(c.loc.lat - me.loc.lat) < 3);
     const steer = P.key ? (Math.abs(a.steer) < 0.22 ? 0 : Math.sign(a.steer) * (Math.abs(a.steer) > 0.55 || me.drift ? 1 : 0.6)) : a.steer;
-    q = { steer, thr: a.thr, brk: a.brk, boost: a.boost && me.battery > P.bst, tackle: !!v && me.battery > 30 && race.rnd() < P.tk * (ko ? 6 : 4) * P.lag / 6, tackSteer: v ? Math.sign(v.loc.lat - me.loc.lat) : 0, item: !!me.item && race.rnd() < 0.005 * P.lag }; return help(me, tr, q);
+    q = { steer, thr: a.thr, brk: a.brk, boost: a.boost && me.battery > P.bst, tackle: !!v && me.battery > 30 && race.rnd() < P.tk * 4 * P.lag / 6, tackSteer: v ? Math.sign(v.loc.lat - me.loc.lat) : 0, item: !!me.item && race.rnd() < 0.005 * P.lag }; return help(me, tr, q);
   };
 } };

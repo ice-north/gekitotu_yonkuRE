@@ -90,7 +90,7 @@
       // 決勝（全員が同じ車・部品なし）：5人のライバルが、あなたと同じ車・同じ性能で走る。差は腕だけ
       if (RU && RU.one) { o.rivals = Object.values(G.RIVALS).map((r, i) => ({ id: me.id, color: r.color, name: r.jp, drv: r.key, spec: G.specOf(me.id), ai: { type: r.type, drv: r.key, skill: G.ONE_SKILL + i * 0.006, mood: L.mood, err: Math.min(1.35, G.ONE_ERR + sl * 0.14) } })); return o; }
       if (type === "final") { const R = G.RIVALS; o.rivals = [boss(R.sakura, -0.03), boss(R.tetsu, -0.03), boss(R.nagisa, -0.025), ...pack(5, [12, 11, 22, 23]).slice(0, 1), boss(W, 0)]; return o; }
-      o.rivals = pack(N - 1); if (type === "ko") Object.assign(o, { ko: 100, laps: 99, dmg: 1.7 }); return o;
+      o.rivals = pack(N - 1); if (type === "drag") o.laps = 1; return o;
     },
     // 成績 → メダル（0〜3）
     judge(o, r) { if (o.type === "time") { const i = o.times.findIndex(t => r.best && r.best <= t); return i < 0 ? 0 : 3 - i; } if (o.type === "duel" || o.type === "final") return r.rank === 0 ? 3 : 0; return r.rank < 3 ? 3 - r.rank : 0; },

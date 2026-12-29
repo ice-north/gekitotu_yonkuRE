@@ -61,6 +61,8 @@
       const v = G.placeOf(p).venue, r = rnd("course", p, d), l = G.COURSES3D.concat(G.HIDDEN3D).filter(c => c.venue === v), c0 = one(l, r), c = other ? l[(l.indexOf(c0) + 1) % l.length] : c0, rev = (v === "base" ? D.base > 2 : d > 6) && r() < 0.35 ? "_r" : "", wx = T.sky(d, s), nt = G.VENUE_TIME[v], tm = G.INDOOR[v] ? "" : s < 2 ? "day" : nt === "night" ? "night" : "dusk";
       return c.id + rev + (wx && !G.INDOOR[v] ? "~" + (v === "snow" && wx === "rain" ? "snow" : wx) : "") + (tm && tm !== nt ? "~" + tm : "");
     },
+    // その会場の直線レース。天気と時間は、その日のコースと同じ
+    line: (p, d, s) => G.straightOf(G.placeOf(p).venue) + T.course(p, d, s).replace(/^[^~]*/, ""),
     // 日曜の昼の大会：週ごとに会場がかわる
     cupAt(d) { d = d - T.dow(d) + 6; const w = T.week(d), r = rnd("cup", T.month(d)), l = mix(RACE, r); return { d, w, place: l[w], final: w === 3, name: w === 1 && T.season(d) === 1 ? G.NAT.pick : G.TOWN_CUP[w], course: T.course(l[w], d, 1) }; },
     nextCup() { const d = D.day - T.dow() + 6; return T.cupAt(T.sunday() && (D.slot > 1 || D.slot === 1 && T.cupAt(d).final && !T.passed(d)) ? D.day + 1 : d); },
@@ -121,11 +123,11 @@
     live(s) {
       if (D.port.in || D.nat.in) return null; const e = T.today(); if (!e || e.done || !e.kind) return null; const r = rnd("evx", D.day), d = D.day, folk = mix(WHO.filter(k => !G.DRIVERS[k].boss && k !== e.pal), r), near = nearV;
       const make = (place, who, rule, course, crowd) => {
-        const R = { type: rule === "last" || rule === "ko" ? rule : "race", place, who, course, ev: { kind: e.kind, id: e.id, rule }, to: near(place) }; const st = e.kind === "story";
+        const R = { type: rule === "last" || rule === "drag" ? rule : "race", place, who, course, ev: { kind: e.kind, id: e.id, rule }, to: near(place) }; const st = e.kind === "story";
         if (rule === "pair") { const free = st ? who.slice(2) : who, m = free.includes(e.mate) ? e.mate : free[0], o = who.filter(k => k !== m); R.mate = m; R.free = free; R.team = who.map(k => k === m ? 0 : 1 + (o.indexOf(k) >> 1)); } else if (rule === "wide") R.team = [0, 0, 1, 1, 1]; return { place, who, crowd: crowd || [], race: R };
       };
       if (e.kind === "season" || e.kind === "race") { if (!s) return null; const p = T.evPlace(d, e.kind), who = (e.pal ? [e.pal] : []).concat(folk).slice(0, 5); return make(p, who, e.kind === "season" ? G.TOWN_SEASON[e.id].rule : e.id, T.course(p, d, s), e.kind === "season" ? folk.slice(5, 9) : []); }
-      if (e.kind === "story") { const S = G.TOWN_STORY[e.id]; return make(S.at, S.who.concat(folk.filter(k => !S.who.includes(k)).slice(0, 3)), S.rule, T.course(near(S.at), d, s)); }
+      if (e.kind === "story") { const S = G.TOWN_STORY[e.id]; return make(S.at, S.who.concat(folk.filter(k => !S.who.includes(k)).slice(0, 3)), S.rule, S.rule === "drag" ? T.line(near(S.at), d, s) : T.course(near(S.at), d, s)); }
       if (e.id === "away") { const k = Object.keys(G.TOWN_AWAY)[Math.floor(d / 7) % 3], p = G.TOWN_AWAY[k].at, V = make(p, [k], "duel", T.course(p, d, s)); V.race.type = "duel"; return V; }
       if (e.id === "dark") { if (s < 2) return null; const p = one(RACE.filter(k => !G.INDOOR[G.TOWN[k].venue] && G.VENUE_TIME[G.TOWN[k].venue] !== "night"), r); return make(p, folk.slice(0, 5), "dark", T.course(p, d, s).split("~").filter(x => !G.TM_JP[x]).join("~") + "~night"); }
       if (e.id === "rush") { const k = folk[0], J = G.TOWNFOLK[k].job, p = G.TOWNFOLK[k].at.flat().find(PLv) || "garden"; return { place: p, who: [], crowd: [k], job: { place: p, to: p, who: k, kind: J.kind, what: J.what, course: T.course(p, d, s), rush: 1 } }; }
@@ -152,14 +154,14 @@
       const V = !show && d === D.day ? T.live(s) : null; cupLive = V; if (V && !V.sale) { const all = V.who.concat(V.crowd); for (const k in at) at[k] = k === V.place ? at[k].filter(x => (V.race ? 0 : 1) && !all.includes(x)) : at[k].filter(x => !all.includes(x)); for (let i = idle.length; i--;) if (all.includes(idle[i])) idle.splice(i, 1); }
       const spots = mix(RACE, r).filter(p => (!B || p !== B.place && p !== nearV(B.place)) && (!show || p !== show.place) && (!V || V.sale || p !== V.place && !(V.race && V.race.to === p))).sort((a, b) => (at[b].length > 0 ? 1 : 0) - (at[a].length > 0 ? 1 : 0)), n = V && V.race && V.race.ev.id === "dark" ? 0 : V && V.race ? 1 : r() < 0.5 ? 2 : 3;
       for (const p of spots.slice(0, n)) {
-        const course = T.course(p, d, s), par = G.PAR[course.split("~")[0]] && !/rain|snow|fog/.test(course), q = r(); let type = q < 0.56 ? "race" : q < 0.76 ? "ko" : q < 0.88 ? par ? "time" : "race" : "duel"; if (d === 0 && s === 0) type = "race";
-        if (type === "duel" && !at[p].length) at[p].push(near(p).shift()); if (type === "race" || type === "ko") while (at[p].length < 5) at[p].push(near(p).shift());
-        races[p] = { type, course, place: p, who: type === "time" ? [] : type === "duel" ? at[p].slice(0, 1) : at[p].slice(0, 5) };
+        const course = T.course(p, d, s), par = G.PAR[course.split("~")[0]] && !/rain|snow|fog/.test(course), q = r(); let type = q < 0.56 ? "race" : q < 0.76 ? "drag" : q < 0.88 ? par ? "time" : "race" : "duel"; if (d === 0 && s === 0) type = "race";
+        if (type === "duel" && !at[p].length) at[p].push(near(p).shift()); if (type === "race" || type === "drag") while (at[p].length < 5) at[p].push(near(p).shift());
+        races[p] = { type, course: type === "drag" ? T.line(p, d, s) : course, place: p, who: type === "time" ? [] : type === "duel" ? at[p].slice(0, 1) : at[p].slice(0, 5) };
       }
       // 小学生が、そこにいる人をまきこんで「バトルだぜ！」。レースのない場所で、1度に1か所だけ
       if (!(V && V.race) && d * 3 + s > 0) {
         const q = rnd("kid", d, s), l = mix(SPOT, q).flatMap(p => races[p] || V && p === V.place || show && p === show.place || B && B.place === p ? [] : at[p].filter(k => G.TOWN_KID[k]).map(k => [p, k])); const come = (p) => { while (at[p].length < 3) { if (p !== "base") { at[p].push(near(p).shift()); continue; } const o = Object.keys(at).find(x => x !== p && !races[x] && !(B && B.place === x) && !(V && x === V.place) && !(show && x === show.place) && at[x].some(k => G.TOWN_KID[k])); if (!o) return false; at[p].push(...at[o].splice(at[o].findIndex(k => G.TOWN_KID[k]), 1)); } return true; };      // 基地に来るのは、小学生だけ
-        if (l.length && q() < 0.3 && come(l[0][0])) { const [p, k] = l[0], to = nearV(p); races[p] = { type: "ko", spar: 1, kid: k, call: one(G.TOWN_KID[k].call, q), course: T.course(to, d, s), place: p, to, who: [k, ...at[p].filter(x => x !== k).slice(0, 2)] }; }
+        if (l.length && q() < 0.3 && come(l[0][0])) { const [p, k] = l[0], to = nearV(p); races[p] = { type: "drag", spar: 1, kid: k, call: one(G.TOWN_KID[k].call, q), course: T.line(to, d, s), place: p, to, who: [k, ...at[p].filter(x => x !== k).slice(0, 2)] }; }
       }
       if (B) { const to = nearV(B.place); races[B.place] = { type: "duel", spar: 1, bro: B.id, last3: B.last3, call: B.call, place: B.place, to, who: [B.who], course: T.course(to, d, s) }; }
       if (V && !V.sale) {
@@ -175,9 +177,9 @@
       const r = rnd("port", d, s), at = {}, races = {}, jobs = {}, kids = PORTER.filter(k => G.PORT_KID[k]), first = D.port.n < 2, k0 = first ? "umi" : r() < 0.7 ? one(kids, r) : ""; for (const k in G.PORT) at[k] = [];
       const spot = {}; for (const k of PORTER) spot[k] = one(G.PORTFOLK[k].at[s - 1], r); let rest = mix(PORTER.filter(k => k !== k0), r); const bp = k0 ? spot[k0] : "";
       const M = T.portRace(d, s, first, bp), side = (p) => T.portNear(p, M);      // side＝その場所の人が使う会場。レースをしている会場は、さける
-      if (k0) { const pals = rest.slice().sort((a, b) => (spot[b] === bp) - (spot[a] === bp)).slice(0, 2), to = side(bp); at[bp] = [k0, ...pals]; rest = rest.filter(k => !pals.includes(k)); races[bp] = { type: "ko", spar: 1, kid: k0, call: first ? G.PORT_KID.umi.call[0] : one(G.PORT_KID[k0].call, r), course: T.course(to, d, s), place: bp, to, who: at[bp].slice(), port: 1 }; }
-      const x = r(), type = x < 0.6 ? "race" : x < 0.85 ? "ko" : "duel", guest = mix(WHO.filter(k => !G.DRIVERS[k].boss), r).sort((a, b) => (T.lv(b) >= 3) - (T.lv(a) >= 3))[0]; at[M] = rest.slice(0, 4); if (type !== "duel") at[M].push(guest);
-      races[M] = { type, course: T.course(M, d, s), place: M, who: type === "duel" ? at[M].slice(0, 1) : at[M].slice(), port: 1 }; for (const k of rest.slice(4)) { const p = races[spot[k]] ? Object.keys(at).find(p => p !== "eki" && !races[p] && !at[p].length) : spot[k]; at[p].push(k); }
+      if (k0) { const pals = rest.slice().sort((a, b) => (spot[b] === bp) - (spot[a] === bp)).slice(0, 2), to = side(bp); at[bp] = [k0, ...pals]; rest = rest.filter(k => !pals.includes(k)); races[bp] = { type: "drag", spar: 1, kid: k0, call: first ? G.PORT_KID.umi.call[0] : one(G.PORT_KID[k0].call, r), course: T.line(to, d, s), place: bp, to, who: at[bp].slice(), port: 1 }; }
+      const x = r(), type = x < 0.6 ? "race" : x < 0.85 ? "drag" : "duel", guest = mix(WHO.filter(k => !G.DRIVERS[k].boss), r).sort((a, b) => (T.lv(b) >= 3) - (T.lv(a) >= 3))[0]; at[M] = rest.slice(0, 4); if (type !== "duel") at[M].push(guest);
+      races[M] = { type, course: type === "drag" ? T.line(M, d, s) : T.course(M, d, s), place: M, who: type === "duel" ? at[M].slice(0, 1) : at[M].slice(), port: 1 }; for (const k of rest.slice(4)) { const p = races[spot[k]] ? Object.keys(at).find(p => p !== "eki" && !races[p] && !at[p].length) : spot[k]; at[p].push(k); }
       const l = rest.slice(4).sort((a, b) => (a === D.job) - (b === D.job)), kinds = []; for (const k of l) { const p = Object.keys(at).find(p => at[p].includes(k)), J = G.PORTFOLK[k].job; if (kinds.length > 1 || kinds.includes(J.kind) || jobs[p]) continue; const to = side(p); kinds.push(J.kind); jobs[p] = { place: p, to, who: k, kind: J.kind, what: J.what, course: T.course(to, d, s, 1) }; }
       return { at, races, jobs, cup: null, live: null, main: M };
     },
@@ -292,7 +294,7 @@
         if (E.rule === "same") { const id = rnd("rent", D.day)() * G.CARS.length | 0; o.me = { id, spec: G.specOf(id), color: "#c30f18", name: "あなた", parts: {} }; o.rivals.forEach((q, i) => { q.id = id; q.spec = G.specOf(id, null, 1 - sl * 0.022); q.ai.skill -= 0.04; q.color = ["#1f3d9a", "#1c8a45", "#e8b81e", "#7a3cae", "#f2f2ef"][i]; }); }
       }
       if (D.pocket && R.type !== "time" && !(E && E.rule === "same")) o.me.item = G.TOYS[D.pocket].item; if (R.bro) { o.town.bro = R.bro; o.town.last3 = R.last3; o.town.call = R.call; }
-      if (R.type === "time") return Object.assign(o, { noItems: true, times: C.times(lv, G.recId ? R.course.split("~")[0] : R.course, sl) }); if (R.type === "ko") Object.assign(o, { ko: R.kid ? G.TOWN_BATTLE : 100, laps: 99, dmg: 1.7 }); if (R.kid) { o.dmg = 2.6; for (const q of o.rivals) q.ai.mood = Math.max(q.ai.mood, 1.4 * Math.max(0.2, 1 - sl * 0.1)); o.town.kid = R.kid; o.town.call = R.call; }
+      if (R.type === "time") return Object.assign(o, { noItems: true, times: C.times(lv, G.recId ? R.course.split("~")[0] : R.course, sl) }); if (R.type === "drag") o.laps = 1; if (R.kid) { o.dmg = 1.6; for (const q of o.rivals) q.ai.mood = Math.max(q.ai.mood, 1.4 * Math.max(0.2, 1 - sl * 0.1)); o.town.kid = R.kid; o.town.call = R.call; }
       if (R.type === "duel") { const X = G.DRIVERS[R.who[0]], B = G.RIVALS[R.who[0]] || X.away && X; o.who = { key: R.who[0], jp: X.jp, win: B ? B.win : X.say.hit, lose: B ? B.lose : X.say.lose }; } if (R.bro) Object.assign(o.who, { win: G.TOWN_BRO.lose, lose: R.last3 ? G.TOWN_BRO.win3 : G.TOWN_BRO.win }); return o;
     },
     // ===== 仕事の組み立て =====

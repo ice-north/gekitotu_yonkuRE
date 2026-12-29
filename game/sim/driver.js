@@ -60,9 +60,26 @@
   G.AI_TYPES = TYPES;
   // その選手のクセ：もとの性格に、選手ごとの上書きを重ねる（data/drivers.js）
   const mix = {}; G.aiTraits = (A) => { const D = A.drv && G.DRIVERS && G.DRIVERS[A.drv]; return D ? mix[A.drv] || (mix[A.drv] = Object.assign({}, TYPES[D.type], D.T)) : TYPES[A.type]; };
+  // 直線レース：前にあるパネルと悪い路面を見て、次に走る横の位置を決める。電池が少ない人は充電、多い人は加速を選びやすい
+  //   混んでいるパネルはさけ、横へ動く時間が足りないものは選ばない。A.lane＝選んだ位置 A.laneTo＝そこを通りすぎる道のり
+  function dragLane(c, race, T) {
+    const tr = race.tr, A = c.ai, L = c.loc, s = L.s, H = L.half; if (A.lane == null) { A.lane = L.lat; A.laneTo = 0; }
+    if (s < A.laneTo) return A.lane; if (s > tr.goal - 6) return L.lat;
+    let row = 1e9; for (const f of tr.pads) if (f.s0 > s + 4 && f.s0 < s + 46) row = Math.min(row, f.s0); if (row === 1e9) { A.lane = L.lat; return A.lane; }
+    let best = null; for (const f of tr.pads) {
+      if (Math.abs(f.s0 - row) > 4) continue; const m = (f.l0 + f.l1) / 2 * H, w = (f.l1 - f.l0) / 2 * H - 0.5, lat = cl(L.lat, m - w, m + w), mv = Math.abs(lat - L.lat), t = (row - s) / Math.max(6, c.speed); if (mv > t * 4.6 + 0.4) continue;
+      let v = f.cell ? 1.5 - c.battery / 62 * (T.boostAt < 30 ? 0.8 : 1) : 1; v -= mv * 0.075; for (const o of race.cars) if (o !== c && o.loc !== L && o.dead <= 0 && Math.abs(o.loc.lat - m) < 1.6 && o.prog > c.prog - 1.5 && o.prog < c.prog + 7) v -= T.aim > 0.5 ? -0.12 : 0.22 * T.avoid; v += (race.rnd() - 0.5) * (0.35 + (1 - A.skill) * 2.4);
+      if (!best || v > best[0]) best = [v, lat];
+    }
+    A.lane = best && best[0] > -0.4 ? best[1] : L.lat; A.laneTo = row + 3;
+    // 通り道の悪い路面は、近ければよける
+    for (const f of tr.surfs) if (f.l0 != null && f.s0 > s && f.s0 < row && race.rnd() < A.skill) { const a = f.l0 * H - 0.6, b = f.l1 * H + 0.6; if (A.lane > a && A.lane < b && tr.surf(f.to).v < 0.9) { const p = b < H - 1 && (a < -H + 1 || b - A.lane < A.lane - a) ? b : a; if (Math.abs(p - A.lane) < 3) A.lane = p; } }
+    return A.lane;
+  }
+  G.dragLane = dragLane;
   // 1台ぶんの判断。race から周りの車・置き物を見て、操作を返す
   G.aiThink = function (c, race) {
-    const tr = race.tr, A = c.ai, T = A.T || (A.T = G.aiTraits(A)), L = c.loc, ally = (o) => T.pal && T.pal === o.drv || c.team >= 0 && c.team === o.team, end = race.last ? race.t > race.last * 4 : race.ko ? race.t > race.ko - 28 : c.prog > (race.laps - 1) * tr.len;      // end＝最終周
+    const tr = race.tr, A = c.ai, T = A.T || (A.T = G.aiTraits(A)), L = c.loc, ally = (o) => T.pal && T.pal === o.drv || c.team >= 0 && c.team === o.team, end = race.last ? race.t > race.last * 4 : c.prog > (race.laps - 1) * tr.len;      // end＝最終周
     // 分岐の手前で、どちらへ行くか決める
     if (tr.isles.length) { const q = tr.isleAt(L.s, 34); if (q && q.d < -10 && A.isle !== q.f) { A.isle = q.f; c.route = race.rnd() < T.risk ? 1 : 0; } else if (!q) A.isle = null; }
     const ln = G.racingLine(tr, c.route), line = tr.lerpAt(ln.lat, L.s + 5), nearIsle = tr.isles.length && tr.isleAt(L.s, 10);
@@ -73,7 +90,7 @@
       let hit = T.hit * m * (adv > 0.12 ? 1.7 : adv > -0.2 ? 0.6 : 0.2) * (pin ? 2.4 : 1) * (A.type === "hunt" && o.battery < 16 ? 2.5 : 1) * (k.t < 0.45 ? 0 : 1); if (os > 0 && race.t - os < 0.12) hit = T.parry * m * 0.55; if (T.pal && T.pal === o.drv) hit = 0; if (T.hurt) hit *= 1 + (1 - c.hp / 100) * 1.6;
       return { steer: a.steer, thr: 1, brk: c.speed > a.vt + 3 ? 0.5 : 0, boost: c.battery > 45 && a.tight < 0.05 && T.push > 0.7, tackle: rich && race.rnd() < hit, tackSteer: 0, push: flee ? -1 : T.push * m * (Math.sign(o.loc.lat - L0.lat) * o.loc.lat > 0 ? 1.15 : 0.75) * (0.8 + 0.4 * Math.sin(c.clock * 2.1 + c.id)), item: false };
     }
-    let off = 0, target = null, tackle = 0, tail = null, slip = null, copy = null; const ang = T.hurt ? 1 - Math.max(0, c.hp) / 100 : 0, soft = T.calm && c.hp < 50 ? 1 : 0;      // ang＝傷ついた分の強気 soft＝引いている
+    let off = tr.goal ? dragLane(c, race, T) - line : 0, target = null, tackle = 0, tail = null, slip = null, copy = null; const ang = T.hurt ? 1 - Math.max(0, c.hp) / 100 : 0, soft = T.calm && c.hp < 50 ? 1 : 0;      // ang＝傷ついた分の強気 soft＝引いている
     // 仕返し：強く当てた相手を、しばらくねらう
     if (T.grudge) { if (c.hp < (A.hp || 100) - 4 && c.hitBy >= 0) { A.foe = c.hitBy; A.foeT = race.t + 16; } A.hp = c.hp; }
     if (T.pal) { const p = race.cars.find(o => o.drv === T.pal); if (p && p.dead > 0 && p.hitBy >= 0 && p.hitBy !== c.id) { A.foe = p.hitBy; A.foeT = race.t + 16; } } const foe = race.t < A.foeT && !ally(race.cars[A.foe]) ? A.foe : -1;
@@ -105,9 +122,9 @@
     for (const h of race.traps) { let d = h.prog0 - (c.prog % tr.len + tr.len) % tr.len; if (d < 0) d += tr.len; if (d < 12 && Math.abs(h.lat - (line + off)) < 1.6 && h.lat !== undefined) off += h.lat > line + off ? -1.8 : 1.8; }
     if (!c.item) for (const b of race.crates) { if (b.t > 0) continue; let d = b.s - L.s; if (d < 0) d += tr.len; if (d < 15 && d > 1 && Math.abs(b.lat - L.lat) < (T.crate ? 5 : 2.6)) { off += cl(b.lat - (line + off), -2, 2) * 0.9; break; } }
     if (A.err && !nearIsle) off += Math.sin(c.clock * 1.1 + c.id * 3) * 1.6 * A.err;      // err＝運転の荒さ（0〜1）：ふらつき、アクセルをゆるめ、ブーストを使い残す
-    A.off += (cl(off, -4, 4) - A.off) * 0.16;
-    const lap = Math.floor(c.prog / tr.len), a = G.autoDrive(c, tr, A.skill + (T.late ? (lap < 1 ? -0.13 : lap > 1 ? 0.06 : 0) : 0), A.off), gapAhead = c.rank > 0 ? race.order[c.rank - 1].prog - c.prog : 99;
-    const at = T.late && lap < 1 ? 96 : T.last ? end ? 9 : T.last : T.first ? c.prog < tr.len ? 7 : T.boostAt : A.type === "hunt" && gapAhead < 9 ? 14 : T.boostAt;
+    A.off += (tr.goal ? cl(off, -7, 7) - A.off : cl(off, -4, 4) - A.off) * 0.16;
+    const lap = tr.goal ? Math.floor(c.prog / tr.goal * 3) : Math.floor(c.prog / tr.len), a = G.autoDrive(c, tr, A.skill + (T.late ? (lap < 1 ? -0.13 : lap > 1 ? 0.06 : 0) : 0), A.off), gapAhead = c.rank > 0 ? race.order[c.rank - 1].prog - c.prog : 99;
+    const at = T.late && lap < 1 ? 96 : T.last ? end ? 9 : T.last : T.first ? c.prog < (tr.goal ? tr.goal / 2 : tr.len) ? 7 : T.boostAt : A.type === "hunt" && gapAhead < 9 ? 14 : T.boostAt;
     if (A.err) { const w = c.clock * 0.35 + c.id * 0.37; if (a.tight > 0.02) a.thr = Math.min(a.thr, 1 - 0.55 * A.err); if (w - Math.floor(w) < A.err * 0.32) { a.thr = 0; a.boost = false; } }      // ときどきアクセルを離してしまう
     const use = c.battery > at + (A.err || 0) * 30 || (c.boosting && c.battery > (T.late && lap < 1 ? 80 : T.last && !end ? T.last - 22 : T.first && c.prog > tr.len ? 34 : T.keep * 0.6));
     // ドリフト好き：ゆるめのカーブでも、すべらせて曲がる

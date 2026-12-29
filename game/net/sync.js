@@ -4,7 +4,7 @@
 //   相手 … 届いた分までを「確かなレース」として進め、そこから自分の操作で「いま」までを予想して見せる。だから自分の車は遅れない
 (function (G) {
   // ===== レースの状態を写す =====
-  const FIX = new Set(["spec", "parts", "ev", "name", "drv", "color", "model", "human", "id", "team"]), RFIX = new Set(["tr", "laps", "ko", "dmg", "last", "rnd", "ev", "cars", "order", "props", "crates", "traps", "shots", "clashes"]);
+  const FIX = new Set(["spec", "parts", "ev", "name", "drv", "color", "model", "human", "id", "team"]), RFIX = new Set(["tr", "laps", "dmg", "last", "rnd", "ev", "cars", "order", "props", "crates", "traps", "shots", "clashes"]);
   function pack(R) {
     const F = R.tr.features, enc = (v) => {
       if (v === null || typeof v !== "object") return v; if (v.spec && v.loc) return { $c: v.id }; const k = R.clashes.indexOf(v); if (k >= 0) return { $k: k }; const f = F.indexOf(v); if (f >= 0) return { $f: f };

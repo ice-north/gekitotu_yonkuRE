@@ -150,18 +150,18 @@
   for (const k in G.RIVALS) G.RIVALS[k].key = k;
 
   // ===== リーグ =====
-  //   race=通常レース time=タイムアタック ko=撃破数勝負 duel=一騎打ち final=決勝
+  //   race=通常レース time=タイムアタック drag=直線レース duel=一騎打ち final=決勝
   G.LEAGUES = [
     { jp: "ビギナーカップ", c: "#5d7a41", mul: 1, skill: 0.775, car: 0.96, mood: 0.65, ev: [["race", "garden1"], ["race", "beach1"], ["time", "garden2"], ["duel", "garden2", "sakura"]] },
-    { jp: "ナイトカップ", c: "#2c4964", mul: 1.5, skill: 0.85, car: 0.98, mood: 0.9, ev: [["race", "gym1"], ["ko", "beach2"], ["time", "gym2"], ["race", "garden2~night"], ["duel", "gym1", "tetsu"]] },
-    { jp: "サンセットカップ", c: "#a4583c", mul: 2.1, skill: 0.915, car: 0.992, mood: 1.1, ev: [["race", "beach2~rain"], ["race", "gym2"], ["ko", "gym1"], ["time", "snow1"], ["duel", "beach1", "nagisa"]] },
-    { jp: "スノーグランプリ", c: "#50779c", mul: 2.8, skill: 0.95, car: 0.993, mood: 1.3, ev: [["race", "snow2~night"], ["ko", "snow1~snow"], ["time", "snow2"], ["race", "gym1"], ["final", "snow1", "himuro"]] },
+    { jp: "ナイトカップ", c: "#2c4964", mul: 1.5, skill: 0.85, car: 0.98, mood: 0.9, ev: [["race", "gym1"], ["drag", "st_beach"], ["time", "gym2"], ["race", "garden2~night"], ["duel", "gym1", "tetsu"]] },
+    { jp: "サンセットカップ", c: "#a4583c", mul: 2.1, skill: 0.915, car: 0.992, mood: 1.1, ev: [["race", "beach2~rain"], ["race", "gym2"], ["drag", "st_gym"], ["time", "snow1"], ["duel", "beach1", "nagisa"]] },
+    { jp: "スノーグランプリ", c: "#50779c", mul: 2.8, skill: 0.95, car: 0.993, mood: 1.3, ev: [["race", "snow2~night"], ["drag", "st_snow~snow"], ["time", "snow2"], ["race", "gym1"], ["final", "snow1", "himuro"]] },
     // 4つのリーグを制覇したあとに開く。最後まで勝つと、金の車体色がもらえる
-    { jp: "エクストラカップ", c: "#6a3f8c", extra: true, mul: 3.4, skill: 0.95, car: 0.977, mood: 1.35, ev: [["race", "room1~night"], ["ko", "site2~rain"], ["time", "fest1"], ["race", "roof1_r~rain"], ["race", "fest2"], ["time", "room2_r"], ["ko", "roof2~fog"], ["race", "site1_r~rain~night"], ["final", "fest2", "himuro"]] },
+    { jp: "エクストラカップ", c: "#6a3f8c", extra: true, mul: 3.4, skill: 0.95, car: 0.977, mood: 1.35, ev: [["race", "room1~night"], ["drag", "st_site~rain"], ["time", "fest1"], ["race", "roof1_r~rain"], ["race", "fest2"], ["time", "room2_r"], ["drag", "st_roof~fog"], ["race", "site1_r~rain~night"], ["final", "fest2", "himuro"]] },
     // はじめから出られる、本編とは別の大会。4つめの数字は相手の強さ（0〜3＝上の4つのリーグ）。必ず末尾に置く（記録は番号で残している）。最後まで勝つと、銀の車体色がもらえる
-    { jp: "チャレンジカップ", c: "#3f6f6a", side: true, ev: [["race", "oval1", null, 0], ["race", "river1", null, 0], ["time", "hill1", null, 1], ["ko", "oval2", null, 1], ["race", "hill1_r", null, 2], ["time", "river1_r", null, 2], ["race", "oval2_r", null, 3], ["race", "river1~rain", null, 3], ["final", "oval1~night", "hayate", 3]] },
+    { jp: "チャレンジカップ", c: "#3f6f6a", side: true, ev: [["race", "oval1", null, 0], ["race", "river1", null, 0], ["time", "hill1", null, 1], ["drag", "st_stadium", null, 1], ["race", "hill1_r", null, 2], ["time", "river1_r", null, 2], ["race", "oval2_r", null, 3], ["race", "river1~rain", null, 3], ["final", "oval1~night", "hayate", 3]] },
     // 出場条件つきの大会。5つめが条件（下の G.meetRule）。相手も同じ条件の車で出てくる。最後まで勝つと、黒いメッキの車体色がもらえる
-    { jp: "こだわりカップ", c: "#6b4a2a", side: true, rules: true, ev: [["race", "garden2", null, 0, { cls: "軽" }], ["race", "beach1", null, 0, { parts: 0 }], ["race", "site1", null, 1, { cls: "中" }], ["race", "gym2", null, 1, { drive: 2 }], ["time", "roof1", null, 1, { parts: 3 }], ["race", "river1", null, 2, { fam: "ドラゴン" }], ["ko", "oval2", null, 2, { cls: "重" }], ["race", "hill1", null, 3, { cost: 5000 }], ["race", "snow2~night", null, 3, { drive: 2, parts: 3 }], ["final", "fest2", null, 3, { one: 1, parts: 0 }]] },
+    { jp: "こだわりカップ", c: "#6b4a2a", side: true, rules: true, ev: [["race", "garden2", null, 0, { cls: "軽" }], ["race", "beach1", null, 0, { parts: 0 }], ["race", "site1", null, 1, { cls: "中" }], ["race", "gym2", null, 1, { drive: 2 }], ["time", "roof1", null, 1, { parts: 3 }], ["race", "river1", null, 2, { fam: "ドラゴン" }], ["drag", "st_stadium", null, 2, { cls: "重" }], ["race", "hill1", null, 3, { cost: 5000 }], ["race", "snow2~night", null, 3, { drive: 2, parts: 3 }], ["final", "fest2", null, 3, { one: 1, parts: 0 }]] },
   ];
   G.GOLD = "#d8a21c";                               // エクストラカップのごほうび：金の車体色
   G.SIDE_EASE = -0.025;                             // チャレンジカップの決勝のライバルを、本編の同じ強さより少しゆるめる
@@ -174,7 +174,7 @@
   //   cls=量級 drive=2（後輪駆動） fam=名前に付く言葉 … 車の条件     parts=付けられる部品の数 cost=付けている部品の合計額 … 部品の条件     one=全員があなたと同じ車
   G.ruleCar = (R, id) => { const I = G.CAR_INFO[id]; return !R || (!R.cls || I.cls === R.cls) && (!R.drive || I.drive === R.drive) && (!R.fam || G.CAR_JP[id].includes(R.fam)); };
   G.ruleText = (R) => [R.one ? "全員が同じマシン" : "", R.cls ? R.cls + "量級だけ" : "", R.drive ? "後輪駆動だけ" : "", R.fam ? `「${R.fam}」の名が付くマシンだけ` : "", R.parts === 0 ? "部品なし" : R.parts ? `部品は${R.parts}つまで` : "", R.cost ? `部品の合計${R.cost.toLocaleString()}Gまで` : ""].filter(Boolean).join("・");
-  G.EVENT_JP = { race: "レース", time: "タイムアタック", ko: "撃破数勝負", duel: "一騎打ち", final: "決勝" };
+  G.EVENT_JP = { race: "レース", time: "タイムアタック", drag: "直線レース", duel: "一騎打ち", final: "決勝" };
   G.PRIZE = [1200, 800, 500, 200];                 // 金・銀・銅・メダルなし
   // 標準のマシンが1周にかかる秒数（タイムアタックの目標のもと）
   G.PAR = { garden1: 35.8, garden2: 35.5, gym1: 36.2, gym2: 36.0, beach1: 38.1, beach2: 35.9, snow1: 37.7, snow2: 36.4, fest1: 36.5, room2_r: 39.2, hill1: 44.8, river1_r: 37.5, roof1: 35.4 };

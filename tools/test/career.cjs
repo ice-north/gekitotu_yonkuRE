@@ -1,20 +1,20 @@
 // キャリアの試験：腕前の違う「人の代わり」が最初から決勝まで進む。node tools/test/career.cjs [腕前…]（省略すると3人を並列で）
 const cp = require("child_process"), R = __dirname + "/../../"; globalThis.GAME = {}; const G = globalThis.GAME;
-require("vm").runInThisContext(require("fs").readFileSync(R + "src/data/cars.js", "utf8")); for (const f of ["data/carInfo.js", "data/courses.js", "data/careerData.js", "data/drivers.js", "sim/track.js", "sim/car.js", "sim/setup.js", "sim/driver.js", "sim/race.js", "core/career.js"]) require(R + "game/" + f);
+require("vm").runInThisContext(require("fs").readFileSync(R + "src/data/cars.js", "utf8")); for (const f of ["data/carInfo.js", "data/courses.js", "data/straights.js", "data/careerData.js", "data/drivers.js", "sim/track.js", "sim/car.js", "sim/setup.js", "sim/driver.js", "sim/race.js", "core/career.js"]) require(R + "game/" + f);
 const pilot = require("./pilot.cjs"), P = { "初心者": [0.8, 0], "ふつう": [0.88, 0.02], "上手い": [0.97, 0.06], "強化なし": [0.88, 0.02] }, C = G.career, who = process.argv[2];
 if (!who) { let n = 0; for (const k in P) { n++; cp.execFile("node", [__filename, k], (e, o) => { process.stdout.write(o); if (e) process.exitCode = 1; }); } return; }
 const trs = {}, tr = (id) => trs[id] || (trs[id] = new G.Track3(G.courseOf(id))); let bad = 0; const ng = (c, m) => { if (!c) { bad++; console.log("NG", m); } };
 function run(o) {
   const cars = o.rivals.slice(0, 3).concat([o.me], o.rivals.slice(3)), r = new G.Race3(Object.assign({ track: tr(o.course) }, o, { cars })), m = r.cars.find(c => c.human), t0 = r.tr;
-  const drive = pilot.make(G, who === "強化なし" ? "ふつう" : who, o.seed); for (let t = 0; t < 120 * 260 && !m.fin; t++) { r.step({ [m.id]: drive(m, t0, r, o.ko) }, 1 / 120); r.ev.length = 0; }
+  const drive = pilot.make(G, who === "強化なし" ? "ふつう" : who, o.seed); for (let t = 0; t < 120 * 260 && !m.fin; t++) { r.step({ [m.id]: drive(m, t0, r) }, 1 / 120); r.ev.length = 0; }
   return r.results().find(x => x.human);
 }
-// 買い物：上手い人は、そのコースで速い部品（撃破数勝負では強い部品）を調べて選ぶ。ほかの人は、路面に合うタイヤと、好みで決めた部品をためていく
+// 買い物：上手い人は、そのコースで速い部品を調べて選ぶ。ほかの人は、路面に合うタイヤと、好みで決めた部品をためていく
 const LIKE = ["m1", "b1", "s1", "g1", "d1", "p1", "m3", "b3", "s4", "g3", "d5", "p2"], SOIL = { garden: 0, site: 0, mountain: 0, snow: 2 }, tab = {};
 const gainOf = (id, cid) => { const k = id + cid; if (tab[k] == null) { const c = C.car(), t = tr(cid); tab[cid] = tab[cid] || G.lapOf(t, G.specOf(c.id)); const p = G.part(id); tab[k] = G.lapOf(t, G.specOf(c.id, { parts: { [p.slot]: id }, tune: {} })) - tab[cid]; } return tab[k]; };
 function shop(type, cid) {
   if (who === "強化なし") return; const D = C.data, can = (p) => D.parts.includes(p.id) || p.lg <= C.league() && p.price <= D.money, put = (p) => D.parts.includes(p.id) ? C.fit(p.id) : C.buyPart(p.id);
-  if (who === "上手い") { for (const s of G.SLOTS) { let b = null, bs = -0.05; for (const p of G.PARTS) { if (p.slot !== s.id || !can(p)) continue; const m = p.m || {}, v = gainOf(p.id, cid) - (type === "ko" ? 1.2 : 0.35) * (type === "time" ? 0 : Math.log((m.power || 1) * (m.push || 1) * (m.tough || 1) * (m.weight || 1))); if (v < bs) { bs = v; b = p; } } if (b) put(b); else C.strip(s.id); } return; }
+  if (who === "上手い") { for (const s of G.SLOTS) { let b = null, bs = -0.05; for (const p of G.PARTS) { if (p.slot !== s.id || !can(p)) continue; const m = p.m || {}, v = gainOf(p.id, cid) - 0.35 * (type === "time" ? 0 : Math.log((m.power || 1) * (m.push || 1) * (m.tough || 1) * (m.weight || 1))); if (v < bs) { bs = v; b = p; } } if (b) put(b); else C.strip(s.id); } return; }
   const wet = /rain/.test(cid) && can(G.part("t7"));      // 雨の日は、ガレージの見立てのとおり雨用のタイヤにする
   const t = wet ? G.part("t7") : G.part(["t1", "t2", "t3"][SOIL[G.courseOf(cid).venue] == null ? 1 : SOIL[G.courseOf(cid).venue]]); if (can(t)) put(t); for (const id of LIKE) { const p = G.part(id); if (!D.parts.includes(id) && can(p)) { put(p); break; } }
 }

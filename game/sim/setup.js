@@ -26,7 +26,9 @@
   };
   // コンピューターが走ったときの1周の秒数（2・3周目の平均）。パーツとコースの相性を見せるのに使う
   //   solo でなければ、レースのように、1周に4か所でぶつかって失速する（立ち上がりのよさが効いてくる）
+  //   直線レースでは、スタートからゴールまでの秒数
   G.lapOf = function (tr, spec, solo) {
+    if (tr.goal) { const c = G.newCar(spec), dt = 1 / 90; G.placeCar(c, tr, G.DRAG.line, 0); c.prog = G.DRAG.line; c.battery = G.DRAG.start; for (let k = 0, t = 0, a = null; t < 90; k++) { tr.now = t; if (k % 3 === 0) { a = G.autoDrive(c, tr, 0.95); a.boost = a.boost && c.battery > (c.boosting ? spec.rescue ? -1 : 0 : 12); } G.stepCar3(c, a, tr, dt); c.ev.length = 0; t += dt; if (c.prog >= tr.goal) return t; } return null; }
     const c = G.newCar(spec), dt = 1 / 90; G.placeCar(c, tr, 2, 0); c.prog = 2; let t = 0, t1 = 0, a = null, hit = 0.13;
     for (let k = 0; t < 260; k++) { tr.now = t; if (k % 3 === 0) { a = G.autoDrive(c, tr, 0.95); a.boost = a.boost && c.battery > (c.boosting ? spec.rescue ? -1 : 6 : 34); } G.stepCar3(c, a, tr, dt); c.ev.length = 0; t += dt; if (!solo && c.prog > hit * tr.len && c.ground) { hit += 0.25; c.vx *= 0.35; c.vz *= 0.35; } if (!t1 && c.prog > tr.len) t1 = t; if (c.prog > tr.len * 3) return (t - t1) / 2; }
     return null;

@@ -7,7 +7,7 @@
     const k = e[0], c = race.cars[e[1]], o = race.cars[e[2]], p2 = this.p2, T = race.t, H = S.kit ? S.kit.hit : 2.2; if (p2 && (c === p2 || o === p2) && c !== me && o !== me) me = p2;
     const mine = c === me || o === me, far = c ? c === me ? 1 : near(c) * 0.45 : 0.3, two = mine ? 1 : far, src = c === me && o && o.x != null ? o : c, pan = src && src !== me && src.x != null ? (src.x - me.x) / 16 : 0, se = (n, v) => S.se(n, v == null ? 1 : v, pan);
     if (k === "car") {
-      const q = e[2], my = c === me; if (q === "takeoff") { if (my && c.speed > 6 && c.vy > 2) se("jump", 0.9); } else if (q === "pad") se("pad", far); else if (q === "drift") { if (my) se("brake"); } else if (q === "driftEnd") { if (my && c.driftLen > 9 && !c.spec.dturbo) se("charge"); }
+      const q = e[2], my = c === me; if (q === "takeoff") { if (my && c.speed > 6 && c.vy > 2) se("jump", 0.9); } else if (q === "pad") se("pad", far); else if (q[0] === "cell") { if (my) se("charge"); } else if (q === "drift") { if (my) se("brake"); } else if (q === "driftEnd") { if (my && c.driftLen > 9 && !c.spec.dturbo) se("charge"); }
       else if (q[0] === "hop") { if (my) se("land", 0.5); } else if (q[0] === "skid") { if (my) se("brake"); } else if (q[0] === "bog") { if (my) se("wall", 0.4); } else if (q[0] === "wheelie") { if (my) se("jump", 0.6); }
       else if (q[0] === "water") { const p = Math.min(1.1, q[1] / 18) * (0.7 + 0.3 * q[2]); if (once(my ? "wat" : "wat2", my ? 0.2 : 0.5, T)) se("plash", my ? p : p * far); }
       else if (q[0] === "dturbo") se("pad", (my ? 0.5 : far * 0.4) + q[1] * 0.4 * far); else if (q === "rescue") { se("charge", my ? 1.2 : far); if (my) se("pad", 0.5); }
@@ -32,7 +32,7 @@
     if (race.t < 0) { const n = Math.ceil(-race.t); if (n !== count && n <= 3 && n > 0) S.se("beep"); count = n; } else count = 9; grind = Math.max(0, grind - dt);
     if (me.dead > 0) { S.engine(null); return; } let nr = null, nd = 14; for (const c of race.cars) if (c !== me && c.dead <= 0) { const d = Math.hypot(c.x - me.x, c.z - me.z); if (d < nd) { nd = d; nr = c; } }
     S.engine({ v: me.speed, thr: me.ctl && me.ctl.thr > 0.1, boost: me.boosting, air: !me.ground, slip: me.drift ? 1 : me.ctl && me.ctl.brk > 0.3 && me.speed > 6 ? 0.5 : 0, grind: Math.min(1, grind / 0.12), surf: me.surf, motor: me.parts && me.parts.motor || "", tyre: me.parts && me.parts.tyre || "", wet: !!race.tr.wet, aq: me.aq || 0, ratio: (me.spec.two ? me.gearN ? 0.82 : 1.3 : 1) * (1 + 0.16 * (me.wind || 0)), near: nr && { v: nr.speed, k: 1 - nd / 14 } });
-    S.rate(!race.ko && race.laps > 1 && me.laps.length === race.laps - 1 && !me.fin ? 1.1 : 1);                                    // 最後の周は曲が速くなる
+    S.rate(race.laps > 1 && me.laps.length === race.laps - 1 && !me.fin ? 1.1 : 1);                                    // 最後の周は曲が速くなる
   }
   // 会場の音：近い物ほど大きく。world.sounds＝[{ k: 種類, x, z, r: 届く距離 }]、world.cues＝いま起きたこと
   function venue(dt, race, me, world) {

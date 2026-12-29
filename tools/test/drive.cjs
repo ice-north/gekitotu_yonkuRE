@@ -1,6 +1,6 @@
 // 走りの試験：node tools/test/drive.cjs （描画なし）
 globalThis.GAME = {}; const G = globalThis.GAME, R = __dirname + "/../../game/";
-for (const f of ["data/courses.js", "sim/track.js", "sim/car.js", "sim/driver.js"]) require(R + f);
+for (const f of ["data/courses.js", "data/straights.js", "sim/track.js", "sim/car.js", "sim/driver.js"]) require(R + f);
 const dt = 1 / 120, tr = new G.Track3(G.COURSES3D[0]); let bad = 0; const ok = (c, m) => { console.log((c ? "OK  " : "NG  ") + m); if (!c) bad++; };
 const mid = { speed: 7, accel: 6, brake: 5, offroad: 6, attack: 6, durability: 6, handling: 6 };
 console.log("コース長", tr.len.toFixed(0), "u  最小半径", (1 / Math.max(...tr.curv.map(Math.abs))).toFixed(1));
