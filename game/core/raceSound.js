@@ -62,5 +62,6 @@
   document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("button")) S.se("ok"); }); let foc = null; document.addEventListener("focusin", (e) => { if (e.target.tagName === "BUTTON" && foc && foc !== e.target && document.body.classList.contains("inmenu")) S.se("cursor"); foc = e.target; });
   const KEY = "gekitotu.raceSound"; let style = "rc"; try { const q = localStorage.getItem(KEY); if (G.RACE_SOUND.includes(q)) style = q; } catch (e) { /* 既定 */ }
   function setStyle(n, keep) { style = n; S.useKit(G.makeRaceKit(n)); if (!keep) try { localStorage.setItem(KEY, n); } catch (e) { /* 覚えられなくても鳴る */ } } setStyle(style, true);
+  setTimeout(() => S.find("town"), 1500);      // 町の曲は、町へ行く前に用意しておく（行ってから探すと、しばらく無音になる）
   G.raceSound = { event, frame, screen, rev, get revving() { return !!rv; }, setStyle, get style() { return style; } };
 })(window.GAME);

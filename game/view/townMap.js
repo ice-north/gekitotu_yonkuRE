@@ -99,9 +99,9 @@
       const l = []; for (let n = best; n >= 0; n = from[n]) l.unshift([OX + ((n / NZ | 0) + 0.5) * CS, OZ + (n % NZ + 0.5) * CS]); if (bd < 0.75) l.push(b); return l.filter((p, i) => !i || i === l.length - 1 || Math.abs((p[0] - l[i - 1][0]) * (l[i + 1][1] - p[1]) - (p[1] - l[i - 1][1]) * (l[i + 1][0] - p[0])) > 1e-6).slice(1);
     }
     // ----- 主人公。自分のマシンを抱えて歩く -----
-    const boy = G.makeBoy(), lean = new T.Group(); let walked = 0; lean.add(boy.g); lean.scale.setScalar(1.5); lean.rotation.x = -0.32; scene.add(lean);      // 上から見下ろすので、大きめにして、少しこちらへ起こす
+    const boy = G.makeBoy(), lean = new T.Group(); let walked = 0; lean.add(boy.g); lean.scale.setScalar(1.17); lean.rotation.x = -0.32; scene.add(lean);      // 上から見下ろすので、大きめにして、少しこちらへ起こす
     let car = null, ck = "", pos = D ? D.start : "home", path = [], done = null, gone = 0, yaw = 0, t = 0, look = new T.Vector3(0, 0, 0), focus = pos, snap = true, zoom = 0.34, goal = 0, zk = 0.7, low = false, drop = 0, wet = false; let push = [0, 0], here = true, hx = 0, hz = 0, still = 9; const tgt = [0, 0]; const at2 = [...N[pos]], own = Object.fromEntries(Object.keys(PL).map(k => [k, N[k]])), life = G.makeTownLife({ scene, N: own, open, linked, onRoad }); let ride = false, foot = [...at2], hist = [], eye = null, all = false, lock = false; const rc = new T.Group(); scene.add(rc); const toy = D && D.toys ? D.toys({ T, scene, unit, mat }) : null;
-    const hand = () => { if (!car) return; car.removeFromParent(); if (ride) { car.scale.setScalar(0.0098); car.rotation.set(0, 0, 0); rc.add(car); rc.position.set(at2[0], 0.07, at2[1]); } else { car.scale.setScalar(0.006); car.rotation.set(0, Math.PI / 2, 0); boy.hold.add(car); } };
+    const hand = () => { if (!car) return; car.removeFromParent(); if (ride) { car.scale.setScalar(0.0082); car.rotation.set(0, 0, 0); rc.add(car); rc.position.set(at2[0], 0.07, at2[1]); } else { car.scale.setScalar(0.006); car.rotation.set(0, Math.PI / 2, 0); boy.hold.add(car); } };
     const g = {
       scene, cam, get pos() { return pos; }, get moving() { return path.length > 0 || hx !== 0 || hz !== 0; }, get auto() { return path.length > 0; }, life, linked, get cam() { return cam; }, get riding() { return ride; }, get wide() { return all; },
       // 抱えているマシンを地面に置いて走らせる（主人公は、あとから追いかける）。もう一度で、拾って歩く

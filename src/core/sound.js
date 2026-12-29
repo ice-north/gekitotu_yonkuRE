@@ -28,7 +28,7 @@
   const log = []; const note = (...a) => { log.push(a.join(" ")); if (log.length > 400) log.shift(); };
 
   // ===== 音を出す装置。ブラウザの決まりで、最初の操作まで鳴らせない =====
-  let C = null, seBus = null, bgBus = null, nbuf = null, live = !!(navigator.userActivation && navigator.userActivation.hasBeenActive);
+  let C = null, seBus = null, bgBus = null, nbuf = null, live = window.name === "gekitotu" || !!(navigator.userActivation && navigator.userActivation.hasBeenActive);      // 入口の中で開いたときは、入口で押してあるので、すぐ鳴らせる
   function ctx() {
     if (C) return C; const A = window.AudioContext || window.webkitAudioContext; if (!A) return null; try { C = new A(); } catch (e) { return null; }
     const lim = C.createDynamicsCompressor(); lim.threshold.value = -10; lim.ratio.value = 8; lim.attack.value = 0.002; lim.release.value = 0.15; lim.connect(C.destination); seBus = C.createGain(); bgBus = C.createGain(); seBus.gain.value = vol("se") * 0.5; seBus.connect(lim); bgBus.connect(lim);
@@ -53,7 +53,8 @@
   function find(name) {
     return found[name] = found[name] || (async () => {
       const f = BGM[name], q = RACE_BGM[name], list = []; if (f) { if (f[0].startsWith("../SE/")) return await hasSE() ? { src: url("SE", f[0].slice(6)), g: f[1] } : null; list.push([f[0], f[1], LOOP_AT]); } if (name === "town") list.push([TOWN, 0.32], [TOWN, 0.32, 0, "BGM_RC/"]); if (q) { list.push([q, 0.32]); if (name !== "mode" && name !== "hub" && name !== "town" && name !== "win" && name !== "goal") list.push(["race", 0.32]); }
-      for (const [n, g, at, d = "BGM/"] of list) for (const x of EXT) { const k = n + "." + x; if (MB ? MB[k] : await try1(d + encodeURIComponent(k))) return { src: MB ? inBlob(k) : d + encodeURIComponent(k), g: MB && MB[k].g || g, at }; } return name === "town" ? packed() : null;
+      const all = list.flatMap(([n, g, at, d = "BGM/"]) => EXT.map(x => ({ g, at, d, k: n + "." + x }))), has = all.map(({ d, k }) => MB ? !!MB[k] : try1(d + encodeURIComponent(k)));      // いっぺんに探して、前にあるものを使う
+      for (const [i, { g, at, d, k }] of all.entries()) if (await has[i]) return { src: MB ? inBlob(k) : d + encodeURIComponent(k), g: MB && MB[k].g || g, at }; return name === "town" ? packed() : null;
     })();
   }
 

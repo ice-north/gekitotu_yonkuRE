@@ -25,7 +25,7 @@
       // 決定：目の前の人に話しかける
       act() { if (ring) { ring.hit = true; return true; } if (open() || !aim || !aim.k || M.auto) return false; if (G.sound) G.sound.se("ok"); H.meet(aim.k); return true; },
       // 画面で押した所にいる人
-      hit(x, y) { let b = "", bd = 34; for (const q of life().folk) { if (G.DRIVERS[q.k].away && !G.DRIVERS[q.k].nat) continue; const V = life().V.set(q.x, 0.9, q.z).project(M.cam), d = Math.hypot((V.x * 0.5 + 0.5) * innerWidth - x, (0.5 - V.y * 0.5) * innerHeight - y); if (d < bd) { bd = d; b = q.k; } } return b; },
+      hit(x, y) { let b = "", bd = 34; for (const q of life().folk) { if (G.DRIVERS[q.k].away && !G.DRIVERS[q.k].nat) continue; const V = life().V.set(q.x, 0.7, q.z).project(M.cam), d = Math.hypot((V.x * 0.5 + 0.5) * innerWidth - x, (0.5 - V.y * 0.5) * innerHeight - y); if (d < bd) { bd = d; b = q.k; } } return b; },
       // その人のとなりまで歩いて、話しかける
       visit(k) { const q = life().hold(k, 8), a = M.at(); if (!q) return; const d = Math.hypot(q.x - a[0], q.z - a[1]); if (d < 1.4) { H.meet(k); return; } goal = k; M.walk([q.x + (a[0] - q.x) / d * 0.95, q.z + (a[1] - q.z) / d * 0.95]); }, stop() { goal = ""; },
       // 話している間：2人が画面のまん中に来るようにし、向かい合わせる
@@ -58,8 +58,8 @@
           if (L.run && prey) { const q = L.run, d = Math.hypot(q.x - a[0], q.z - a[1]), id = T.data.day * 3 + T.data.slot + prey.who; if (d < 6.5 && told !== id) { told = id; H.tell(`${prey.jp}を、つかまえろ！<small>${esc(prey.who)}「${prey.ask}」</small>`); } if (d < 0.95) { q.got = true; const Q = prey, e = T.chaseEnd(Q); if (G.sound) G.sound.se("cash"); H.setTalk({ who: Q.who, i: 0, gift: null, lines: Q.got, up: e.up, ttl: `${Q.jp}をつかまえた！`, nice: `お礼に ${yen(e.money)} をもらった` }); U.face(Q.who); eyeAt = a; H.draw(true); return; } }
         }
         for (const k in tags) tags[k].live = false; if (!ring && !busy) {
-          for (const q of L.folk) { const near = aim && aim.k === q.k, s = mark[q.k]; if (!near && !s) continue; const e = near ? tagEl("a" + q.k, `${s ? `<em class="${s[0]}">${s[1]}</em>` : ""}<b>${esc(q.k)}</b><kbd class="k">Enter</kbd><kbd class="p">A</kbd><u>話す</u>`, "nm", q.k) : tagEl("m" + q.k, s[1], "mk " + s[0]); put(e, q.x, near ? 2.35 : 2.15, q.z, w, h, box); }
-          if (aim && aim.prop && aim.prop.jp) put(tagEl("prop", `<b>${aim.prop.jp}</b><small>${esc(aim.prop.k)}の話で、できた</small>`, "pr"), aim.prop.x, 1.9, aim.prop.z, w, h, box); if (L.run && !L.run.got) put(tagEl("run", "！", "mk wow big"), L.run.x, 1.35, L.run.z, w, h, box);
+          for (const q of L.folk) { const near = aim && aim.k === q.k, s = mark[q.k]; if (!near && !s) continue; const e = near ? tagEl("a" + q.k, `${s ? `<em class="${s[0]}">${s[1]}</em>` : ""}<b>${esc(q.k)}</b><kbd class="k">Enter</kbd><kbd class="p">A</kbd><u>話す</u>`, "nm", q.k) : tagEl("m" + q.k, s[1], "mk " + s[0]); put(e, q.x, near ? 1.88 : 1.72, q.z, w, h, box); }
+          if (aim && aim.prop && aim.prop.jp) put(tagEl("prop", `<b>${aim.prop.jp}</b><small>${esc(aim.prop.k)}の話で、できた</small>`, "pr"), aim.prop.x, 1.9, aim.prop.z, w, h, box); if (L.run && !L.run.got) put(tagEl("run", "！", "mk wow big"), L.run.x, 1.15, L.run.z, w, h, box);
         } for (const k in tags) if (!tags[k].live) { tags[k].remove(); delete tags[k]; }
       },
     };
