@@ -2,10 +2,10 @@
 //   ストーリーの記録は3つまで持てる（at＝いま使っている番号。1つめは、前からある記録の名前のまま）
 //   記録は2つ。ストーリー用（お金をためて集める）と、フリー大会用（全マシン・全部品がそろい、どの大会にも出られる）。mode() で切り替える
 (function (G) {
-  const KEY = "gekitotu_re2_v1", FKEY = "gekitotu_re2_free_v1", N = 6, MAX = 9999999; let D = null, S0 = null, F0 = null, free = false;      // D＝いま使う方の記録 S0＝ストーリー F0＝フリー大会
+  const KEY = "gekitotu_re2_v1", FKEY = "gekitotu_re2_free_v1", NKEY = "gekitotu_re2_net_v1", N = 6, MAX = 9999999; let D = null, S0 = null, F0 = null, N0 = null, free = false, net = false;      // D＝いま使う方の記録 S0＝ストーリー F0＝フリー大会
   G.TEST = true;      // ガレージのテスト用ボタン（お金最大・データリセット）。公開するときは false にする
   const store = () => { try { return localStorage; } catch (e) { return null; } };
-  const SKEY = "gekitotu.slot", SLOTS = 3, tail = (i) => i ? "_d" + (i + 1) : ""; let at = (() => { try { const n = +store().getItem(SKEY); return Number.isInteger(n) && n > 0 && n < SLOTS ? n : 0; } catch (e) { return 0; } })(); const key = () => free ? FKEY : KEY + tail(at);
+  const SKEY = "gekitotu.slot", SLOTS = 3, tail = (i) => i ? "_d" + (i + 1) : ""; let at = (() => { try { const n = +store().getItem(SKEY); return Number.isInteger(n) && n > 0 && n < SLOTS ? n : 0; } catch (e) { return 0; } })(); const key = () => net ? NKEY : free ? FKEY : KEY + tail(at);
   const evId = (l, e) => l + "-" + e, num = (v, a, b, d) => typeof v === "number" && isFinite(v) ? Math.max(a, Math.min(b, v)) : d;
   // 売るのをやめた部品（前の電子装備）：持っていた記録は、買ったときの値段で引き取る
   const GONE = { a4: 1200, a1: 1500, a2: 2600, a3: 3600 }, refund = (l) => Array.isArray(l) ? Object.keys(GONE).reduce((s, k) => s + (l.includes(k) ? GONE[k] : 0), 0) : 0;
@@ -17,26 +17,32 @@
     if (!own.length) return null; const medals = {}, best = {}; G.LEAGUES.forEach((L, l) => L.ev.forEach((_, e) => { const k = evId(l, e), m = q.medals && q.medals[k], b = q.best && q.best[k]; if ([1, 2, 3].includes(m)) medals[k] = m; if (typeof b === "number" && b > 5 && b < 9999) best[k] = b; }));
     const st = q.stat || {}; return { v: 1, money: Math.min(MAX, Math.round(num(q.money, 0, MAX, 0)) + refund(q.parts)), active: Math.round(num(q.active, 0, own.length - 1, 0)), cars: own, parts, medals, best, stat: { races: num(st.races, 0, 1e6, 0), kos: num(st.kos, 0, 1e6, 0), earned: num(st.earned, 0, 1e9, 0) }, champ: !!q.champ, sold: Number.isInteger(q.sold) ? q.sold : -1, lost: (() => { const o = {}; G.LEAGUES.forEach((L, l) => { L.ev.forEach((_, e) => { const k = evId(l, e), v = q.lost && q.lost[k]; if (Number.isInteger(v) && v > 0) o[k] = Math.min(10, v); }); }); return o; })(), sets: [0, 1, 2].map(i => { const s = Array.isArray(q.sets) && q.sets[i]; if (!s || typeof s !== "object") return null; const o = G.newSetup(); for (const k of G.SLOTS) { const p = s.parts && s.parts[k.id]; if (parts.includes(p) && G.part(p).slot === k.id) o.parts[k.id] = p; } for (const t of G.TUNES) o.tune[t.id] = Math.round(num(s.tune && s.tune[t.id], -2, 2, 0)); return o; }) };
   }
-  const read = (s, k) => { try { return clean(JSON.parse(s.getItem(k))); } catch (e) { return null; } }, put = (q) => { D = q; if (free) F0 = q; else S0 = q; return q; };
+  const read = (s, k) => { try { return clean(JSON.parse(s.getItem(k))); } catch (e) { return null; } }, put = (q) => { D = q; if (net) N0 = q; else if (free) F0 = q; else S0 = q; return q; };
   // フリー大会の記録を、全マシン・全部品がそろった形にする。はじめて作るときは、いまのマシンの組み立て・メダル・自己ベストを引き継ぐ
   function stockUp(q) {
     const c = JSON.parse(JSON.stringify(q || S0 || { v: 1, active: 0, cars: [Object.assign({ id: 18, color: "" }, G.newSetup())], medals: {}, best: {} })), on = c.cars[c.active].id;
     const tre = new Set(); for (let i = 0; i < SLOTS; i++) { const z = C.peek(i); if (z && z.parts) for (const p of z.parts) tre.add(p); }
     c.parts = G.PARTS.filter(p => p.lg < 9 || S0 && S0.parts.includes(p.id) || tre.has(p.id)).map(p => p.id);      /* 宝の地図の部品は、ストーリーで見つけた物だけ */ c.cars = G.CARS.map((_, i) => c.cars.find(x => x.id === i) || Object.assign({ id: i, color: "" }, G.newSetup())); c.active = on; if (!q) c.stat = null; return clean(c);
   }
+  // オンライン対戦用：全マシンと、お店の全部品。ストーリーの宝物は入れない（付いていた物も clean で外れる）
+  function netUp(q) {
+    const c = JSON.parse(JSON.stringify(q || { v: 1, money: 0, active: 18, cars: [], medals: {}, best: {} })); if (!Array.isArray(c.cars)) c.cars = []; const on = c.cars[c.active] ? c.cars[c.active].id : 18;
+    c.parts = G.PARTS.filter(p => !p.solo).map(p => p.id); c.cars = G.CARS.map((_, i) => c.cars.find(x => x && x.id === i) || Object.assign({ id: i, color: "" }, G.newSetup())); c.active = on; return clean(c);
+  }
   const all = (d, l) => !!d && G.LEAGUES[l].ev.every((_, e) => d.medals[evId(l, e)] > 0), won = (l) => all(F0, l) || all(S0, l);      // その大会の、全種目でメダルを取ったか
   const C = G.career = {
-    get data() { return D; }, get free() { return free; }, evId, full: (l) => all(D, l),
+    get data() { return D; }, get free() { return free; }, get net() { return net; }, evId, full: (l) => all(D, l),
     // どちらの記録を使うか
-    mode(f) { if (!S0 && !F0) C.load(); free = !!f; if (free) F0 = stockUp(F0); D = free ? F0 : S0; if (free) C.save(); return D; },
-    load() { const s = store(); if (s) { S0 = read(s, KEY + tail(at)); F0 = read(s, FKEY); if (free) F0 = stockUp(F0); D = free ? F0 : S0; } return D; },
+    //   f＝false ストーリー true フリー大会 "net" オンライン対戦
+    mode(f) { if (!S0 && !F0) C.load(); net = f === "net"; free = !!f; if (net) { const s = store(); D = N0 = netUp(N0 || s && read(s, NKEY)); C.save(); return D; } if (free) F0 = stockUp(F0); D = free ? F0 : S0; if (free) C.save(); return D; },
+    load() { const s = store(); if (s) { S0 = read(s, KEY + tail(at)); F0 = read(s, FKEY); if (net) return D = N0; if (free) F0 = stockUp(F0); D = free ? F0 : S0; } return D; },
         save() { const s = store(); try { if (s) s.setItem(key(), JSON.stringify(D)); return true; } catch (e) { return false; } },
     set(q) { return put(clean(q)); },
     // ===== ストーリーの3つの記録 =====
     SLOTS, get slot() { return at; }, tail: () => tail(at), tailOf: tail,
     // のぞくだけ。null＝空き {bad}＝こわれていて読めない
     peek(i) { const s = store(); let t = null; try { t = s && s.getItem(KEY + tail(i)); } catch (e) { /* 読めない環境 */ } if (!t) return i === at && S0 || null; return read(s, KEY + tail(i)) || { bad: true }; },
-    pick(i) { if (!(i >= 0 && i < SLOTS)) return false; free = false; at = i; S0 = D = null; const s = store(); try { if (s) s.setItem(SKEY, String(i)); } catch (e) { /* 覚えられなくても遊べる */ } C.load(); return true; },
+    pick(i) { if (!(i >= 0 && i < SLOTS)) return false; free = net = false; at = i; S0 = D = null; const s = store(); try { if (s) s.setItem(SKEY, String(i)); } catch (e) { /* 覚えられなくても遊べる */ } C.load(); return true; },
     // 1つだけ消す。ほかの番号と、フリー大会の記録には触らない
     drop(i) { const s = store(); try { if (s) s.removeItem(KEY + tail(i)); } catch (e) { return false; } if (i === at) { S0 = null; if (!free) D = null; } return true; },
     fresh(id) { free = false; put({ v: 1, money: 500, active: 0, cars: [Object.assign({ id, color: "" }, G.newSetup())], parts: [], medals: {}, best: {}, stat: { races: 0, kos: 0, earned: 0 }, champ: false, sold: -1, lost: {}, sets: [null, null, null] }); C.save(); return D; },
