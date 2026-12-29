@@ -29,7 +29,7 @@
       // その人のとなりまで歩いて、話しかける
       visit(k) { const q = life().hold(k, 8), a = M.at(); if (!q) return; const d = Math.hypot(q.x - a[0], q.z - a[1]); if (d < 1.4) { H.meet(k); return; } goal = k; M.walk([q.x + (a[0] - q.x) / d * 0.95, q.z + (a[1] - q.z) / d * 0.95]); }, stop() { goal = ""; },
       // 話している間：2人が画面のまん中に来るようにし、向かい合わせる
-      face(k) { street = k; const q = life().hold(k, 99), a = M.at(); if (!q) { eyeAt = a; return; } q.go = null; eyeAt = [(q.x + a[0]) / 2, (q.z + a[1]) / 2 - 0.6]; if (!M.riding) { M.stand(a, Math.atan2(q.x - a[0], q.z - a[1])); M.freeze(true); } },
+      face(k) { street = k; const q = life().hold(k, 99), a = M.at(); if (!q) { eyeAt = a; return; } q.go = null; eyeAt = [(q.x + a[0]) / 2, (q.z + a[1]) / 2 + 1.5]; if (!M.riding) { M.stand(a, Math.atan2(q.x - a[0], q.z - a[1])); M.freeze(true); } },
       // ===== はじき出し =====
       begin(k, vow) {
         const L = life(), q = L.who(k), a = M.at(), c = L.field(q ? [(q.x + a[0]) / 2, (q.z + a[1]) / 2] : a, R0 + 0.35), me = C.car(), X = G.DRIVERS[k], B = G.RIVALS[k], id = B ? B.car : X.car.find(i => i !== me.id) || X.car[0], w = (s) => (s.weight || 1.1) / 1.1, side = (s) => { for (const u of [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.4, -1.4]) { const x = c[0] + s * Math.cos(u) * (R0 + 1), z = c[1] + Math.sin(u) * (R0 + 1); if (M.linked(x, z)) return [x, z]; } return [c[0] + s * (R0 + 0.8), c[1]]; };
