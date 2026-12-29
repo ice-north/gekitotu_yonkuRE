@@ -224,7 +224,7 @@
   function paintTo(scene, cam, vp) {
     const road = cam === camA || cam === camB; if (!road) post.fin.uniforms.boost.value = 0;      // ガレージには、ブーストの色ずれと水滴を持ちこまない
     { const u = post.fin.uniforms, on = lensNow && road; u.wet.value = on ? 1 : 0; if (on) { u.lens.value = lensNow.tex; u.asp.value = cam.aspect; } }
-    post.fin.uniforms.tilt.value = !road ? screen === "town" ? 0.85 : 0 : !job.demo ? RP && RP.kind === "seat" ? 0 : 0.7 : 0.85; post.fin.uniforms.vivid.value = road || screen === "town" ? 1.11 : 1.02;      // 走っているあいだは、先の道が見えるようにぼかしを弱める。ガレージはぼかさない
+    post.fin.uniforms.tilt.value = !road ? screen === "town" ? 0.85 : 0 : !job.demo ? RP && RP.kind === "seat" ? 0 : 0.55 : 0.85; post.fin.uniforms.vivid.value = road || screen === "town" ? 1.11 : 1.02;      // 走っているあいだは、先の道が見えるようにぼかしを弱める。ガレージはぼかさない
     if (vp) { const y = innerHeight - vp[1] - vp[3]; R.setRenderTarget(null); R.setScissorTest(true); R.setViewport(vp[0], y, vp[2], vp[3]); R.setScissor(vp[0], y, vp[2], vp[3]); }
     if (Q.post) { R.toneMapping = T.NoToneMapping; R.outputColorSpace = T.LinearSRGBColorSpace; post.render(scene, cam); } else { R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.05; R.outputColorSpace = T.SRGBColorSpace; R.setRenderTarget(null); R.render(scene, cam); }
   }
@@ -284,7 +284,7 @@
   addEventListener("pointerdown", () => { if (RP && RP.bare) bare(false); });
 
   // ===== 画質 =====
-  const LV = { high: { pr: 2, sh: 2048, grass: 1, post: true, dens: 1 }, mid: { pr: 1.25, sh: 2048, grass: 0.55, post: true, dens: 0.7 }, low: { pr: 0.85, sh: 1024, grass: 0.22, post: false, dens: 0.38 } }; const grass = () => { if (world.blades) world.blades.count = world.blades.userData.full * Q.grass | 0; };
+  const LV = { high: { pr: 2, sh: 2048, grass: 1, post: true, dens: 1, clut: 1 }, mid: { pr: 1.25, sh: 2048, grass: 0.55, post: true, dens: 0.7, clut: 0.7 }, low: { pr: 0.85, sh: 1024, grass: 0.22, post: false, dens: 0.38, clut: 0.35 } }; const grass = () => { if (world.blades) world.blades.count = world.blades.userData.full * Q.grass | 0; if (world.clut) world.clut.count = world.clut.userData.full * Q.clut | 0; };
   function setQuality(n) { lvName = n; Q = LV[n]; fx.dens = Q.dens; R.setPixelRatio(Math.min(devicePixelRatio || 1, Q.pr)); grass(); if (sun.shadow.mapSize.x !== Q.sh) { sun.shadow.mapSize.set(Q.sh, Q.sh); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } size(); }
   const ov = $("ov"), oc = ov.getContext("2d"); let OW = 1, OH = 1;
   function size() { const w = innerWidth, h = innerHeight, k = Math.min(2, devicePixelRatio || 1); R.setSize(w, h, false); const b = new T.Vector2(); R.getDrawingBufferSize(b); const vp = duo ? panes()[0] : [0, 0, w, h], kx = vp[2] / w, ky = vp[3] / h; R.setScissorTest(false); R.setViewport(0, 0, w, h); post.size(Math.round(b.x * kx), Math.round(b.y * ky)); for (const c of [camA, camB]) { c.aspect = vp[2] / vp[3]; c.fov = c.userData.fov = w < h ? duo ? 38 : 52 : duo ? 46 : 35; c.updateProjectionMatrix(); } vpH = b.y * ky; fx.U.px.value = vpH / 2 / Math.tan(cam.fov * Math.PI / 360); ov.width = w * k; ov.height = h * k; oc.setTransform(k, 0, 0, k, 0, 0); OW = w; OH = h; }
