@@ -9,7 +9,7 @@
   function open(m) {
     if (gone) return; gone = true; try { localStorage.setItem("gekitotu.last", m); } catch (e) { /* 保存できなくても進める */ }
     if (!INNER) return leave(m);
-    const f = frame = document.createElement("iframe"); f.name = "gekitotu"; f.title = m === "race" ? "RCレースモード" : "バトルモード リメイク"; f.id = "game"; f.allow = "autoplay *; gamepad *; fullscreen *; clipboard-read *; clipboard-write *"; f.allowFullscreen = true; $("load").hidden = false; if (location.hash !== "#" + m) history.pushState(null, "", "#" + m);
+    const f = frame = document.createElement("iframe"); f.name = "gekitotu"; f.title = m === "race" ? "RCレースモード" : "バトルモード リメイク"; f.id = "game"; f.allow = "autoplay *; gamepad *; fullscreen *; clipboard-read *; clipboard-write *"; f.allowFullscreen = true; { const c = [...document.querySelectorAll("#load .cr")], n = Math.random() * 6 | 0; c.forEach((q, i) => q.style.setProperty("--r", (n + i * (1 + (Math.random() * 5 | 0))) % 6)); }      /* 走る2台は、開くたびに変わる */ $("load").hidden = false; if (location.hash !== "#" + m) history.pushState(null, "", "#" + m);
     if (!B) f.src = FILE[m] + (m === "battle" ? location.search : ""); f.addEventListener("load", () => { clearTimeout(loadT); loadT = setTimeout(ready, 2500); }); document.body.append(f);
     if (B) setTimeout(() => { if (frame !== f) return; const w = f.contentWindow, d = w.document; d.open(); for (const k of ["GK_SE", "GK_BGM", "GK_RC", "GK_BUNDLE"]) if (window[k]) w[k] = window[k]; d.write(B[m]); d.close(); }, 60); else setTimeout(() => { if (frame === f) ready(); }, 12000);
   }
