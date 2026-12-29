@@ -18,7 +18,7 @@
   function back() { if (!frame) return; clearTimeout(loadT); clearTimeout(stopT); frame.remove(); frame = null; gone = false; was = null; $("load").hidden = true; $("fade").className = ""; if (location.hash) history.replaceState(null, "", location.pathname + location.search); window.focus(); show("modes"); requestAnimationFrame(loop); }
   let stopT = 0; addEventListener("message", (e) => {
     if (!frame || e.source !== frame.contentWindow || !e.data) return; const k = e.data.gekitotu, S = window.GAME.sound;
-    if (k === "play") { clearTimeout(stopT); S.bgm("mode"); ready(); } else if (k === "stop") { clearTimeout(stopT); stopT = setTimeout(() => S.bgm(null), 120); } else if (k === "set") S.adopt(e.data.v); else if (k === "modes") back();
+    if (k === "play") { clearTimeout(stopT); S.bgm("mode"); ready(); } else if (k === "stop") { clearTimeout(stopT); stopT = setTimeout(() => S.bgm(null), 120); } else if (k === "set") S.adopt(e.data.v); else if (k === "modes") back(); else if (k === "wake") { S.wake(); $("mute").hidden = true; }
   });
   addEventListener("popstate", () => { if (frame && location.hash !== "#battle" && location.hash !== "#race") back(); });
   // 前からあるリンク（古いモード・オンラインの招待）は、そのままバトル側へ渡す
@@ -41,12 +41,17 @@
   function pick(i) { if (screen === "modes" && i !== sel) snd.se("swish"); sel = i; cards.forEach((c, k) => c.classList.toggle("on", k === i)); $("back").classList.toggle("on", i === 2); (cards[i] || $("back")).focus({ preventScroll: false }); }
   function show(n) { if (n === "modes" && screen !== n) snd.se("jan"); screen = n; snd.bgm("mode"); $("flash").style.opacity = 0; $("bg").style.filter = ""; $("title").hidden = n !== "title"; $("modes").hidden = n !== "modes"; if (n === "modes") { progress(); let l = "battle"; try { l = localStorage.getItem("gekitotu.last") || l; } catch (e) { /* 既定はバトル */ } pick(l === "race" ? 1 : 0); } else { $("title").focus(); play(!seen); seen = true; } }
   function go(m) { if (gone || $("fade").className) return; snd.se("ok"); snd.se("kime"); cards[m === "race" ? 1 : 0].classList.add("go"); $("fade").className = "on"; setTimeout(() => { cards.forEach(c => c.classList.remove("go")); open(m); }, still ? 240 : 760); }
-  function act(k) {
+  // タイトルの前の1画面：ブラウザは、クリックかキーを押すまで音を出させない（コントローラーのボタンは数えない）。ここで押してもらい、タイトルを曲つきで始める
+  let padded = false; function begin() { if (screen !== "gate") return; $("gate").hidden = true; show("title"); }
+  function gate() { screen = "gate"; $("title").hidden = $("modes").hidden = true; $("gate").hidden = false; snd.bgm("mode"); $("gate").focus(); const t0 = performance.now(), w = setInterval(() => { if (screen !== "gate") return clearInterval(w); if (snd.on) { clearInterval(w); begin(); } else if (performance.now() - t0 > 350) $("gate").classList.add("on"); }, 50); }
+  function act(k, byPad) {
+    if (screen === "gate") { if (!byPad || snd.on || padded) { if (byPad && !snd.on) $("mute").hidden = false; begin(); } else if (k === "ok") { padded = true; $("gate").classList.add("on", "pad"); } return; }
     if (screen === "title") { if (k === "ok") show("modes"); return; }
     if (k === "back") return show("title"); if (k === "ok") { if (sel === 2) { snd.se("ok"); show("title"); } else go(sel ? "race" : "battle"); return; }
     if (sel === 2) { if (k === "up") pick(tall() ? 1 : 0); else if (k === "left" || k === "right") pick(k === "right" ? 1 : 0); return; }
     if (tall() ? k === "down" : k === "right") { if (sel === 0) pick(1); else if (tall()) pick(2); } else if (tall() ? k === "up" : k === "left") pick(0); else if (k === "down") pick(2);
   }
+  addEventListener("pointerdown", () => { $("mute").hidden = true; }, true); addEventListener("keydown", () => { $("mute").hidden = true; if (screen === "gate") setTimeout(begin, 60); }, true); $("gate").addEventListener("click", () => begin());
   $("title").addEventListener("click", () => act("ok")); $("back").addEventListener("click", () => { snd.se("ok"); show("title"); }); cards.forEach((c, i) => c.addEventListener("click", () => { pick(i); go(c.dataset.go); }));
   const KEYS = { Enter: "ok", " ": "ok", z: "ok", Z: "ok", Escape: "back", Backspace: "back", x: "back", X: "back", ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" };
   addEventListener("keydown", (e) => { if (gone) return; const k = KEYS[e.key]; if (k) { e.preventDefault(); if (!e.repeat) act(k); } });
@@ -83,12 +88,12 @@
   // ===== パッド。ボタンを押した瞬間だけ拾う。入ってきた時に押されたままのボタンは、一度はなすまで無視する =====
   function pad() {
     let n = {}; try { for (const p of navigator.getGamepads()) if (p) { const b = (i) => p.buttons[i] && p.buttons[i].pressed, x = p.axes[0] || 0, y = p.axes[1] || 0; if (b(0) || b(9)) n.ok = 1; if (b(1)) n.back = 1; if (b(14) || x < -0.6) n.left = 1; if (b(15) || x > 0.6) n.right = 1; if (b(12) || y < -0.6) n.up = 1; if (b(13) || y > 0.6) n.down = 1; } } catch (e) { /* パッドが使えない環境 */ }
-    if (was) for (const k in n) if (!was[k]) act(k); was = n;
+    if (was) for (const k in n) if (!was[k]) act(k, true); was = n;
   }
   function loop(t) { if (gone) return; requestAnimationFrame(loop); const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t; pad(); if (!gone && screen === "title") art(dt); }
   if (direct) { $("title").hidden = true; open(direct); return; }
   snd.find("mode");      // 押したらすぐ鳴らせるように、用意しておく
-  show(location.hash === "#mode" ? "modes" : "title"); if (location.hash) history.replaceState(null, "", location.pathname + location.search.replace(/[?&](old|room)=[^&]*/g, "")); requestAnimationFrame(loop);
+  if (location.hash === "#mode") show("modes"); else gate(); if (location.hash) history.replaceState(null, "", location.pathname + location.search.replace(/[?&](old|room)=[^&]*/g, "")); requestAnimationFrame(loop);
   // 画面を戻るボタンで帰ってきたとき（ページが凍ったまま残っている場合）
   addEventListener("pageshow", (e) => { if (e.persisted) { gone = false; was = null; $("fade").className = ""; progress(); requestAnimationFrame(loop); } });
 })();

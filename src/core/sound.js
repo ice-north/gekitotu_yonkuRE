@@ -35,7 +35,9 @@
     nbuf = C.createBuffer(1, C.sampleRate, C.sampleRate); const d = nbuf.getChannelData(0); let s = 9; for (let i = 0; i < d.length; i++) { s = s * 16807 % 2147483647; d[i] = s / 1073741823.5 - 1; } unpack(); return C;
   }
   function wake() { const c = ctx(); if (c && c.state !== "running" && !document.hidden) c.resume().catch(() => {}); live = true; if (now && now.wait) now.start(); if (over && over.wait) over.start(); }
-  for (const n of ["pointerdown", "keydown", "touchend"]) addEventListener(n, wake, { capture: true, passive: true });
+  for (const n of ["pointerdown", "keydown", "touchend"]) addEventListener(n, () => { wake(); if (SHELL) tell("wake"); }, { capture: true, passive: true });
+  // 自動で音を出すことが許されているブラウザなら、何も押さなくても鳴らし始める（許されていなければ、動きだすのは最初に押したとき）
+  setTimeout(() => { const c = ctx(); if (!c) return; const on = () => { if (C === c && c.state === "running" && !live) wake(); }; c.addEventListener("statechange", on); on(); if (c.state !== "running" && !document.hidden) c.resume().catch(() => {}); }, 0);
 
   // ===== 手元のファイル =====
   // 自分用の1ファイル版（tools/bundle.cjs --se）では、効果音が window.GK_SE に入っている { 名前: base64のmp3 }
@@ -185,7 +187,7 @@
   addEventListener("pagehide", (e) => { if (!e.persisted) close(); else { for (const q of [now, over]) if (q) q.hold(); } }); addEventListener("pageshow", (e) => { if (e.persisted && (over || now)) (over || now).back(); });
 
   G.sound = {
-    shell: SHELL, tell, adopt(q) { if (q) set = { bgm: int(q.bgm, 7), se: int(q.se, 8), mute: q.mute === true }; },
+    shell: SHELL, tell, get on() { return !!C && C.state === "running"; }, adopt(q) { if (q) set = { bgm: int(q.bgm, 7), se: int(q.se, 8), mute: q.mute === true }; },
     close,
     bgm, prep, over: overlay, se, stopSE, engine, amb, duck(k) { duck = k; }, rate(k) { rate = k; }, stop() { bgm(null); engine(null); amb(null); }, get set() { return set; }, log, get now() { return now && !now.dead ? now.name : null; }, playing: () => [now, over, ...old].filter(q => q && !q.dead && !q.held && !q.wait && q.to > 0).map(q => q.name),
     volume(k, v) { set[k] = Math.max(0, Math.min(10, v)); set.mute = false; save(); }, mute() { set.mute = !set.mute; save(); if (G.sound.onmute) G.sound.onmute(set.mute); }, unpack: packed, put(name, h) { if (h) found[name] = Promise.resolve(h); else delete found[name]; }, local: () => Promise.all([find("title").then(q => !!q), hasSE()]), find, FX: Object.keys(FX), FILES: SE, useKit(k) { if (kit) kit.engine(null); kit = k; engineT = 0; }, get kit() { return kit; }, wake,

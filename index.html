@@ -34,10 +34,13 @@ button{font-family:inherit;color:inherit;cursor:pointer}[hidden]{display:none!im
 #news{position:fixed!important;left:0;right:0;bottom:0;height:38px;overflow:hidden;background:#1a0d08 radial-gradient(#3a1c10 1px,#0000 1.5px) 0 0/4px 4px;border-top:4px solid #8c93a5;color:#ffa21f;font-size:18px;font-weight:900;line-height:34px;white-space:nowrap}#news span{display:inline-block;padding-left:100vw;animation:news 26s linear infinite}@keyframes news{to{transform:translateX(-100%)}}
 #load{position:fixed;inset:0;z-index:5;display:grid;place-content:center;justify-items:center;gap:18px;background:#142a7a repeating-conic-gradient(#142a7a 0 25%,#1a3594 0 50%) 0 0/64px 64px;color:#ffe92e;font-size:clamp(22px,3.4vw,38px);font-weight:900;font-style:italic}#load i{width:92px;height:92px;border-radius:50%;border:16px dashed #0b0d18;background:radial-gradient(#ffe92e 0 22%,#e0146f 23% 46%,#fff 47% 58%,#22252f 59%);animation:roll .7s linear infinite}@keyframes roll{to{transform:rotate(1turn)}}
 #game{position:fixed;inset:0;width:100%;height:100%;border:0;background:#0d1014;opacity:0;z-index:4}#game.on{opacity:1;z-index:6}
+/* 音のために、はじめに1回押してもらう画面 */
+#gate{position:fixed;inset:0;width:100%;border:0;background:#0b0c12;color:#fbf8ef;display:grid;place-content:center;justify-items:center;gap:18px;padding:20px;text-align:center}#gate:focus{outline:none}#gate>*{opacity:0}#gate.on>*{opacity:1}#gate b{font-size:clamp(20px,3.4vw,38px);font-weight:900;line-height:1.5}#gate.on b{animation:bl 1.15s steps(1) infinite}#gate span{font-size:clamp(14px,1.7vw,19px);line-height:1.8;color:#c9cede}#gate .p{display:none}#gate.pad .p{display:block}#gate.pad .k{display:none}
+#mute{position:fixed;z-index:9;left:50%;bottom:52px;transform:translateX(-50%);background:#14171cee;color:#fff;border:2px solid #ffd23c;border-radius:8px;padding:8px 16px;font-size:15px;font-weight:700;pointer-events:none;width:max-content;max-width:calc(100vw - 24px)}
 #fade{position:fixed;inset:0;background:#0d1014;opacity:0;pointer-events:none;}#fade.on{animation:fo .74s forwards}@keyframes fo{0%,70%{opacity:0}100%{opacity:1}}
 @media(max-aspect-ratio:1/1){.two{grid-template-columns:1fr;max-width:500px;gap:30px;padding:0 12px}.two .card img{height:clamp(84px,17vh,200px)}#vs{top:50%}.two .card em{right:-14px;top:-18px}:root{--u:1vw;--hw:112;--hx:-13;--hy:9;--rw:84;--rx:16;--ry:-32;--ix:4;--iy:-4;--lw:96;--lx:0;--ly:52;--ay:47%}#bg{background-position:55% center}#push{width:56vw;margin-left:-28vw;bottom:9vh}}
 @media(max-height:470px) and (min-aspect-ratio:1/1){.two .card{flex-direction:row}.two .card img{width:36%;height:auto;min-height:130px;border-bottom:0;border-right:4px solid var(--c)}.two .card strong{font-size:min(19px,2.2vw);white-space:nowrap}.two .card p{margin:4px 0;line-height:1.45;font-size:12.5px}.two .card em{display:none}#modes{gap:10px;padding:8px 20px 38px}#modes h2{font-size:26px}#vs{font-size:36px}#news{height:28px;font-size:14px;line-height:25px}#back{min-height:44px}}
-@media(prefers-reduced-motion:reduce){#push.on{animation:none;opacity:1}#modes:before,#modes h2 i,.two .card,.two .card.on,.two .card.go,.two .card em,#load i{animation:none!important}.two .card.on{box-shadow:0 0 0 7px #ffe92e,16px 16px 0 7px #142a7a}#news span{animation:none;padding-left:16px}}
+@media(prefers-reduced-motion:reduce){#push.on,#gate.on b{animation:none!important;opacity:1}#modes:before,#modes h2 i,.two .card,.two .card.on,.two .card.go,.two .card em,#load i{animation:none!important}.two .card.on{box-shadow:0 0 0 7px #ffe92e,16px 16px 0 7px #142a7a}#news span{animation:none;padding-left:16px}}
 </style>
 </head>
 <body>
@@ -48,6 +51,8 @@ button{font-family:inherit;color:inherit;cursor:pointer}[hidden]{display:none!im
 <button class="card" id="mRace" data-go="race"><img src="assets/title/race.webp" alt=""><div><strong>RCレースモード</strong><p>ラジコンで走って、並んで、押し切る。賞金でマシンを強くして、4つのリーグを勝ち上がれ。</p><small id="pR"></small></div><em aria-hidden="true">めざせ<br>優勝!!</em></button><b id="vs" aria-hidden="true">VS</b>
 </div><button id="back">タイトルへもどる</button><div id="news" aria-hidden="true"><span>★☆★ 激突四駆RE へ ようこそ!! ★☆★　体当たりで決めるか? コースで決めるか? キミのマシンが 待ってるゼ!!　★　左右でえらんで 決定ボタンを押そう!　★　ゲームは 明るい部屋で はなれて あそんでネ!!　★☆★</span></div></main>
 <div id="load" role="status" hidden><i></i>よみこみ中…</div>
+<button id="gate" hidden><b class="k">クリック または キーを押して スタート</b><b class="p">1回だけ クリックするか キーを押してください</b><span class="k">音が出ます</span><span class="p">ブラウザの決まりで、コントローラーのボタンだけでは音を出せません。<br>そのあとは、コントローラーだけで遊べます。<br>（もう一度ボタンを押すと、音なしで進みます）</span></button>
+<div id="mute" role="status" hidden>♪ 1回クリックするか、キーを押すと音が出ます</div>
 <div id="fade"></div>
 <script src="src/core/songs.js"></script>
 <script src="src/core/sound.js"></script>
