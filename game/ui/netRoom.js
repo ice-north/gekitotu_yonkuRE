@@ -2,12 +2,12 @@
 //   対戦用ガレージ（career の mode("net")）には、全マシンと、ストーリーの宝物をのぞく全部品がある
 //   相手から届いた物は信用しない：名前は記号を取り、車・部品・コースは、あるものだけを通す。強すぎる部品（ストーリーの宝物）は G.fairSet で外れる
 (function (G) {
-  const $ = (id) => document.getElementById(id), P = G.play, cfg = P.cfg, O = Object.assign({ name: "", course: "garden1", rev: 0, wx: "", tm: "", cpu: 4 }, cfg.online), keep = () => { cfg.online = O; P.save(); }, cars = G.CARS.length, HUB = ["hub", "settings", "binds"], CPU = [0, 2, 4];
+  const $ = (id) => document.getElementById(id), P = G.play, cfg = P.cfg, O = Object.assign({ name: "", course: "garden1", rev: 0, wx: "", tm: "", fill: 6, lv: 1 }, cfg.online), keep = () => { cfg.online = O; P.save(); }, cars = G.CARS.length, HUB = ["hub", "settings", "binds"], CPU = [0, 2, 4, 6];
   let K = null, role = 0, at = "top", busy = false, hold = false, peer = null, room = null, step = 0, turn = 0, mineOK = null, last = null, wins = [0, 0], msg = "", bad = false, sure = false, away = false, got = false, ping = 0, pingT = 0;
   const clean = (s) => String(s == null ? "" : s).replace(/[<>&"'`\\\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, "").trim().slice(0, 10), has = (o, k) => typeof k === "string" && Object.prototype.hasOwnProperty.call(o, k), int = (v, a, b, d) => Number.isInteger(v) && v >= a && v <= b ? v : d;
   // step＝0 親がレースを選ぶ 1 それぞれ組む turn＝何回めの決定か（前の決定への返事を、取りちがえない） mineOK＝自分が確定した車 last＝前のレースの2人の車
   // ゲームの版：走りの計算とデータが1か所でもちがうと、変わる（SIM_ID は、ファイルの中身から作った番号）
-  const VER = (() => { let h = 11; const s = [G.Race3, ...Object.values(G.Race3.prototype), G.stepCar3, G.tackle, G.aiThink, G.autoDrive, G.racingLine, G.specOf, G.carSpec, G.makeRivals, G.tick2, G.layRace, ...Object.values(G.Track3.prototype)].join("") + JSON.stringify([G.TUNING, G.CARS, G.CAR_SOUL, G.PARTS, G.COURSES3D, G.STRAIGHTS, G.DRAG, G.DRIVERS, G.ITEMS3]); for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return "2-" + G.SIM_ID + "-" + (h >>> 0).toString(36); })();
+  const VER = (() => { let h = 11; const s = [G.Race3, ...Object.values(G.Race3.prototype), G.stepCar3, G.tackle, G.aiThink, G.autoDrive, G.racingLine, G.specOf, G.carSpec, G.makeRivals, G.netRivals, G.tick2, G.layRace, ...Object.values(G.Track3.prototype)].join("") + JSON.stringify([G.TUNING, G.CARS, G.CAR_SOUL, G.PARTS, G.COURSES3D, G.STRAIGHTS, G.DRAG, G.DRIVERS, G.ITEMS3]); for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return "2-" + G.SIM_ID + "-" + (h >>> 0).toString(36); })();
   // ===== 車：自分の分を作る・届いた分を確かめる =====
   function car(q) {
     q = q && typeof q === "object" ? q : {}; const id = int(q.id, 0, cars - 1, 0), S = G.newSetup(), src = q.parts && typeof q.parts === "object" ? q.parts : {}; for (const s of G.SLOTS) if (typeof src[s.id] === "string" && has(src, s.id)) S.parts[s.id] = src[s.id];
@@ -20,7 +20,7 @@
   // ===== つなぐ =====
   function link() {
     K = G.netLink({
-      open() { say("つながりました"); at = "room"; wins = [0, 0]; away = got = peer = last = mineOK = null; step = turn = 0; room = role ? null : { course: own(), cpu: O.cpu }; send({ t: "hi", v: VER, name: O.name }); tellRoom(); G.sound.se("lap"); draw(true); },
+      open() { say("つながりました"); at = "room"; wins = [0, 0]; away = got = peer = last = mineOK = null; step = turn = 0; room = role ? null : { course: own(), cpu: O.fill, lv: O.lv }; send({ t: "hi", v: VER, name: O.name }); tellRoom(); G.sound.se("lap"); draw(true); },
       down(why) { const was = at; K = null; lost(); at = "top"; peer = null; say(was === "room" ? "相手との通信が切れました" : "つながりませんでした。コードを作り直して、もう一度ためしてください。会社や学校、一部のスマホ回線では、つながらないことがあります", true); home(); },
       msg: take, data: (b) => { if (P.net && !hold) P.net.take(b); else if (P.tail) P.tail.take(b); },
     });
@@ -33,22 +33,22 @@
   // ===== 組む =====
   const SET = { get course() { return room.course; }, get ready() { return !!mineOK; }, bar, set(on) { if (step !== 1 || !peer) return; mineOK = on ? mineCar() : null; send({ t: "ready", on, n: turn, car: mineOK }); meet(); } };
   const stat = () => peer.away ? "ほかの画面にいます" : peer.ok ? "確定！" : "組んでいます";
-  function bar() { if (!room || !peer) return; const d = G.courseOf(room.course); $("nbar").innerHTML = `<p>${d.name}${room.cpu ? `　CPU ${room.cpu}台` : "　2人だけ"}</p><span class="${mineOK ? "ok" : ""}"><b>あなた</b><i>：${mineOK ? "確定！" : "組んでいます"}</i></span><span class="${peer.ok ? "ok" : ""}"><b>${peer.name}</b><i>：${stat()}</i></span>`; }
+  function bar() { if (!room || !peer) return; const d = G.courseOf(room.course); $("nbar").innerHTML = `<p>${d.name}${room.cpu ? `　${room.cpu + 2}台で勝負（CPU ${room.cpu}台・${G.NET_LV[room.lv]}）` : "　2人だけ"}</p><span class="${mineOK ? "ok" : ""}"><b>あなた</b><i>：${mineOK ? "確定！" : "組んでいます"}</i></span><span class="${peer.ok ? "ok" : ""}"><b>${peer.name}</b><i>：${stat()}</i></span>`; }
   const build = () => { G.hub.online(SET); };
   // 親がレースを決めた（1）、選び直す（0）
   function turnTo(s, n) { step = s; turn = n; mineOK = null; if (peer) peer.ok = null; if (s) { if (P.screen() === "net") build(); } else home(); }
   // 2人とも確定したら、親が合図を出す。1コマ待つのは、確定のボタンの処理を終えてから始めるため
-  function meet() { if (role || step !== 1 || !peer || !peer.ok || !mineOK) return; const n = turn; setTimeout(() => { if (step !== 1 || turn !== n || !K || !peer || !peer.ok || !mineOK) return; const q = { n, course: room.course, cpu: room.cpu, seed: 1 + Math.floor(Math.random() * 1e9), a: mineOK, b: peer.ok }; send({ t: "go", q }); go(q); }, 0); }
+  function meet() { if (role || step !== 1 || !peer || !peer.ok || !mineOK) return; const n = turn; setTimeout(() => { if (step !== 1 || turn !== n || !K || !peer || !peer.ok || !mineOK) return; const q = { n, course: room.course, cpu: room.cpu, lv: room.lv, seed: 1 + Math.floor(Math.random() * 1e9), a: mineOK, b: peer.ok }; send({ t: "go", q }); go(q); }, 0); }
   addEventListener("pagehide", () => { if (K) { K.msg({ t: "bye" }); K.close(); } });
   function take(m) {
     if (m.t === "hi") { if (m.v !== VER) { const k = K; off(); k.msg({ t: "ver" }); say("ゲームの版がちがうので、対戦できません。2人とも、同じファイルを開いてください", true); return draw(true); } peer = { name: clean(m.name) || "あいて", ok: null, away: false }; }
     else if (m.t === "ver") { off(); say("ゲームの版がちがうので、対戦できません。2人とも、同じファイルを開いてください", true); return draw(true); }
     else if (m.t === "bye") { const k = K; K = null; if (k) k.close(); lost(); at = "top"; peer = null; say("相手が部屋を出ました", true); return home(); }
     else if (!peer) return;
-    else if (m.t === "room" && role && m.q) { const s = m.q.step === 1 ? 1 : 0, n = int(m.q.n, 0, 1e9, 0); room = { course: course(m.q.course), cpu: CPU.includes(m.q.cpu) ? m.q.cpu : 4 }; if (s !== step || n !== turn) turnTo(s, n); }
+    else if (m.t === "room" && role && m.q) { const s = m.q.step === 1 ? 1 : 0, n = int(m.q.n, 0, 1e9, 0); room = { course: course(m.q.course), cpu: CPU.includes(m.q.cpu) ? m.q.cpu : 6, lv: int(m.q.lv, 0, 2, 1) }; if (s !== step || n !== turn) turnTo(s, n); }
     else if (m.t === "ready") { if (step !== 1 || m.n !== turn) return; peer.ok = m.on && m.car ? car(m.car) : null; meet(); } else if (m.t === "away") { peer.away = !!m.on; if (m.on) peer.ok = null; }
     // 始まりの合図。取り消しと行きちがいになっても、親が送ってきた「確定した車」で走る
-    else if (m.t === "go" && role && m.q && step === 1 && m.q.n === turn) { const q = m.q; go({ course: course(q.course), cpu: CPU.includes(q.cpu) ? q.cpu : 4, seed: int(q.seed, 1, 2e9, 1), a: car(q.a), b: car(q.b) }); send({ t: "set" }); return; }
+    else if (m.t === "go" && role && m.q && step === 1 && m.q.n === turn) { const q = m.q; go({ course: course(q.course), cpu: CPU.includes(q.cpu) ? q.cpu : 6, lv: int(q.lv, 0, 2, 1), seed: int(q.seed, 1, 2e9, 1), a: car(q.a), b: car(q.b) }); send({ t: "set" }); return; }
     else if (m.t === "set" && !role && hold) { hold = false; send({ t: "run" }); return; } else if (m.t === "run" && role) { hold = false; return; }
     else if (m.t === "need" && !role) { if (P.net) send({ t: "full", q: P.net.full() }); return; } else if (m.t === "full" && role) { if (P.net && !hold) try { P.net.fix(m.q); } catch (e) { P.net.left(); } return; }
     else if (m.t === "quit") { lost(); peer.away = false; return; } else if (m.t === "ping") return send({ t: "pong", n: m.n }); else if (m.t === "pong") { ping = Math.round(performance.now() - pingT); $("n_vs").textContent = `対（往復 ${ping} ミリ秒）`; return; }
@@ -57,7 +57,7 @@
   // ===== レース =====
   function go(q) {
     hold = true; G.hub.net = null; step = 0; mineOK = null; peer.ok = null; last = role ? [q.b, q.a] : [q.a, q.b]; const names = [role ? peer.name : "あなた", role ? "あなた" : peer.name], a = entry(q.a, names[0]), b = entry(q.b, names[1]); if (a.id === b.id && (a.color || "") === (b.color || "")) b.color = b.color === "#1f3d9a" ? "#c30f18" : "#1f3d9a";
-    P.run({ type: "race", course: q.course, laps: 3, seed: q.seed, rivals: q.cpu ? G.makeRivals(q.cpu, 1, q.seed, a.id, (c) => c !== b.id) : [], me: a, p2: b, net: { role, send: (x) => { if (K) K.data(x); }, ask: () => send({ t: "need" }) } });
+    P.run({ type: "race", course: q.course, laps: 3, seed: q.seed, rivals: G.netRivals(new G.Track3(G.courseOf(q.course)), q.cpu, q.lv, q.seed, a.id, b.id), me: a, p2: b, net: { role, send: (x) => { if (K) K.data(x); }, ask: () => send({ t: "need" }) } });
   }
   // ===== 画面 =====
   const pick = (id, l, v) => { $(id).innerHTML = l.map(([k, t]) => `<button data-v="${k}" class="${String(k) === String(v) ? "on" : ""}" ${role || step ? "disabled" : ""}>${t}</button>`).join(""); };
@@ -73,12 +73,12 @@
     if (at === "room") {
       const me = role ? step ? "" : "待っています" : step ? "" : "レースを選んでいます"; $("n_vs").textContent = ping ? `対（往復 ${ping} ミリ秒）` : "対"; who($("n_a"), O.name || "あなた", mineOK ? "確定！" : me || "組んでいます", wins[0], last && last[0]); if (peer) who($("n_b"), peer.name, peer.away ? "ほかの画面にいます" : step ? stat() : role ? "レースを選んでいます" : "待っています", wins[1], last && last[1]); else $("n_b").textContent = "…";
       const G0 = $("n_go"); G0.textContent = step ? "セッティングへ" : role ? "親がレースを選んでいます" : "このレースに決める"; G0.disabled = !peer || !room || !step && !!role; $("n_re").hidden = !!role || !step; $("n_bye").textContent = sure ? "本当に出る" : "部屋を出る"; [0, 1].forEach(i => { $("n_s" + i).className = step === i ? "on" : ""; });
-      const q = room, d = q ? G.courseOf(q.course) : null, C = role && q ? { rev: /_r(~|$)/.test(q.course) ? 1 : 0, wx: d.wx || "", tm: d.tm || "" } : O; $("n_k").textContent = d ? d.name : "…"; $("n_kp").disabled = $("n_kn").disabled = !!role || !!step; pick("n_rev", [[0, "順走"], [1, "逆走"]], +C.rev); pick("n_wx", P.opt.wx, C.wx); pick("n_tm", P.opt.tm, C.tm); pick("n_cpu", [[0, "なし"], [2, "2台"], [4, "4台"]], q ? q.cpu : 4);
-      $("n_tip").textContent = step ? "2人とも確定すると、すぐに始まります。" : (role ? "コースとCPUの車は、部屋の親が決めます。決まると、セッティングの画面に移ります。" : "決めると、2人ともセッティングの画面に移ります。") + "全26台と、お店の全部品を使えます。ストーリーの宝物は使えません。";
+      const q = room, d = q ? G.courseOf(q.course) : null, C = role && q ? { rev: /_r(~|$)/.test(q.course) ? 1 : 0, wx: d.wx || "", tm: d.tm || "" } : O; $("n_k").textContent = d ? d.name : "…"; $("n_kp").disabled = $("n_kn").disabled = !!role || !!step; pick("n_rev", [[0, "順走"], [1, "逆走"]], +C.rev); pick("n_wx", P.opt.wx, C.wx); pick("n_tm", P.opt.tm, C.tm); pick("n_cpu", CPU.slice().reverse().map(n => [n, n ? n + 2 + "台" : "2人だけ"]), q ? q.cpu : 6); pick("n_lv", G.NET_LV.map((t, i) => [i, t]), q ? q.lv : 1); if (q && !q.cpu) for (const b of $("n_lv").children) b.disabled = true;
+      $("n_tip").textContent = step ? "2人とも確定すると、すぐに始まります。" : (role ? "コースと台数は、部屋の親が決めます。決まると、セッティングの画面に移ります。" : "決めると、2人ともセッティングの画面に移ります。") + "全26台と、お店の全部品を使えます。ストーリーの宝物は使えません。";
     }
     const root = $("net"), again = !first && (fid && root.contains($(fid)) && $(fid) || fv != null && fp && [...$(fp).children].find(b => b.dataset.v === fv)); const t = again && !again.disabled ? again : first ? root.querySelector(`#n_${at} [data-first]:not([disabled])`) || root.querySelector(`#n_${at} button:not([disabled])`) : null; if (t && t !== document.activeElement) t.focus({ preventScroll: true });
   }
-  const changed = () => { sure = false; keep(); if (!role && !step) { room = { course: own(), cpu: O.cpu }; tellRoom(); } draw(); };
+  const changed = () => { sure = false; keep(); if (!role && !step) { room = { course: own(), cpu: O.fill, lv: O.lv }; tellRoom(); } draw(); };
   async function copy(id, b) { const e = $(id); try { await navigator.clipboard.writeText(e.value); } catch (x) { e.focus(); e.select(); try { document.execCommand("copy"); } catch (y) { /* 手で写してもらう */ } } b.textContent = "コピーしました"; setTimeout(() => { b.textContent = "コピーする"; }, 1800); }
   const trying = async (f) => { if (busy) return; busy = true; draw(); try { await f(); } catch (e) { const k = K; K = null; if (k) k.close(); at = "top"; say("このブラウザでは、接続の準備ができませんでした。Chrome か Edge の新しい版でためしてください", true); } busy = false; draw(); };
   const named = () => { O.name = clean($("n_name").value) || "プレイヤー"; keep(); };
@@ -90,8 +90,8 @@
   $("n_back").onclick = () => P.show("home"); $("n_bye").onclick = () => { if (!sure) { sure = true; return draw(); } sure = false; off("部屋を出ました"); draw(true); };
   $("n_re").onclick = () => { if (role || !step) return; sure = false; turnTo(0, turn + 1); tellRoom(); };
   const all = G.COURSES3D.concat(G.STRAIGHTS), base = () => Math.max(0, all.findIndex(c => c.id === O.course)), turnC = (d) => { O.course = all[(base() + d + all.length) % all.length].id; changed(); }; $("n_kp").onclick = () => turnC(-1); $("n_kn").onclick = () => turnC(1);
-  for (const [id, k, num] of [["n_rev", "rev", 1], ["n_wx", "wx"], ["n_tm", "tm"], ["n_cpu", "cpu", 1]]) $(id).onclick = (e) => { const b = e.target.closest("button"); if (b && !b.disabled) { O[k] = num ? +b.dataset.v : b.dataset.v; changed(); } };
-  $("n_go").onclick = () => { sure = false; if (!peer || !room) return; if (step) return build(); if (role) return; room = { course: own(), cpu: O.cpu }; step = 1; turn++; tellRoom(); turnTo(1, turn); };
+  for (const [id, k, num] of [["n_rev", "rev", 1], ["n_wx", "wx"], ["n_tm", "tm"], ["n_cpu", "fill", 1], ["n_lv", "lv", 1]]) $(id).onclick = (e) => { const b = e.target.closest("button"); if (b && !b.disabled) { O[k] = num ? +b.dataset.v : b.dataset.v; changed(); } };
+  $("n_go").onclick = () => { sure = false; if (!peer || !room) return; if (step) return build(); if (role) return; room = { course: own(), cpu: O.fill, lv: O.lv }; step = 1; turn++; tellRoom(); turnTo(1, turn); };
   // 文字を打っているあいだは、ゲームの操作へ渡さない
   for (const e of $("net").querySelectorAll("input,textarea")) for (const n of ["keydown", "keyup"]) e.addEventListener(n, (ev) => { if (ev.key === "Escape") { if (n === "keydown") e.blur(); return ev.stopPropagation(); } if (n === "keydown" && ev.key === "Tab") return; ev.stopPropagation(); if (n === "keydown" && ev.key === "Enter" && !ev.isComposing) { ev.preventDefault(); const b = { n_name: "n_make", n_in: "n_rep", n_ans: "n_con" }[e.id]; if (b) $(b).focus(); } });
   setInterval(() => { if (K && at === "room" && P.screen() === "net") { pingT = performance.now(); send({ t: "ping", n: 1 }); } }, 2000);

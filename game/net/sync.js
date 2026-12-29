@@ -20,6 +20,7 @@
     R.cars.forEach((c, i) => { const q = o.cars[i]; for (const k in c) if (!FIX.has(k) && !(k in q)) delete c[k]; for (const k in q) if (!FIX.has(k) && k !== "__proto__") c[k] = dec(q[k]); c.ev.length = 0; });
     R.order = o.order.map(i => R.cars[i]); R.props.forEach((p, i) => { p.t = o.props[i]; }); R.crates.forEach((p, i) => { p.t = o.crates[i]; });
     for (const n of ["traps", "shots"]) { const old = new Map(R[n].map(q => [q.n, q])); R[n] = o[n].map(q => fill(old.get(q.n) || {}, q)); }
+    for (const k of Object.keys(R)) if (!RFIX.has(k) && typeof R[k] !== "function" && !(k in o)) delete R[k];      // 予想だけで付いた印（全車ゴールなど）を残さない
     for (const k in o) if (!RFIX.has(k) && k !== "__proto__") R[k] = dec(o[k]); return R;
   }
   // 状態の目じるし：1/1000まで同じなら、同じ数になる

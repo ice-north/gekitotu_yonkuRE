@@ -200,10 +200,11 @@ table{width:100%;border-collapse:collapse;margin:14px 0 4px;font-variant-numeric
     <div class="act"><button id="n_go" data-first></button><button id="n_re">レースを選び直す</button><button id="n_bye">部屋を出る</button></div>
     <div class="rows">
       <div class="row"><span>コース</span><div class="seg pickcar"><button id="n_kp" aria-label="前のコース">◀</button><b id="n_k"></b><button id="n_kn" aria-label="次のコース">▶</button></div></div>
+      <div class="row"><span>走る台数</span><div class="seg" id="n_cpu"></div></div>
+      <div class="row"><span>CPUの強さ</span><div class="seg" id="n_lv"></div></div>
       <div class="row"><span>走る向き</span><div class="seg" id="n_rev"></div></div>
       <div class="row"><span>天気</span><div class="seg" id="n_wx"></div></div>
       <div class="row"><span>時間</span><div class="seg" id="n_tm"></div></div>
-      <div class="row"><span>CPUの車</span><div class="seg" id="n_cpu"></div></div>
     </div>
     <p class="tip2" id="n_tip"></p>
   </div>
@@ -240,7 +241,7 @@ table{width:100%;border-collapse:collapse;margin:14px 0 4px;font-variant-numeric
 <script src="game/data/courses.js"></script><script src="game/data/straights.js"></script><script src="game/data/careerData.js"></script><script src="game/data/drivers.js"></script><script src="game/data/townData.js"></script><script src="game/data/townEvents.js"></script><script src="game/data/townPlay.js"></script><script src="game/data/townSwap.js"></script><script src="game/data/townTalk.js"></script><script src="game/data/townMore.js"></script><script src="game/data/portData.js"></script><script src="game/data/natData.js"></script>
 <script src="game/view/carMesh.js"></script><script src="game/view/carDecal.js"></script>
 <script src="game/data/carModels.js"></script><script src="game/data/carModels2.js"></script><script src="game/data/carModels3.js"></script>
-<script src="game/sim/track.js"></script><script src="game/sim/car.js"></script><script src="game/sim/setup.js"></script><script src="game/sim/driver.js"></script><script src="game/sim/race.js"></script><script src="game/sim/job.js"></script><script src="game/sim/ring.js"></script>
+<script src="game/sim/track.js"></script><script src="game/sim/car.js"></script><script src="game/sim/setup.js"></script><script src="game/sim/driver.js"></script><script src="game/sim/race.js"></script><script src="game/sim/netRivals.js"></script><script src="game/sim/job.js"></script><script src="game/sim/ring.js"></script>
 <script src="src/core/songs.js"></script><script src="src/core/sound.js"></script><script src="game/core/raceKit.js"></script><script src="game/data/townSong.js"></script><script async src="game/data/songs/thunderbolt.js"></script><script async src="game/data/songs/musou.js"></script><script async src="game/data/songs/scene_hub.js"></script><script async src="game/data/songs/scene_result.js"></script><script async src="game/data/songs/deckrail.js"></script><script async src="game/data/songs/dontstop.js"></script><script async src="game/data/songs/core.js"></script><script async src="game/data/songs/graviton.js"></script><script async src="game/data/songs/flamenco.js"></script><script src="game/core/raceMusic.js"></script><script src="game/core/raceSound.js"></script>
 <script src="game/core/keymap.js"></script><script src="game/core/input.js"></script>
 <script src="game/view/post.js"></script><script src="game/view/world.js"></script><script src="game/view/sky.js"></script><script src="game/view/venues/garden.js"></script><script src="game/view/venues/gym.js"></script><script src="game/view/venues/base.js"></script><script src="game/view/venues/pier.js"></script><script src="game/view/venues/arcade.js"></script><script src="game/view/venues/park.js"></script><script src="game/view/venues/grand.js"></script><script src="game/view/venues/beach.js"></script><script src="game/view/venues/snow.js"></script><script src="game/view/venues/room.js"></script><script src="game/view/venues/site.js"></script><script src="game/view/venues/roof.js"></script><script src="game/view/venues/festival.js"></script><script src="game/view/venues/mountain.js"></script><script src="game/view/venues/stadium.js"></script><script src="game/view/effects.js"></script><script src="game/view/partMesh.js"></script><script src="game/view/carView.js"></script><script src="game/view/raceView.js"></script>
