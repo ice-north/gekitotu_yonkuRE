@@ -224,7 +224,7 @@
   function paintTo(scene, cam, vp) {
     const road = cam === camA || cam === camB; if (!road) post.fin.uniforms.boost.value = 0;      // ガレージには、ブーストの色ずれと水滴を持ちこまない
     { const u = post.fin.uniforms, on = lensNow && road; u.wet.value = on ? 1 : 0; if (on) { u.lens.value = lensNow.tex; u.asp.value = cam.aspect; } }
-    post.fin.uniforms.tilt.value = !road ? screen === "town" ? 0.32 : 0 : !job.demo ? RP && RP.kind === "seat" ? 0 : 0.28 : 0.6;      // 走っているあいだは、先の道が見えるようにぼかしを弱める。ガレージはぼかさない
+    post.fin.uniforms.tilt.value = !road ? screen === "town" ? 0.85 : 0 : !job.demo ? RP && RP.kind === "seat" ? 0 : 0.7 : 0.85; post.fin.uniforms.vivid.value = road || screen === "town" ? 1.11 : 1.02;      // 走っているあいだは、先の道が見えるようにぼかしを弱める。ガレージはぼかさない
     if (vp) { const y = innerHeight - vp[1] - vp[3]; R.setRenderTarget(null); R.setScissorTest(true); R.setViewport(vp[0], y, vp[2], vp[3]); R.setScissor(vp[0], y, vp[2], vp[3]); }
     if (Q.post) { R.toneMapping = T.NoToneMapping; R.outputColorSpace = T.LinearSRGBColorSpace; post.render(scene, cam); } else { R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.05; R.outputColorSpace = T.SRGBColorSpace; R.setRenderTarget(null); R.render(scene, cam); }
   }
