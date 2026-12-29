@@ -16,7 +16,7 @@
   G.PORT_RAIL = { fare: 200, prize: 2.5, job: 2.2, /* 賞金と仕事のお礼は、町の何倍か。移動で時間が1つ減り、電車賃もかかるので、それを引いても町より稼げる額に */ friend: "gen", lv: 2, say: "港町へ行ったことはあるか？ わしが船に乗っていた町じゃ。ほれ、駅の切符をやろう。あそこの子は、強いぞ" };
   // 港町の店「いかり屋」だけで売る部品。クセの強い品がそろう。ここにない部品（定番の品）とマシンは、町の「ゲキトツ堂」で売る
   //   切符をもらってすぐでも買えるように、はじめから並ぶ品（lg 0）を6種類に入れてある
-  G.PORT_GOODS = new Set("m5 m6 m7 b5 b6 b7 t5 t8 s5 s6 s7 d3 d6 p5 p6 p7 g5 g6 g7 w3 w6 l2 l4 e2 e3 e6 e8 e9".split(" "));
+  G.PORT_GOODS = new Set("m5 m6 m7 b5 b6 b7 t5 t6 t8 s5 s6 s7 d3 d6 p5 p6 p7 g5 g6 g7 w1 w3 l2 l4 e2 e3 e6 e8 e9".split(" "));
   Object.assign(G.TOWN_DUST, { dock: ["さび", "#a4552e", "#d88a4a"], arcade: ["紙くず", "#f4f1e6", "#e0c070"], park: ["枯れ草", "#a89a4c", "#c9b868"] });
   const V = {
     // ----- 港の子どもたち -----

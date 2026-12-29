@@ -12,7 +12,7 @@
     if (st) {
       for (const s of G.SLOTS) { const p = G.part(st.parts[s.id]); if (!p) continue; mul(p.m || {}); S.rough += p.rough || 0; if (p.su) for (const n in p.su) S[n] += p.su[n]; if (p.ty) S.tyre = p.ty; if (p.wet) S.wet = p.wet; if (p.x) Object.assign(S, p.x); const f = p.f || {}; for (const n in f) if (s.id === "tyre") F[n] = f[n]; else F[n] += f[n]; }
       const t = st.tune || {}, g = t.gear || 0, s = t.susp || 0, b = t.bal || 0, w = t.mass || 0, a = t.amp || 0;
-      mul({ vmax: 1 + 0.011 * g, acc: (1 - 0.034 * g) * (1 - 0.022 * w), grip: (1 + 0.012 * s) * (1 - 0.012 * b), drift: 1 + 0.02 * b, charge: 1 + 0.05 * b, weight: 1 + 0.035 * w, bst: 1 + 0.09 * a, use: 1 + 0.09 * a }); S.rough -= 0.045 * s; S.soak -= 0.1 * s; S.flat += 0.008 * s;
+      mul({ vmax: 1 + 0.0065 * g, acc: (1 - 0.055 * g) * (1 - 0.022 * w), grip: (1 + 0.012 * s) * (1 - 0.012 * b), drift: 1 + 0.02 * b, charge: 1 + 0.05 * b, weight: 1 + 0.035 * w, bst: 1 + 0.09 * a, use: 1 + 0.09 * a }); S.rough -= 0.045 * s; S.soak -= 0.1 * s; S.flat += 0.008 * s;
       F.hd += 0.24 * s; F.sl += 0.1 * b; F.ic += 0.1 * b; F.wh += 0.12 * b - 0.14 * w; F.sk += 0.06 * w;
     }
     // 重い車ほど硬いサスが要る。硬すぎればはね、柔らかすぎれば底を打ってはねる

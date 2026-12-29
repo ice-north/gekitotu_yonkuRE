@@ -69,7 +69,8 @@
   // 差のつき方をほんの少しだけならす（最高速で±2.5%まで）
   P.rubber = function () { const h = this.cars.filter(c => c.human && !c.fin), ref = h.length ? h.reduce((s, c) => s + c.prog, 0) / h.length : this.order[2] ? this.order[2].prog : 0; const k = 0.025; for (const c of this.cars) c.rubber = c.ai ? cl(1 + (ref - c.prog) * (this.tr.goal ? 0.0016 : 0.0006), 1 - k, 1 + k) : 1; if (this.tr.goal) for (const c of this.cars) c.rubber *= c.even; };
   P.respawn = function (c, stuck) {
-    const s = c.loc.s, p = c.prog, b = c.battery; G.placeCar(c, this.tr, s, this.tr.isles.length && this.tr.isleAt(s, 6) ? this.tr.lerpAt(G.racingLine(this.tr, c.route).lat, s) : cl(this.tr.lerpAt(G.racingLine(this.tr).lat, s), -2.5, 2.5)); c.prog = p; c.battery = Math.max(b, 25); c.vx = Math.sin(c.yaw) * 7; c.vz = Math.cos(c.yaw) * 7; c.speed = 7;
+    const s = c.loc.s, p = c.prog, b = c.battery, il = this.tr.isles.length ? this.tr.isleAt(s, 6) : null; if (il && !c.ai) c.route = Math.sign(c.loc.lat - il.c) === (il.f.short || 1) ? 1 : 0;      /* 人の車は、島の、いまいる側へもどす */
+    G.placeCar(c, this.tr, s, il ? this.tr.lerpAt(G.racingLine(this.tr, c.route).lat, s) : cl(this.tr.lerpAt(G.racingLine(this.tr).lat, s), -2.5, 2.5)); c.prog = p; c.battery = Math.max(b, 25); c.vx = Math.sin(c.yaw) * 7; c.vz = Math.cos(c.yaw) * 7; c.speed = 7;
     if (c.cl) this.endClash(c.cl, "lost", 1);
     if (!stuck) { c.hp = 100; c.scar = 0; } c.dead = 0; c.inv = 1.8; for (const k of ["shove", "spinT", "jam", "flat", "tackT", "free"]) c[k] = 0; if (c.spec.cata) c.free = 1.2; send(this, "respawn", c.id);
   };
