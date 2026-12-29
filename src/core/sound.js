@@ -16,7 +16,7 @@
   };
   G.battleSong = (stage) => ["st1", "st2", "st3", "st4", "st2", "st3", "st4"][stage] || "st1";
   // レースの曲：ここの名前で BGM/ に置く。会場の曲が無ければ race（全会場で共通）、それも無ければオリジナルの曲
-  const RACE_BGM = { mode: "mode", hub: "race_menu", town: "town", garden: "garden", gym: "gym", beach: "beach", snow: "snow", room: "room", site: "site", roof: "roof", festival: "festival", mountain: "mountain", stadium: "stadium", win: "win", goal: "goal" };
+  const RACE_BGM = { mode: "mode", result: "result", hub: "race_menu", town: "town", garden: "garden", gym: "gym", beach: "beach", snow: "snow", room: "room", site: "site", roof: "roof", festival: "festival", mountain: "mountain", stadium: "stadium", win: "win", goal: "goal" };
   // 町の曲：この名前の曲があれば使う（拡張子は問わない）。置き場所は BGM/ でも BGM_RC/ でもよい。無ければ BGM/town、それも無ければゲームに入っている曲、最後にオリジナルの曲
   const TOWN = G.TOWN_BGM = "A_Small_Town,_A_Great_Journey";
   const LOOP_AT = 168, CROSS = 2.5;                 // 手元の曲は3分で小さくなって終わるので、その前に頭と重ねてつなぐ
@@ -50,11 +50,15 @@
   const inBlob = (n) => blobs[n] = blobs[n] || (() => { const b = atob(MB[n].d), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return URL.createObjectURL(new Blob([u], { type: { mp3: "audio/mpeg", m4a: "audio/mp4", ogg: "audio/ogg", wav: "audio/wav" }[n.split(".").pop()] })); })();
   // ゲームに入っている町の曲（game/data/townSong.js）。手元の曲が無いときに使う
   function packed(q = G.SONG_DATA) { if (!q) return null; const b = atob(q.d), u = new Uint8Array(b.length); let s = q.k; for (let i = 0; i < u.length; i++) { s = s * 16807 % 2147483647; u[i] = b.charCodeAt(i) ^ (s >> 8 & 255); } return { src: URL.createObjectURL(new Blob([u], { type: "audio/mpeg" })), g: q.g }; }
+  // 場面ごとの曲（game/data/songs/scene_場面.js）。まだ読みこみ中なら待つ。ほどいたあとの元データは捨てる
+  async function scene(name) { const l = () => (G.SCENE_SONGS || {})[name]; if (!l()) { let e = document.querySelector(`script[src$="scene_${name}.js"]`), add = false;
+    if (!e && name === "mode" && !SHELL && !window.GK_BUNDLE) { add = true; e = document.createElement("script"); e.src = "game/data/songs/scene_mode.js"; document.head.append(e); }      // ゲームを直接開いたとき（入口が鳴らしていないとき）も、メニューは同じ曲
+    if (e) await new Promise(ok => { e.addEventListener("load", ok); e.addEventListener("error", ok); if (l() || !add && document.readyState === "complete") ok(); }); } const q = l(); if (!q || !q.d) return null; const h = packed(q); q.d = null; return h; }
   function find(name) {
     return found[name] = found[name] || (async () => {
-      const f = BGM[name], q = RACE_BGM[name], list = []; if (f) { if (f[0].startsWith("../SE/")) return await hasSE() ? { src: url("SE", f[0].slice(6)), g: f[1] } : null; list.push([f[0], f[1], LOOP_AT]); } if (name === "town") list.push([TOWN, 0.32], [TOWN, 0.32, 0, "BGM_RC/"]); if (q) { list.push([q, 0.32]); if (name !== "mode" && name !== "hub" && name !== "town" && name !== "win" && name !== "goal") list.push(["race", 0.32]); }
+      const f = BGM[name], q = RACE_BGM[name], list = []; if (f) { if (f[0].startsWith("../SE/")) return await hasSE() ? { src: url("SE", f[0].slice(6)), g: f[1] } : null; list.push([f[0], f[1], LOOP_AT]); } if (name === "town") list.push([TOWN, 0.32], [TOWN, 0.32, 0, "BGM_RC/"]); if (q) { list.push([q, 0.32]); if (name !== "mode" && name !== "result" && name !== "hub" && name !== "town" && name !== "win" && name !== "goal") list.push(["race", 0.32]); }
       const all = list.flatMap(([n, g, at, d = "BGM/"]) => EXT.map(x => ({ g, at, d, k: n + "." + x }))), has = all.map(({ d, k }) => MB ? !!MB[k] : try1(d + encodeURIComponent(k)));      // いっぺんに探して、前にあるものを使う
-      for (const [i, { g, at, d, k }] of all.entries()) if (await has[i]) return { src: MB ? inBlob(k) : d + encodeURIComponent(k), g: MB && MB[k].g || g, at }; return name === "town" ? packed() : null;
+      for (const [i, { g, at, d, k }] of all.entries()) if (await has[i]) return { src: MB ? inBlob(k) : d + encodeURIComponent(k), g: MB && MB[k].g || g, at }; return name === "town" ? packed() : scene(name === "title" ? "mode" : name);
     })();
   }
 

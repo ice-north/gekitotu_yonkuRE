@@ -55,13 +55,13 @@
   function screen(n, venue, race) {
     rev(null);
     if (n) { S.engine(null); S.amb(null); } S.duck(n === "pause" ? 0.35 : 1); if (n && n !== "pause") want = "";
-    if (n === "home") S.bgm("title"); else if (n === "menu" || n === "hub" || n === "duo") S.bgm("hub"); else if (n === "town") S.bgm("town");
+    if (n === "home") S.bgm("title"); else if (n === "menu" || n === "hub" || n === "duo") S.bgm("hub"); else if (n === "town") S.bgm("town"); else if (n === "res") S.bgm("result");
     else if (n === "") { if (race !== ran) { ran = race; count = 9; S.bgm(null); S.prep(venue); want = venue; } else if (!S.now && !want) play(venue); }
   }
   // メニューのボタン
   document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("button")) S.se("ok"); }); let foc = null; document.addEventListener("focusin", (e) => { if (e.target.tagName === "BUTTON" && foc && foc !== e.target && document.body.classList.contains("inmenu")) S.se("cursor"); foc = e.target; });
   const KEY = "gekitotu.raceSound"; let style = "rc"; try { const q = localStorage.getItem(KEY); if (G.RACE_SOUND.includes(q)) style = q; } catch (e) { /* 既定 */ }
   function setStyle(n, keep) { style = n; S.useKit(G.makeRaceKit(n)); if (!keep) try { localStorage.setItem(KEY, n); } catch (e) { /* 覚えられなくても鳴る */ } } setStyle(style, true);
-  setTimeout(() => S.find("town"), 1500);      // 町の曲は、町へ行く前に用意しておく（行ってから探すと、しばらく無音になる）
+  setTimeout(() => { S.find("town"); S.find("hub"); S.find("result"); }, 1500);      // 町の曲は、町へ行く前に用意しておく（行ってから探すと、しばらく無音になる）
   G.raceSound = { event, frame, screen, rev, get revving() { return !!rv; }, setStyle, get style() { return style; } };
 })(window.GAME);

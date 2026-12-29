@@ -87,6 +87,7 @@
   }
   function loop(t) { if (gone) return; requestAnimationFrame(loop); const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t; pad(); if (!gone && screen === "title") art(dt); }
   if (direct) { $("title").hidden = true; open(direct); return; }
+  snd.find("mode");      // 押したらすぐ鳴らせるように、用意しておく
   show(location.hash === "#mode" ? "modes" : "title"); if (location.hash) history.replaceState(null, "", location.pathname + location.search.replace(/[?&](old|room)=[^&]*/g, "")); requestAnimationFrame(loop);
   // 画面を戻るボタンで帰ってきたとき（ページが凍ったまま残っている場合）
   addEventListener("pageshow", (e) => { if (e.persisted) { gone = false; was = null; $("fade").className = ""; progress(); requestAnimationFrame(loop); } });
