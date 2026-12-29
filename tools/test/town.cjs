@@ -42,6 +42,6 @@ while (T.month() < months) {
   // 仕事：5つめの引数の割合で引き受ける。出来ばえは、job.cjs で測った3人の割合から
   if (!n.cup && Object.keys(n.jobs).length && rn() < JOB) { const j = Object.values(n.jobs)[0], g0 = { "初心者": [0.4, 0.9], "ふつう": [0.02, 0.6], "上手い": [0, 0.5] }[who], x = rn(), g = x < g0[0] * (j.kind === "carry" ? 1 : 0.1) ? 0 : x < g0[1] ? 1 : 2; T.jobDone(T.jobEvent(j, 1), { quick: 40, grade: () => g }, rn() < 0.5 ? 30 : 50); jobs[g]++; continue; }
   const p = Object.keys(n.races).sort((a, b) => (n.races[b].type === "race") - (n.races[a].type === "race"))[0], o = T.event(n.races[p], 100 + k++), all = run(o), me = all.find(x => x.human), f = T.finish(o, me, all); h[f.medal]++;
-  if (o.town.cup) { if (f.next) heats[f.next.ok ? 0 : 1]++; log.push(`${T.data.day}日 ${o.town.name}${["－", "銅", "銀", "金"][f.medal]}(${me.rank + 1}位) 部品${C.data.parts.length} 金${C.data.money}${f.up ? " 段↑" + T.data.rank : ""}${f.champ ? " 制覇！" : ""}`); if (o.town.final) line(); }
+  if (o.town.cup) { if (f.next) heats[f.next.ok ? 0 : 1]++; log.push(`${T.data.day}日 ${o.town.name}${["－", "銅", "銀", "金"][f.medal]}(${me.rank + 1}位) 部品${C.data.parts.length} 金${C.data.money}${f.up ? " 段↑" + T.data.rank : ""}${f.champ ? " 制覇！" : ""} 町で${f.rank.to}位`); if (o.town.final) line(); }
 }
-console.log(`${who} まとめ（仕事の割合${JOB}）：予選 通過${heats[0]}・敗退${heats[1]}　仕事 ${jobs.join("/")}　${k}戦 なし/銅/銀/金 ${h.join("/")}　段${T.data.rank}　部品${C.data.parts.length}　稼ぎ${C.data.stat.earned}　友だち以上${T.WHO.filter(w => T.lv(w) >= 3).length}人`);
+console.log(`${who} まとめ（仕事の割合${JOB}）：予選 通過${heats[0]}・敗退${heats[1]}　仕事 ${jobs.join("/")}　${k}戦 なし/銅/銀/金 ${h.join("/")}　段${T.data.rank}　部品${C.data.parts.length}　稼ぎ${C.data.stat.earned}　ランキング${T.ranking().find(x => x.me).p}位（${T.data.rk.me}点）　友だち以上${T.WHO.filter(w => T.lv(w) >= 3).length}人`);
