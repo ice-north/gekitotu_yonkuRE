@@ -23,7 +23,7 @@
         if (!b) for (const q of L.props) { const d = Math.hypot(q.x - a[0], q.z - a[1]); if (q.g && d < 1.2 && d < bd) { bd = d; b = { prop: q }; } } if (b && k && (bd > d0 || !M.moving && !aim)) b = null; aim = b; if (aim && aim.k) L.hold(aim.k); return b && b.k ? "" : k;
       },
       // 決定：目の前の人に話しかける
-      act() { if (ring) { ring.hit = true; return true; } if (open() || !aim || !aim.k || M.auto) return false; H.meet(aim.k); return true; },
+      act() { if (ring) { ring.hit = true; return true; } if (open() || !aim || !aim.k || M.auto) return false; if (G.sound) G.sound.se("ok"); H.meet(aim.k); return true; },
       // 画面で押した所にいる人
       hit(x, y) { let b = "", bd = 34; for (const q of life().folk) { if (G.DRIVERS[q.k].away && !G.DRIVERS[q.k].nat) continue; const V = life().V.set(q.x, 0.9, q.z).project(M.cam), d = Math.hypot((V.x * 0.5 + 0.5) * innerWidth - x, (0.5 - V.y * 0.5) * innerHeight - y); if (d < bd) { bd = d; b = q.k; } } return b; },
       // その人のとなりまで歩いて、話しかける

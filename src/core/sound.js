@@ -9,8 +9,9 @@
   };
   //   3つめは切り分け：at=始まり（秒） len=長さ（秒） r=高さ vary=鳴らすたびに高さを少し変える幅
   const SE = {
-    count: ["3.2.1 Start", 0.55], cursor: ["cursor movement", 0.8], ok: ["score", 0.36], hit: ["collision1", 1], hurt: ["collision2", 1], wall: ["clash", 0.6], destroy: ["Object Destruction", 1], item: ["Item Obtained", 0.36], brake: ["brake", 0.75], score: ["score display", 0.5], fanfare: ["bonus stage clear", 0.4],
-    // レースで使うのは、合図・決定・カーソルだけ。ほかは game/core/raceKit.js が作る
+    count: ["3.2.1 Start", 0.55], hit: ["collision1", 1], hurt: ["collision2", 1], wall: ["clash", 0.6], destroy: ["Object Destruction", 1], item: ["Item Obtained", 0.36], brake: ["brake", 0.75], score: ["score display", 0.5], fanfare: ["bonus stage clear", 0.4],
+    // 決定（ok）とカーソル（cursor）は、手元のファイルがあっても、いつも下の合成音
+    // レースで使うのは、合図だけ。ほかは game/core/raceKit.js が作る
     beep: ["3.2.1 Start", 0.55, { len: 0.3 }], go: ["3.2.1 Start", 0.55, { at: 2, len: 1.2 }],
   };
   G.battleSong = (stage) => ["st1", "st2", "st3", "st4", "st2", "st3", "st4"][stage] || "st1";
@@ -42,7 +43,7 @@
   const url = (dir, f) => IN && dir === "SE" && IN[f] ? "data:audio/mpeg;base64," + IN[f] : (dir + "/" + f + ".mp3").split("/").map(p => p === ".." ? p : encodeURIComponent(p)).join("/"), gone = {}, box = {};
   // フォルダごと無いときに、1つずつ探しに行かないように、最初の1つで確かめる
   const probe = (dir, f) => box[dir] = box[dir] || new Promise(ok => { const a = new Audio(); a.preload = "metadata"; a.onloadedmetadata = () => ok(true); a.onerror = () => ok(false); a.src = url(dir, f); });
-  const hasSE = () => IN ? Promise.resolve(true) : probe("SE", SE.cursor[0]); let seOK = false;
+  const hasSE = () => IN ? Promise.resolve(true) : probe("SE", "cursor movement"); let seOK = false;
   // 曲のファイルを探す：BGM/ に決まった名前（拡張子は mp3・m4a・ogg・wav）で置いてあれば、それを使う。レースの会場の曲が無いときは race を使う
   //   自分用の1ファイル版（tools/bundle.cjs --bgm）では、window.GK_BGM に入っている { "garden.mp3": { d: base64, g: 音量 } }
   const EXT = ["mp3", "m4a", "ogg", "wav"], MB = window.GK_BGM || null, found = {}, blobs = {}, try1 = (src) => new Promise(ok => { const a = new Audio(); a.preload = "metadata"; a.onloadedmetadata = () => ok(true); a.onerror = () => ok(false); a.src = src; });
@@ -96,10 +97,12 @@
   function tone(o) { const t = C.currentTime + (o.at || 0), v = C.createOscillator(), g = C.createGain(); v.type = o.w || "square"; v.frequency.setValueAtTime(o.f, t); if (o.to) v.frequency.exponentialRampToValueAtTime(o.to, t + (o.t || 0.1)); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(o.v || 0.2, t + 0.003); g.gain.setValueAtTime(o.v || 0.2, t + (o.t || 0.1) * (o.hold || 0.2)); g.gain.exponentialRampToValueAtTime(0.0008, t + (o.t || 0.1)); let e = v; if (o.lp) { e = C.createBiquadFilter(); e.type = "lowpass"; e.frequency.value = o.lp; v.connect(e); } e.connect(g); g.connect(dest); v.start(t); v.stop(t + (o.t || 0.1) + 0.02); }
   function hiss(o) { const t = C.currentTime + (o.at || 0), n = C.createBufferSource(), f = C.createBiquadFilter(), g = C.createGain(); n.buffer = nbuf; n.loop = true; f.type = o.k || "bandpass"; f.Q.value = o.q || 0.8; f.frequency.setValueAtTime(o.f || 1500, t); if (o.to) f.frequency.exponentialRampToValueAtTime(o.to, t + o.t); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(o.v || 0.3, t + (o.a || 0.002)); g.gain.exponentialRampToValueAtTime(0.0008, t + o.t); n.connect(f); f.connect(g); g.connect(dest); n.start(t, Math.random() * 0.8); n.stop(t + o.t + 0.02); }
   const metal = (k, v, t) => { for (const [f, a] of [[523, 1], [787, 0.8], [1237, 0.6], [1931, 0.45], [2710, 0.3]]) tone({ f: f * k * (0.97 + Math.random() * 0.06), w: "triangle", v: v * a, t: t * (1.2 - a * 0.3), hold: 0.02 }); };
+  // メニューの音：やわらかい1音
+  const menu = (f, t, v, at) => { tone({ f, t, v, at, w: "sine", hold: 0.35 }); tone({ f: f * 2, t: t * 0.6, v: v * 0.14, at, w: "sine" }); };
   // v … 強さ（0〜1.5）
   const FX = {
     count: () => { for (const a of [0, 1]) tone({ f: 660, t: 0.16, v: 0.22, hold: 0.8, at: a }); tone({ f: 1320, t: 0.5, v: 0.24, hold: 0.7, at: 2 }); }, beep: () => tone({ f: 660, t: 0.16, v: 0.22, hold: 0.8 }), go: () => { tone({ f: 1320, t: 0.5, v: 0.2, hold: 0.7 }); tone({ f: 990, t: 0.5, v: 0.12, hold: 0.7 }); },
-    cursor: () => tone({ f: 880, to: 1175, t: 0.05, v: 0.13 }), ok: () => { tone({ f: 988, t: 0.07, v: 0.15, hold: 0.7 }); tone({ f: 1319, t: 0.2, v: 0.15, at: 0.07 }); }, no: () => tone({ f: 196, to: 150, t: 0.16, v: 0.2, hold: 0.6 }),
+    cursor: () => menu(740, 0.05, 0.18), ok: () => { menu(784, 0.065, 0.25); menu(1175, 0.17, 0.25, 0.06); }, no: () => tone({ f: 196, to: 150, t: 0.16, v: 0.2, hold: 0.6 }),
     hit: (v) => { hiss({ f: 2600, to: 700, t: 0.12, v: 0.55 * v }); tone({ f: 420, to: 90, t: 0.12, v: 0.3 * v }); }, hurt: (v) => { hiss({ f: 900, to: 200, t: 0.2, v: 0.6 * v }); tone({ f: 260, to: 55, t: 0.22, v: 0.34 * v, w: "sawtooth", lp: 1800 }); }, wall: (v) => { hiss({ f: 500, t: 0.09, v: 0.5 * v }); tone({ f: 150, to: 60, t: 0.1, v: 0.3 * v, w: "triangle" }); }, clang: () => metal(1.5, 0.09, 0.4),
     destroy: (v) => { hiss({ f: 3200, to: 160, t: 0.5, v: 0.75 * v, k: "lowpass" }); tone({ f: 190, to: 34, t: 0.4, v: 0.42 * v, w: "triangle" }); }, item: () => [784, 988, 1175, 1568].forEach((f, i) => tone({ f, t: i === 3 ? 0.22 : 0.07, v: 0.14, at: i * 0.055, hold: 0.6 })), brake: () => hiss({ f: 2900, to: 1700, t: 0.16, v: 0.24, q: 6 }), score: () => [0, 1, 2, 3, 4, 5].forEach(i => tone({ f: 1047, t: 0.04, v: 0.11, at: i * 0.07, hold: 0.7 })), dash: () => { hiss({ f: 500, to: 3200, t: 0.28, v: 0.36, a: 0.05 }); tone({ f: 160, to: 640, t: 0.22, v: 0.12, w: "sawtooth", lp: 2000 }); }, fanfare: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone({ f, t: i === 5 ? 0.6 : 0.11, v: 0.17, at: [0, 0.11, 0.22, 0.33, 0.5, 0.61][i], hold: 0.6 })), warp: () => { tone({ f: 300, to: 1800, t: 0.3, v: 0.14 }); tone({ f: 1800, to: 500, t: 0.3, v: 0.1, at: 0.12 }); }, warn: () => [0, 1, 2].forEach(i => tone({ f: 740, to: 500, t: 0.18, v: 0.16, at: i * 0.22, hold: 0.8 })), burn: () => hiss({ f: 1100, to: 400, t: 0.25, v: 0.22 }),
     // レース
@@ -117,7 +120,7 @@
     respawn: () => [392, 587, 784].forEach((f, i) => tone({ f, t: 0.12, v: 0.11, at: i * 0.07, w: "triangle", hold: 0.5 })),
   };
   // 曲に埋もれないように、効果音ごとの大きさをそろえる倍率（波形を測って決めた）
-  const UP = { count: 1.6, beep: 1.6, go: 1.4, cursor: 3.3, ok: 2.0, no: 1.5, hit: 4.2, hurt: 3.1, wall: 3.2, clang: 3.3, destroy: 1.9, item: 2.4, brake: 8.3, score: 2.0, dash: 3.1, fanfare: 2.2, warp: 2.5, warn: 2.4, burn: 5.0, bump: 6.8, tackle: 5.5, strike: 2.7, parry: 2.5, land: 2.0, jump: 3.0, pad: 3.0, boom: 1.8, spin: 2.2, charge: 4.0, lap: 2.2, use: 4.0, noise: 2.7, smash: 4.0, glass: 3, can: 3, paper: 3, wood: 1.7, pop: 3, snow: 3, soft: 3, whistle: 1.8, burst: 1.15, taiko: 1.1, rim: 6, backup: 2, tick: 12, repair: 2.5, door: 2.5, flare: 2, down: 2.0, respawn: 2.0 };
+  const UP = { count: 1.6, beep: 1.6, go: 1.4, cursor: 2.0, ok: 2.0, no: 1.5, hit: 4.2, hurt: 3.1, wall: 3.2, clang: 3.3, destroy: 1.9, item: 2.4, brake: 8.3, score: 2.0, dash: 3.1, fanfare: 2.2, warp: 2.5, warn: 2.4, burn: 5.0, bump: 6.8, tackle: 5.5, strike: 2.7, parry: 2.5, land: 2.0, jump: 3.0, pad: 3.0, boom: 1.8, spin: 2.2, charge: 4.0, lap: 2.2, use: 4.0, noise: 2.7, smash: 4.0, glass: 3, can: 3, paper: 3, wood: 1.7, pop: 3, snow: 3, soft: 3, whistle: 1.8, burst: 1.15, taiko: 1.1, rim: 6, backup: 2, tick: 12, repair: 2.5, door: 2.5, flare: 2, down: 2.0, respawn: 2.0 };
   // 同じ音が一度に重なりすぎないようにする間隔（秒）
   const GAP = { hit: 0.05, hurt: 0.08, wall: 0.12, destroy: 0.04, brake: 0.3, bump: 0.06, strike: 0.06, land: 0.1, smash: 0.05, burn: 0.3, clang: 0.2, boom: 0.06, door: 0.3, flare: 0.4, burst: 0.15 }, lastAt = {}, pool = {};
   let kit = null;      // レース用の音の作り手（raceKit.js）。入っていれば、そこにある音はそちらで鳴らす
