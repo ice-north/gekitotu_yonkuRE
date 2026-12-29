@@ -6,8 +6,9 @@
   let K = null, role = 0, at = "top", busy = false, hold = false, peer = null, room = null, step = 0, turn = 0, mineOK = null, last = null, wins = [0, 0], msg = "", bad = false, sure = false, away = false, got = false, ping = 0, pingT = 0;
   const clean = (s) => String(s == null ? "" : s).replace(/[<>&"'`\\\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, "").trim().slice(0, 10), has = (o, k) => typeof k === "string" && Object.prototype.hasOwnProperty.call(o, k), int = (v, a, b, d) => Number.isInteger(v) && v >= a && v <= b ? v : d;
   // step＝0 親がレースを選ぶ 1 それぞれ組む turn＝何回めの決定か（前の決定への返事を、取りちがえない） mineOK＝自分が確定した車 last＝前のレースの2人の車
-  // ゲームの版：走りの計算とデータが1か所でもちがうと、変わる（SIM_ID は、ファイルの中身から作った番号）
-  const VER = (() => { let h = 11; const s = [G.Race3, ...Object.values(G.Race3.prototype), G.stepCar3, G.tackle, G.aiThink, G.autoDrive, G.racingLine, G.specOf, G.carSpec, G.makeRivals, G.netRivals, G.tick2, G.layRace, ...Object.values(G.Track3.prototype)].join("") + JSON.stringify([G.TUNING, G.CARS, G.CAR_SOUL, G.PARTS, G.COURSES3D, G.STRAIGHTS, G.DRAG, G.DRIVERS, G.ITEMS3]); for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return "2-" + G.SIM_ID + "-" + (h >>> 0).toString(36); })();
+  // ゲームの版：走りの計算とデータのファイルから作った番号（tools/stamp.cjs）。ここで関数の文字から計算してはいけない。
+  //   Windows の git が改行を変えたり、ブラウザがちがったりするだけで、同じ版なのに番号が変わってしまう
+  const VER = "3-" + G.SIM_ID, short = (v) => clean(v).replace(/^\d-/, "") || "前の版", differ = (v) => { say(`ゲームの版がちがうので、対戦できません（あなた ${short(VER)}／相手 ${short(v)}）。2人とも、同じファイルを開いてください`, true); draw(true); };
   // ===== 車：自分の分を作る・届いた分を確かめる =====
   function car(q) {
     q = q && typeof q === "object" ? q : {}; const id = int(q.id, 0, cars - 1, 0), S = G.newSetup(), src = q.parts && typeof q.parts === "object" ? q.parts : {}; for (const s of G.SLOTS) if (typeof src[s.id] === "string" && has(src, s.id)) S.parts[s.id] = src[s.id];
@@ -21,7 +22,7 @@
   function link() {
     K = G.netLink({
       open() { say("つながりました"); at = "room"; wins = [0, 0]; away = got = peer = last = mineOK = null; step = turn = 0; room = role ? null : { course: own(), cpu: O.fill, lv: O.lv }; send({ t: "hi", v: VER, name: O.name }); tellRoom(); G.sound.se("lap"); draw(true); },
-      down(why) { const was = at; K = null; lost(); at = "top"; peer = null; say(was === "room" ? "相手との通信が切れました" : "つながりませんでした。コードを作り直して、もう一度ためしてください。会社や学校、一部のスマホ回線では、つながらないことがあります", true); home(); },
+      down(why) { if (!K) return; const was = at; K = null; lost(); at = "top"; peer = null; say(was === "room" ? "相手との通信が切れました" : "つながりませんでした。コードを作り直して、もう一度ためしてください。会社や学校、一部のスマホ回線では、つながらないことがあります", true); home(); },
       msg: take, data: (b) => { if (P.net && !hold) P.net.take(b); else if (P.tail) P.tail.take(b); },
     });
   }
@@ -41,8 +42,9 @@
   function meet() { if (role || step !== 1 || !peer || !peer.ok || !mineOK) return; const n = turn; setTimeout(() => { if (step !== 1 || turn !== n || !K || !peer || !peer.ok || !mineOK) return; const q = { n, course: room.course, cpu: room.cpu, lv: room.lv, seed: 1 + Math.floor(Math.random() * 1e9), a: mineOK, b: peer.ok }; send({ t: "go", q }); go(q); }, 0); }
   addEventListener("pagehide", () => { if (K) { K.msg({ t: "bye" }); K.close(); } });
   function take(m) {
-    if (m.t === "hi") { if (m.v !== VER) { const k = K; off(); k.msg({ t: "ver" }); say("ゲームの版がちがうので、対戦できません。2人とも、同じファイルを開いてください", true); return draw(true); } peer = { name: clean(m.name) || "あいて", ok: null, away: false }; }
-    else if (m.t === "ver") { off(); say("ゲームの版がちがうので、対戦できません。2人とも、同じファイルを開いてください", true); return draw(true); }
+    if (!K) return;      // もう切ったあとに届いた知らせで、案内を上書きしない
+    if (m.t === "hi") { if (m.v !== VER) { const k = K; k.msg({ t: "ver", v: VER }); off(); return differ(m.v); } peer = { name: clean(m.name) || "あいて", ok: null, away: false }; }
+    else if (m.t === "ver") { off(); return differ(m.v); }
     else if (m.t === "bye") { const k = K; K = null; if (k) k.close(); lost(); at = "top"; peer = null; say("相手が部屋を出ました", true); return home(); }
     else if (!peer) return;
     else if (m.t === "room" && role && m.q) { const s = m.q.step === 1 ? 1 : 0, n = int(m.q.n, 0, 1e9, 0); room = { course: course(m.q.course), cpu: CPU.includes(m.q.cpu) ? m.q.cpu : 6, lv: int(m.q.lv, 0, 2, 1) }; if (s !== step || n !== turn) turnTo(s, n); }
@@ -68,6 +70,7 @@
   }
   function draw(first) {
     if (P.screen() !== "net") return; const f = document.activeElement, fid = f && f.id, fv = f && f.dataset ? f.dataset.v : null, fp = f && f.parentNode ? f.parentNode.id : "";
+    $("n_ver").textContent = "版の番号：" + short(VER) + "　2人が同じ番号なら、対戦できます。";
     for (const k of ["top", "host", "guest", "room"]) $("n_" + k).hidden = at !== k; $("n_msg").textContent = msg; $("n_msg").className = bad ? "er" : ""; if (document.activeElement !== $("n_name")) $("n_name").value = O.name;
     $("n_invc").disabled = busy; $("n_con").disabled = busy; $("n_rep").disabled = busy; $("n_g2").hidden = !got;
     if (at === "room") {
