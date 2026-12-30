@@ -10,7 +10,8 @@
     },
     paint(c, x, z, y, noise, tr) { const n = noise(x * 0.34, z * 0.34), k = G.smooth01((y - 3.5 + (n - 0.5) * 7) / 5) * 0.8, st = 0.78 + 0.3 * G.smooth01(Math.sin(y * 2.6 + n * 2.4) * 1.4 + 0.5); c.r += (0.36 * st - c.r) * k; c.g += (0.29 * st - c.g) * k; c.b += (0.2 * st - c.b) * k; if (tr.river && y < -0.7) { const w = G.smooth01((-0.7 - y) / 1); c.r += (0.3 - c.r) * w; c.g += (0.28 - c.g) * w; c.b += (0.23 - c.b) * w; } },
     // 坂道：高さ1ごとに、横に濃い帯。どれだけ登ったかが見て分かる
-    road(c, s, lat, half, tr) { const i = Math.floor(s / tr.ds), g = Math.abs(tr.y[tr.I(i + 3)] - tr.y[tr.I(i - 3)]) / 6; if (g > 0.07) c.multiplyScalar(1 + ((Math.floor(tr.lerpAt(tr.y, s) * 0.9) % 2 ? 1.08 : 0.8) - 1) * G.smooth01((g - 0.07) / 0.08)); },
+    // 舗装は、青みを抜いて灰色に（紅葉の中では川に見えるため）。まん中に白い点線
+    road(c, s, lat, half, tr) { if (c.b > c.r * 1.5) { c.r *= 1.28; c.g *= 0.86; c.b *= 0.54; if (Math.abs(lat) < 0.22 && s % 7 < 3.6) c.setRGB(0.72, 0.7, 0.64); } const i = Math.floor(s / tr.ds), g = Math.abs(tr.y[tr.I(i + 3)] - tr.y[tr.I(i - 3)]) / 6; if (g > 0.07) c.multiplyScalar(1 + ((Math.floor(tr.lerpAt(tr.y, s) * 0.9) % 2 ? 1.08 : 0.8) - 1) * G.smooth01((g - 0.07) / 0.08)); },
     dry: (p) => p.y > -0.7,
     dress(k) {
       const { T, tr, root, r, box, group, clear, nearest, landY, tick, board, x0, x1, z0, z1, beside } = k; k.stand(); k.crowd(30); k.tents(3);
