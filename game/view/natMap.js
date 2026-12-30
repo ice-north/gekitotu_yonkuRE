@@ -3,7 +3,7 @@
   const RED = "#d8323a", WHITE = "#f6f4ec", BLUE = "#2a5fc0", GOLD = "#f0b828", SUIT = [RED, "#f08a24", GOLD, "#2f9a58", BLUE, "#8a48b8", "#e07aa8"], SK = ["#e8b98f", "#c98f62", "#f0c9a5"], S = 0.082, FX = 3, FZ = -3.4;
   // course＝その年のコースの名前。年がかわったら、作り直す
   G.NAT_MAP = (course) => ({
-    get PL() { return G.NAT_PLACE; }, start: "gate", tall: { field: 1.1, gate: 3, pit: 2, stand: 2.6 }, sea: () => -99, hills: [[-22, -17, 6, 2.4], [22, -17, 6, 2.8]],
+    get PL() { return G.NAT_PLACE; }, name: "ゲキトツ杯 会場", start: "gate", tall: { field: 1.1, gate: 3, pit: 2, stand: 2.6 }, sea: () => -99, hills: [[-22, -17, 6, 2.4], [22, -17, 6, 2.8]],
     N: { a: [-16, 9.6], b: [-5, 9.6], c: [3, 9.6], d: [15, 9.6], field: [3, 4.6], gate: [-16, 6.8], pit: [-5, 8.4], stand: [15, 8.6] }, E: "gate-a a-b b-pit b-c c-field c-d d-stand",
     ground({ B, box, grass, rnd, rr, tree, house, hill, onRoad, H, X0, X1, Z0, Z1 }) {
       for (let x = X0; x <= X1; x++) for (let z = Z0; z <= Z1; z++) {

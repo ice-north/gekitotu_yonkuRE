@@ -2,7 +2,7 @@
 (function (G) {
   const QUAY = (x) => x < 2.5 ? 6.5 : x < 15.5 ? 11.5 : x < 17.5 ? 6.5 : x < 21 ? 11.5 : 6.5, CAN = ["#c23f2e", "#2f6ca8", "#e0a02c", "#3f8a68", "#d8dcdc", "#7a4c8c", "#d86f2c"];
   G.PORT_MAP = {
-    get PL() { return G.PORT; }, start: "eki", tall: { park: 3.4, todai: 4.4, dock: 2, yu: 2.6 },
+    get PL() { return G.PORT; }, name: "港町", start: "eki", tall: { park: 3.4, todai: 4.4, dock: 2, yu: 2.6 },
     sea: (x, z) => z - QUAY(x), hills: [[-20, -16, 7, 3], [-9, -17, 7, 3.4], [3, -17, 6, 2.6], [22, -16, 7, 3]],
     // 道：東西に2本、南北に3本
     N: { u: [-12.5, -1.5], v: [-12.5, 4.5], w: [4, -1.5], y: [4, 4.5], d: [13, -1.5], z: [13, 4.5], h: [8, 4.5], m: [19, 4.5], dock: [8, 6.6], todai: [19, 7.6] },
@@ -52,7 +52,7 @@
     toys({ T, scene, unit, mat }) {
       const put = (g, x, y, z, w, h, d, c, e) => { const m = new T.Mesh(unit, mat(c, e || 0)); m.position.set(x, y, z); m.scale.set(w, h, d); m.castShadow = true; g.add(m); return m; }, P = G.PORT.park, wheel = new T.Group(), cars = [], train = new T.Group(), gulls = [];
       for (const s of [-1, 1]) { const q = put(scene, P.x - 2.7 + s * 0.6, 1.2, P.z - 0.9, 0.12, 2.7, 0.12, "#dcd6c6"); q.rotation.z = s * 0.42; } wheel.position.set(P.x - 2.7, 2.35, P.z - 0.7); scene.add(wheel); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, m = put(wheel, Math.cos(a) * 1.75, Math.sin(a) * 1.75, 0, 0.94, 0.09, 0.09, "#e8b8c4"); m.rotation.z = a + Math.PI / 2; if (i < 6) { const k = put(wheel, 0, 0, 0, 3.5, 0.05, 0.05, "#dcd6c6"); k.rotation.z = a; } if (i % 2) { const k = put(scene, 0, 0, 0, 0.36, 0.36, 0.36, ["#d86a5a", "#e8c84a", "#5a9ab0", "#8a6fb0", "#7aa85a", "#e08ab0"][i >> 1]); cars.push([k, a]); } }
-      for (const u of [-1, 1]) { put(train, u, 0.5, 0, 1.9, 0.7, 0.62, "#f4f1e6"); put(train, u, 0.38, 0, 1.92, 0.18, 0.64, "#2f6ca8"); put(train, u, 0.89, 0, 1.8, 0.08, 0.54, "#8d95a3"); for (let i = 0; i < 4; i++) put(train, u - 0.66 + i * 0.44, 0.64, 0.32, 0.28, 0.2, 0.02, "#ffe9b0", 0.7); } train.position.z = -5; scene.add(train);
+      for (const u of [-1, 1]) { put(train, u, 0.5, 0, 1.9, 0.7, 0.62, "#f4f1e6"); put(train, u, 0.38, 0, 1.92, 0.18, 0.64, "#2f6ca8"); put(train, u, 0.89, 0, 1.8, 0.08, 0.54, "#8d95a3"); for (let i = 0; i < 4; i++) put(train, u - 0.66 + i * 0.44, 0.64, 0.32, 0.28, 0.2, 0.02, "#ffe9b0", 0.7); } train.position.z = -5; scene.add(train); { const cp = G.baseClip(T); train.traverse(m => { if (m.isMesh) { m.material = m.material.clone(); m.material.clippingPlanes = cp; m.material.clipShadows = true; } }); }
       for (let i = 0; i < 6; i++) { const g = new T.Group(); put(g, 0, 0, 0, 0.12, 0.09, 0.34, "#fff"); const w = [-1, 1].map(s => { const q = new T.Group(); put(q, s * 0.22, 0, 0, 0.44, 0.03, 0.15, "#eef2f5"); g.add(q); return q; }); scene.add(g); gulls.push([g, w]); }
       return (t) => {
         const a0 = t * 0.12; wheel.rotation.z = a0; for (const [k, a] of cars) k.position.set(wheel.position.x + Math.cos(a + a0) * 1.75, wheel.position.y + Math.sin(a + a0) * 1.75 - 0.2, wheel.position.z);
