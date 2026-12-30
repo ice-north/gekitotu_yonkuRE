@@ -40,7 +40,7 @@
     },
     draw(ctx) {
       ui.backdrop(ctx);
-      ui.header(ctx, "CONFIG");
+      ui.header(ctx, "オプション");
       const pc = G.input.padConfig();
       ui.text(ctx, `ゲームパッド ${G.input.padCount()}台 せつぞく中` + (OLD ? "（1台目=1P、2台目=2P）" : ""), G.W / 2, 100,
         G.input.padCount() ? FC.GREEN : FC.GRAY, 16, "center");

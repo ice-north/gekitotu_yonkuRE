@@ -52,6 +52,7 @@
         c.drawImage(G.ctx.canvas, 0, 0);
         trans.t = 0;
       }
+      if (current && current.leave) current.leave();
       current = scenes[name];
       current.name = name;
       if (current.enter) current.enter(params || {});

@@ -1,0 +1,38 @@
+// src/popMenu.js - バトルとRC、両方のスタート画面。モード選択（index.html）と同じ、平成のはじめごろの、ちょっとダサい見た目
+//   G.popMenu(root, o) … root の中の <nav> と「モード選択へ」のボタン（.bk）を残し、まわりに大見出し・写真・電光掲示板を付ける
+//   o: { title, color, img, px＝ドットの写真, text, burst（<br>可）, news, pick＝マウスを乗せたとき（なければ、そのボタンに焦点を移す） }
+(function (G) {
+  const css = `.pop{position:fixed;inset:0;z-index:1;background-color:#12b5c9;color:#1b2150;font-family:"Hiragino Kaku Gothic ProN","Yu Gothic UI","Meiryo",sans-serif;font-synthesis:weight style;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:clamp(10px,3vh,30px);padding:14px 24px 52px;overflow:hidden auto;user-select:none;-webkit-user-select:none;isolation:isolate}.pop[hidden]{display:none!important}
+.pop,.pop *{box-sizing:border-box;margin:0}.pop:before{content:"";position:fixed;inset:-240px;z-index:-1;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' fill='none' stroke-width='7' stroke-linejoin='round'%3E%3Cpath d='M24 62l26-40 26 40z' fill='%23ff4fa3' stroke='%23142a7a' stroke-width='4'/%3E%3Cpath d='M128 40l14-14 14 14 14-14 14 14 14-14' stroke='%23ffe23c'/%3E%3Ccircle cx='54' cy='146' r='20' stroke='%23ffffff'/%3E%3Cpath d='M132 118h34v34h-34z' fill='%237a3fe0' stroke='%23142a7a' stroke-width='4' transform='rotate(18 149 135)'/%3E%3Cpath d='M92 206c10-22 20-22 26 0s16 22 26 0 16-22 26 0' stroke='%23ff4fa3'/%3E%3Cpath d='M196 196l24 0M208 184l0 24' stroke='%23ffe23c'/%3E%3Cg fill='%23ffffff'%3E%3Ccircle cx='206' cy='90' r='4'/%3E%3Ccircle cx='220' cy='90' r='4'/%3E%3Ccircle cx='206' cy='104' r='4'/%3E%3Ccircle cx='220' cy='104' r='4'/%3E%3Ccircle cx='20' cy='216' r='4'/%3E%3Ccircle cx='34' cy='216' r='4'/%3E%3Ccircle cx='20' cy='230' r='4'/%3E%3Ccircle cx='34' cy='230' r='4'/%3E%3C/g%3E%3C/svg%3E");animation:popbg 14s linear infinite}@keyframes popbg{to{transform:translate(240px,240px)}}
+.pop h1{font-size:clamp(27px,min(5.6vw,9vh),100px);font-weight:900;font-style:italic;line-height:1.1;transform:rotate(-3deg);color:#ffe92e;-webkit-text-stroke:.24em var(--c);paint-order:stroke fill;filter:drop-shadow(.07em .09em 0 #142a7a);white-space:nowrap}
+.pop h1 i{display:inline-block;font-style:inherit;white-space:pre;animation:pophop 1.7s ease-in-out infinite;animation-delay:calc(var(--n)*.09s)}@keyframes pophop{0%,24%,100%{transform:none}12%{transform:translateY(-.2em)}}
+.pop .mid{display:grid;grid-template-columns:1.12fr 1fr;gap:clamp(30px,5vw,80px);align-items:center;width:min(max(1040px,66vw),100%)}
+.pop .pic{position:relative;border:5px solid var(--c);background:#fff;box-shadow:0 0 0 5px #fff,14px 14px 0 5px #142a7a;transform:rotate(-1.5deg)}.pop .pic img{display:block;width:100%;height:clamp(110px,37vh,520px);object-fit:cover;border-bottom:5px solid var(--c)}.pop .px img{image-rendering:pixelated}
+.pop .pic p{padding:clamp(7px,1.5vh,14px) clamp(12px,1.6vw,22px);font-size:clamp(13px,1.4vw,25px);line-height:1.6;font-weight:700;background:repeating-linear-gradient(0deg,#0000 0 21px,#cfe6ff 21px 22px)}
+.pop .pic em{position:absolute;right:-22px;top:-26px;width:clamp(84px,10.5vw,190px);aspect-ratio:1;display:grid;place-items:center;text-align:center;font-style:normal;font-size:clamp(13px,1.6vw,30px);line-height:1.15;font-weight:900;color:#d3102f;background:#ffe92e;transform:rotate(13deg);clip-path:polygon(50% 0,59% 15%,74% 5%,76% 22%,94% 20%,87% 36%,100% 47%,87% 59%,96% 76%,78% 76%,76% 94%,60% 85%,50% 100%,40% 85%,24% 95%,22% 77%,4% 78%,13% 60%,0 49%,13% 37%,5% 21%,23% 23%,25% 5%,41% 15%);animation:popbika 1s steps(1) infinite}@keyframes popbika{50%{background:#fff}}
+.pop nav{display:flex;flex-direction:column;gap:clamp(13px,2.7vh,28px)}
+.pop button{font-family:inherit;cursor:pointer;color:#142a7a}
+.pop nav button{display:block;width:100%;min-height:clamp(46px,9vh,96px);padding:4px 16px 4px 20px;text-align:left;font-size:clamp(17px,min(2.1vw,3.9vh),38px);line-height:1.25;font-weight:900;font-style:italic;border:4px solid #142a7a;border-left:clamp(14px,1.6vw,26px) solid var(--c);border-radius:0;background:#fff;box-shadow:6px 6px 0 #142a7a;transition:transform .1s}
+.pop nav button::after{content:attr(data-t);display:block;font-size:.62em;font-weight:700;font-style:normal;line-height:1.35;color:#1b2150}
+.pop nav button.on{outline:none;background:#ffe92e;border-color:var(--c);transform:translateX(-10px) rotate(-1deg);animation:popneon .5s steps(1) infinite}@keyframes popneon{0%{box-shadow:0 0 0 5px #fff,10px 6px 0 5px #142a7a}50%{box-shadow:0 0 0 5px #ff7ac0,10px 6px 0 5px #142a7a}}
+.pop nav button:active{transform:translate(4px,4px);box-shadow:2px 2px 0 #142a7a;animation:none}
+.pop .bk{border:4px solid #142a7a;background:#ffe92e;border-radius:99px;min-height:44px;padding:0 26px;font-size:15px;font-weight:900;box-shadow:4px 4px 0 #142a7a}.pop .bk.on{outline:4px solid #e0146f;outline-offset:2px;background:#fff}.pop .bk:active{transform:translate(3px,3px);box-shadow:1px 1px 0 #142a7a}
+.pop .news{position:fixed;left:0;right:0;bottom:0;height:38px;overflow:hidden;background:#1a0d08 radial-gradient(#3a1c10 1px,#0000 1.5px) 0 0/4px 4px;border-top:4px solid #8c93a5;color:#ffa21f;font-size:18px;font-weight:900;line-height:34px;white-space:nowrap}.pop .news span{display:inline-block;padding-left:100vw;animation:popnews 26s linear infinite}@keyframes popnews{to{transform:translateX(-100%)}}
+@media(max-aspect-ratio:1/1){.pop .mid{grid-template-columns:minmax(0,1fr);max-width:500px;gap:28px;padding:0 10px}.pop .pic img{height:clamp(84px,19vh,220px)}.pop .pic em{right:-14px;top:-20px}.pop h1{font-size:min(7.6vw,48px)}.pop nav button{min-height:52px;font-size:19px}}
+@media(max-height:470px) and (min-aspect-ratio:1/1){.pop{gap:9px;padding:8px 20px 34px}.pop h1{font-size:25px}.pop .pic p,.pop .pic em,.pop nav button::after{display:none}.pop .pic img{height:44vh;border-bottom:0}.pop nav{gap:12px}.pop nav button{min-height:40px;font-size:16px}.pop .bk{min-height:36px;font-size:13px}.pop .news{height:26px;font-size:13px;line-height:23px}}
+body:has(.pop:not([hidden])) #tp{display:none}
+@media(prefers-reduced-motion:reduce){.pop *,.pop:before{animation:none!important}.pop nav button.on{box-shadow:0 0 0 5px #ff7ac0,10px 6px 0 5px #142a7a}.pop .news span{padding-left:16px}}`; let st = null;
+  G.popMenu = function (root, o) {
+    if (!st) { st = document.createElement("style"); st.textContent = css; document.head.append(st); }
+    const make = (h) => { const d = document.createElement("div"); d.innerHTML = h; return d.firstElementChild; }, nav = root.querySelector("nav"), bk = root.querySelector(".bk"), mid = make('<div class="mid"></div>');
+    root.classList.add("pop"); root.style.setProperty("--c", o.color);
+    mid.append(make(`<div class="pic${o.px ? " px" : ""}"><img src="${o.img}" alt=""><p>${o.text}</p><em aria-hidden="true">${o.burst}</em></div>`), nav);
+    root.append(make(`<h1 aria-label="激突四駆RE ${o.title}"><span aria-hidden="true">${[...o.title].map((c, n) => `<i style="--n:${n}">${c}</i>`).join("")}</span></h1>`), mid, bk, make(`<div class="news" aria-hidden="true"><span>${o.news}</span></div>`));
+    // 選んでいるボタンに印を付ける。マウスを乗せても選べる
+    const on = (b) => { for (const x of root.querySelectorAll("nav button,.bk")) x.classList.toggle("on", x === b); };
+    root.addEventListener("focusin", (e) => { const b = e.target.closest("nav button,.bk"); if (b) on(b); });
+    root.addEventListener("pointermove", (e) => { const b = e.pointerType === "mouse" && e.target.closest("nav button,.bk"); if (b && o.pick) o.pick(b); else if (b && b !== document.activeElement) b.focus({ preventScroll: true }); });
+    const b0 = nav.querySelector("button"); if (b0) on(b0);
+    return { on };
+  };
+})(window.GAME = window.GAME || {});
