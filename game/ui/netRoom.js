@@ -1,9 +1,9 @@
-// game/ui/netRoom.js - 「オンライン対戦」の画面：招待コードでつなぐ → 親がレースを決める → 2人とも対戦用ガレージで組む → 2人とも確定でスタート
+// game/ui/netRoom.js - 「オンライン対戦」の画面：部屋コード（net/meet.js）か、長いコードの送り合いでつなぐ → 親がレースを決める → 2人とも対戦用ガレージで組む → 2人とも確定でスタート
 //   対戦用ガレージ（career の mode("net")）には、全マシンと、ストーリーの宝物をのぞく全部品がある
 //   相手から届いた物は信用しない：名前は記号を取り、車・部品・コースは、あるものだけを通す。強すぎる部品（ストーリーの宝物）は G.fairSet で外れる
 (function (G) {
   const $ = (id) => document.getElementById(id), P = G.play, cfg = P.cfg, O = Object.assign({ name: "", course: "garden1", rev: 0, wx: "", tm: "", fill: 6, lv: 1, rnd: 0 }, cfg.online), keep = () => { cfg.online = O; P.save(); }, cars = G.CARS.length, HUB = ["hub", "settings", "binds"], CPU = [0, 2, 4, 6];
-  let K = null, role = 0, at = "top", busy = false, hold = false, peer = null, room = null, step = 0, turn = 0, mineOK = null, last = null, wins = [0, 0], msg = "", bad = false, sure = false, away = false, got = false, ping = 0, pingT = 0;
+  let M = null, wst = "", K = null, role = 0, at = "top", busy = false, hold = false, peer = null, room = null, step = 0, turn = 0, mineOK = null, last = null, wins = [0, 0], msg = "", bad = false, sure = false, away = false, got = false, ping = 0, pingT = 0;
   const clean = (s) => String(s == null ? "" : s).replace(/[<>&"'`\\\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, "").trim().slice(0, 10), has = (o, k) => typeof k === "string" && Object.prototype.hasOwnProperty.call(o, k), int = (v, a, b, d) => Number.isInteger(v) && v >= a && v <= b ? v : d;
   // step＝0 親がレースを選ぶ 1 それぞれ組む turn＝何回めの決定か（前の決定への返事を、取りちがえない） mineOK＝自分が確定した車 last＝前のレースの2人の車
   // ゲームの版：走りの計算とデータのファイルから作った番号（tools/stamp.cjs）。ここで関数の文字から計算してはいけない。
@@ -24,12 +24,17 @@
   // ===== つなぐ =====
   function link() {
     K = G.netLink({
-      open() { say("つながりました"); at = "room"; wins = [0, 0]; away = got = peer = last = mineOK = null; step = turn = 0; room = role ? null : race0(); send({ t: "hi", v: VER, name: O.name }); tellRoom(); G.sound.se("lap"); draw(true); },
-      down(why) { if (!K) return; const was = at; K = null; lost(); at = "top"; peer = null; say(was === "room" ? "相手との通信が切れました" : "つながりませんでした。コードを作り直して、もう一度ためしてください。会社や学校、一部のスマホ回線では、つながらないことがあります", true); home(); },
+      open() { unmeet(); say("つながりました"); at = "room"; wins = [0, 0]; away = got = peer = last = mineOK = null; step = turn = 0; room = role ? null : race0(); send({ t: "hi", v: VER, name: O.name }); tellRoom(); G.sound.se("lap"); draw(true); },
+      down(why) {
+        if (!K) return; const was = at; K = null; if (was === "wait") { if (M) M.again(); wst = "つながりませんでした。このまま待つので、相手に、もう一度入れてもらってください"; return draw(); }
+        if (was === "enter") { unmeet(); wst = "相手は見つかりましたが、つながりませんでした。もう一度ためすか、「やめる」を押して「長いコード」を使ってください。会社や学校、一部のスマホ回線では、つながらないことがあります"; draw(); return $("n_eg").focus(); }
+        lost(); at = "top"; peer = null; say(was === "room" ? "相手との通信が切れました" : "つながりませんでした。コードを作り直して、もう一度ためしてください。会社や学校、一部のスマホ回線では、つながらないことがあります", true); home();
+      },
       msg: take, data: (b) => { if (P.net && !hold) P.net.take(b); else if (P.tail) P.tail.take(b); },
     });
   }
-  function off(t) { if (K) { K.msg({ t: "bye" }); const k = K; K = null; setTimeout(() => k.close(), 150); } lost(); at = "top"; peer = null; busy = false; say(t || ""); }
+  function unmeet() { if (M) { const m = M; M = null; setTimeout(() => m.close(), 400); } }
+  function off(t) { unmeet(); if (K) { K.msg({ t: "bye" }); const k = K; K = null; setTimeout(() => k.close(), 150); } lost(); at = "top"; peer = null; busy = false; say(t || ""); }
   function lost() { hold = false; mineOK = null; step = 0; if (P.net) P.net.left(); }
   // 組んでいる途中でも、部屋（つながりが切れたあとは、最初の画面）へもどす。レース中は、そのまま
   function home() { const h = G.hub.net && HUB.includes(P.screen()); G.hub.net = null; if (h) P.show("net"); else draw(true); }
@@ -43,7 +48,7 @@
   function turnTo(s, n) { step = s; turn = n; mineOK = null; if (peer) peer.ok = null; if (s) { if (P.screen() === "net") build(); } else home(); }
   // 2人とも確定したら、親が合図を出す。1コマ待つのは、確定のボタンの処理を終えてから始めるため
   function meet() { if (role || step !== 1 || !peer || !peer.ok || !mineOK) return; const n = turn; setTimeout(() => { if (step !== 1 || turn !== n || !K || !peer || !peer.ok || !mineOK) return; const q = { n, course: room.course, cpu: room.cpu, lv: room.lv, seed: 1 + Math.floor(Math.random() * 1e9), a: mineOK, b: peer.ok }; send({ t: "go", q }); go(q); }, 0); }
-  addEventListener("pagehide", () => { if (K) { K.msg({ t: "bye" }); K.close(); } });
+  addEventListener("pagehide", () => { if (M) M.close(); if (K) { K.msg({ t: "bye" }); K.close(); } });
   function take(m) {
     if (!K) return;      // もう切ったあとに届いた知らせで、案内を上書きしない
     if (m.t === "hi") { if (m.v !== VER) { const k = K; k.msg({ t: "ver", v: VER }); off(); return differ(m.v); } peer = { name: clean(m.name) || "あいて", ok: null, away: false }; }
@@ -74,8 +79,8 @@
   function draw(first) {
     if (P.screen() !== "net") return; const f = document.activeElement, fid = f && f.id, fv = f && f.dataset ? f.dataset.v : null, fp = f && f.parentNode ? f.parentNode.id : "";
     $("n_ver").textContent = "版の番号：" + short(VER) + "　2人が同じ番号なら、対戦できます。";
-    for (const k of ["top", "host", "guest", "room"]) $("n_" + k).hidden = at !== k; $("n_msg").textContent = msg; $("n_msg").className = bad ? "er" : ""; if (document.activeElement !== $("n_name")) $("n_name").value = O.name;
-    $("n_invc").disabled = busy; $("n_con").disabled = busy; $("n_rep").disabled = busy; $("n_g2").hidden = !got;
+    for (const k of ["top", "wait", "enter", "host", "guest", "room"]) $("n_" + k).hidden = at !== k; $("n_msg").textContent = msg; $("n_msg").className = bad ? "er" : ""; if (document.activeElement !== $("n_name")) $("n_name").value = O.name;
+    $("n_wst").textContent = $("n_est").textContent = wst; $("n_eg").disabled = !!M; $("n_ec").readOnly = !!M; $("n_invc").disabled = busy; $("n_con").disabled = busy; $("n_rep").disabled = busy; $("n_g2").hidden = !got;
     if (at === "room") {
       const me = role ? step ? "" : "待っています" : step ? "" : "レースを選んでいます"; $("n_vs").textContent = ping ? `対（往復 ${ping} ミリ秒）` : "対"; who($("n_a"), O.name || "あなた", mineOK ? "確定！" : me || "組んでいます", wins[0], last && last[0]); if (peer) who($("n_b"), peer.name, peer.away ? "ほかの画面にいます" : step ? stat() : role ? "レースを選んでいます" : "待っています", wins[1], last && last[1]); else $("n_b").textContent = "…";
       const G0 = $("n_go"); G0.textContent = step ? "セッティングへ" : role ? "親がレースを選んでいます" : "このレースに決める"; G0.disabled = !peer || !room || !step && !!role; $("n_re").hidden = !!role || !step; $("n_bye").textContent = sure ? "本当に出る" : "部屋を出る"; [0, 1].forEach(i => { $("n_s" + i).className = step === i ? "on" : ""; });
@@ -89,8 +94,18 @@
   async function copy(id, b) { const e = $(id); try { await navigator.clipboard.writeText(e.value); } catch (x) { e.focus(); e.select(); try { document.execCommand("copy"); } catch (y) { /* 手で写してもらう */ } } b.textContent = "コピーしました"; setTimeout(() => { b.textContent = "コピーする"; }, 1800); }
   const trying = async (f) => { if (busy) return; busy = true; draw(); try { await f(); } catch (e) { const k = K; K = null; if (k) k.close(); at = "top"; say("このブラウザでは、接続の準備ができませんでした。Chrome か Edge の新しい版でためしてください", true); } busy = false; draw(); };
   const named = () => { O.name = clean($("n_name").value) || "プレイヤー"; keep(); };
-  $("n_make").onclick = () => { named(); role = 0; at = "host"; say("招待コードを作っています…"); $("n_inv").value = $("n_ans").value = ""; link(); draw(true); trying(async () => { const k = K, c = await k.invite(); if (k !== K) return; $("n_inv").value = c; say(""); }).then(() => { if (at === "host") $("n_invc").focus(); }); };
-  $("n_join").onclick = () => { named(); role = 1; at = "guest"; got = false; say(""); $("n_in").value = $("n_out").value = ""; draw(); $("n_in").focus(); };
+  // ===== 部屋コード =====
+  const SAY = [{ relay: "相手を待っています…", norelay: "中継所につながりません。ためし続けますが、だめなときは「やめる」を押して「長いコード」を使ってください", link: "相手が来ました。つないでいます…" }, { relay: "部屋をさがしています…", norelay: "中継所につながりません。ためし続けますが、だめなときは「やめる」を押して「長いコード」を使ってください", nobody: "部屋が見つかりません。コードと、相手が部屋を開いて待っているかを確かめてください。このまま、さがし続けます", busy: "この部屋は、ほかの人とつないでいるところです。少し待ちます…", link: "部屋が見つかりました。つないでいます…" }];
+  const fresh = () => { if (K) { const k = K; K = null; k.close(); } link(); return K; };
+  function meetUp(code) { const m = M = G.netMeet(code, !role, { invite: async () => { const k = fresh(), c = await k.invite(); return k === K ? c : ""; }, join: async (c) => { const k = fresh(), r = await k.join(c); return k === K && r && r.code || ""; }, accept: async (c) => { const r = K && await K.accept(c); return !!(r && r.ok); }, state(s) { if (M !== m) return; wst = SAY[role][s] || ""; draw(); } }); m.ready.catch(() => { if (M !== m) return; off("このブラウザでは、部屋コードを使えません。下の「長いコード」でつないでください"); bad = true; draw(true); }); }
+  const can = () => { if (G.canMeet()) return true; say("このブラウザでは、部屋コードを使えません。下の「長いコード」でつないでください", true); draw(); return false; }; let rc = "";
+  $("n_make").onclick = () => { named(); if (!can()) return; role = 0; at = "wait"; say(""); wst = "中継所につないでいます…"; rc = G.roomCode.make(); $("n_code").textContent = G.roomCode.show(rc); meetUp(rc); draw(true); };
+  $("n_join").onclick = () => { named(); if (!can()) return; role = 1; at = "enter"; say(""); wst = ""; $("n_ec").value = ""; draw(); $("n_ec").focus(); };
+  $("n_eg").onclick = () => { if (M) return; const c = G.roomCode.read($("n_ec").value); if (!c) { wst = "部屋コードは、英語の文字と数字の8文字です（I・O・0・1は使いません）"; draw(); return $("n_ec").focus(); } $("n_ec").value = G.roomCode.show(c); wst = "中継所につないでいます…"; meetUp(c); draw(); };
+  $("n_codec").onclick = async () => { const b = $("n_codec"), t = G.roomCode.show(rc); try { await navigator.clipboard.writeText(t); } catch (x) { const r = document.createRange(); r.selectNodeContents($("n_code")); const s = getSelection(); s.removeAllRanges(); s.addRange(r); try { document.execCommand("copy"); } catch (y) { /* 手で写してもらう */ } } b.textContent = "コピーしました"; setTimeout(() => { b.textContent = "コピーする"; }, 1800); };
+  // ===== 長いコード（中継を使わない） =====
+  $("n_mk2").onclick = () => { named(); role = 0; at = "host"; say("招待コードを作っています…"); $("n_inv").value = $("n_ans").value = ""; link(); draw(true); trying(async () => { const k = K, c = await k.invite(); if (k !== K) return; $("n_inv").value = c; say(""); }).then(() => { if (at === "host") $("n_invc").focus(); }); };
+  $("n_jn2").onclick = () => { named(); role = 1; at = "guest"; got = false; say(""); $("n_in").value = $("n_out").value = ""; draw(); $("n_in").focus(); };
   $("n_rep").onclick = () => trying(async () => { if (K) { const k = K; K = null; k.close(); } link(); const k = K, r = await k.join($("n_in").value); if (k !== K) return; if (!r || r.wrong) { k.close(); K = null; got = false; say(r ? "これは「返事のコード」です。相手の「招待コード」を貼ってください" : "コードを読み取れません。はじめから終わりまで、全部コピーされているか確かめてください", true); return; } $("n_out").value = r.code; got = true; say(""); }).then(() => { if (got) $("n_outc").focus(); });
   $("n_con").onclick = () => trying(async () => { const r = K && await K.accept($("n_ans").value); if (!r || r.wrong) { say(r ? "これは、あなたが作った側の「招待コード」です。相手から届いた「返事のコード」を貼ってください" : "コードを読み取れません。はじめから終わりまで、全部コピーされているか確かめてください", true); return; } say("つないでいます…"); });
   $("n_invc").onclick = () => copy("n_inv", $("n_invc")); $("n_outc").onclick = () => copy("n_out", $("n_outc")); for (const b of document.querySelectorAll(".n_x")) b.onclick = () => { off(); draw(true); };
@@ -101,7 +116,7 @@
   $("n_rnd").onclick = (e) => { const b = e.target.closest("button"); if (!b || b.disabled) return; const k = +b.dataset.v; O.rnd = (O.rnd & k) === k ? O.rnd & ~k : O.rnd | k; changed(); };
   $("n_go").onclick = () => { sure = false; if (!peer || !room) return; if (step) return build(); if (role) return; room = race0(true); step = 1; turn++; tellRoom(); turnTo(1, turn); };
   // 文字を打っているあいだは、ゲームの操作へ渡さない
-  for (const e of $("net").querySelectorAll("input,textarea")) for (const n of ["keydown", "keyup"]) e.addEventListener(n, (ev) => { if (ev.key === "Escape") { if (n === "keydown") e.blur(); return ev.stopPropagation(); } if (n === "keydown" && ev.key === "Tab") return; ev.stopPropagation(); if (n === "keydown" && ev.key === "Enter" && !ev.isComposing) { ev.preventDefault(); const b = { n_name: "n_make", n_in: "n_rep", n_ans: "n_con" }[e.id]; if (b) $(b).focus(); } });
+  for (const e of $("net").querySelectorAll("input,textarea")) for (const n of ["keydown", "keyup"]) e.addEventListener(n, (ev) => { if (ev.key === "Escape") { if (n === "keydown") e.blur(); return ev.stopPropagation(); } if (n === "keydown" && ev.key === "Tab") return; ev.stopPropagation(); if (n === "keydown" && ev.key === "Enter" && !ev.isComposing) { ev.preventDefault(); const b = { n_name: "n_make", n_ec: "n_eg", n_in: "n_rep", n_ans: "n_con" }[e.id]; if (b) $(b).focus(); } });
   setInterval(() => { if (K && at === "room" && P.screen() === "net") { pingT = performance.now(); send({ t: "ping", n: 1 }); } }, 2000);
   G.netRoom = {
     get holding() { return hold; }, version: VER, open() { sure = false; if (away) { away = false; send({ t: "away", on: false }); if (at === "room" && step) return build(); } draw(true); },
