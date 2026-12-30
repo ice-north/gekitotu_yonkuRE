@@ -221,10 +221,15 @@
     else { const c = at(p.x, p.y + 0.4, p.z); if (k === "stand" || k === "side") m.update(dt, a, c[0], c[1], kind, amt); else { const q = tr.at(me.loc.s + Math.max(4, me.speed * 0.75), me.loc.lat * 0.5), f = at(q.x, q.y + 0.3, q.z); m.update(dt, a, c[0], c[1], kind, amt, "chase", f[0], f[1]); } }
     lensNow = m;
   }
+  const DIR = new T.Vector3();
   function paintTo(scene, cam, vp) {
     const road = cam === camA || cam === camB; if (!road) post.fin.uniforms.boost.value = 0;      // ガレージには、ブーストの色ずれと水滴を持ちこまない
     { const u = post.fin.uniforms, on = lensNow && road; u.wet.value = on ? 1 : 0; if (on) { u.lens.value = lensNow.tex; u.asp.value = cam.aspect; } }
-    post.fin.uniforms.tilt.value = !road ? screen === "town" ? 0.85 : 0 : !job.demo ? RP && RP.kind === "seat" ? 0 : 0.55 : 0.85; post.fin.uniforms.vivid.value = road || screen === "town" ? 1.11 : 1.02;      // 走っているあいだは、先の道が見えるようにぼかしを弱める。ガレージはぼかさない
+    // ピント：レースは自分の車から先読みの地点まで、町は少年のいる所。そこから離れた物ほどぼける。見える広さに合わせるので、どのカメラでも同じ見え方になる。操縦台は遠くから大きく写すので、前後の相手が見えるよう広めに合わせる。ガレージと運転席はぼかさない
+    { const o = post.dof, town = screen === "town"; o.on = road ? !(RP && RP.kind === "seat") : town; if (o.on) {
+      cam.updateMatrixWorld(); cam.getWorldDirection(DIR); const z = (p) => DIR.x * (p.x - cam.position.x) + DIR.y * ((p.y || 0) - cam.position.y) + DIR.z * (p.z - cam.position.z), a = z(road ? view.root.position : townGet().focal()), far = road && !job.demo && (RP ? RP.kind === "side" : cfg.cam === "stand" && !tr.goal), b = road && !far ? z(focus) : a, H = 2 * Math.max(1, a) * Math.tan(cam.fov * Math.PI / 360), k = town ? townGet().wide ? [0.2, 0.5, 0.008] : [0.05, 0.27, 0.013] : far ? [0.42, 0.6, 0.009] : job.demo ? [0.06, 0.3, 0.013] : [0.09, 0.26, 0.012];
+      o.near = Math.min(a, b) - H * k[0]; o.far = Math.max(a, b) + H * k[0]; o.full = H * k[1]; o.r = k[2]; } }
+    post.fin.uniforms.vivid.value = road || screen === "town" ? 1.11 : 1.02;
     if (vp) { const y = innerHeight - vp[1] - vp[3]; R.setRenderTarget(null); R.setScissorTest(true); R.setViewport(vp[0], y, vp[2], vp[3]); R.setScissor(vp[0], y, vp[2], vp[3]); }
     if (Q.post) { R.toneMapping = T.NoToneMapping; R.outputColorSpace = T.LinearSRGBColorSpace; post.render(scene, cam); } else { R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.05; R.outputColorSpace = T.SRGBColorSpace; R.setRenderTarget(null); R.render(scene, cam); }
   }
