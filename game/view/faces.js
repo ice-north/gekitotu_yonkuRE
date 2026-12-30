@@ -3,7 +3,7 @@
   // 角の丸い箱。warp＝できた形を、さらに曲げる関数（頭の丸みに沿わせる）。lite＝町を歩く小さな人形用に、面を減らす
   // 形は「箱の面を細かく分ける → 角を丸める → 回して置く → 曲げる」の順。面の向きは、曲げたあとの面から取り直す
   function oval(k, c, w, h, d, x, y, z, r, o, warp) {
-    const T = THREE, big = Math.max(w, h, d) > 0.7, g = new T.SphereGeometry(0.5, k.lite ? big ? 14 : 8 : big ? 32 : 18, k.lite ? big ? 9 : 6 : big ? 20 : 12), P = g.attributes.position, N = g.attributes.normal, m4 = new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(...(r || [0, 0, 0]))), new T.Vector3(w, h, d)); g.applyMatrix4(m4); if (warp) bend(P, N, warp);
+    const T = THREE, big = Math.max(w, h, d) > 0.7, g = new T.SphereGeometry(0.5, k.lite ? big ? 12 : 7 : big ? 32 : 18, k.lite ? big ? 8 : 5 : big ? 20 : 12), P = g.attributes.position, N = g.attributes.normal, m4 = new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(...(r || [0, 0, 0]))), new T.Vector3(w, h, d)); g.applyMatrix4(m4); if (warp) bend(P, N, warp);
     return k.add(g, k.M(c, o), 0, 0, 0);
   }
   // 点を曲げ、面の向きを取り直す
@@ -13,7 +13,7 @@
   }
   // 毛束：道すじ at(t) に沿って、根もとから先へ細くなる、平たい房。w＝幅 h＝厚み tip＝先の太さ（0 とがる〜1 切りそろえ） loop＝輪
   G.tuft = function (k, c, at, w, h, tip, o, loop, seg) {
-    const T = THREE, M = seg || (loop ? (k.lite ? 16 : 40) : k.lite ? 4 : 9), R = k.lite ? 5 : 8, P = [], ix = [], a = new T.Vector3(), b = new T.Vector3(), n = new T.Vector3(), u = new T.Vector3();
+    const T = THREE, M = seg || (loop ? (k.lite ? 14 : 40) : k.lite ? w < 0.1 ? 3 : 4 : 9), R = k.lite ? w < 0.13 ? 3 : 5 : 8, P = [], ix = [], a = new T.Vector3(), b = new T.Vector3(), n = new T.Vector3(), u = new T.Vector3();
     for (let i = 0; i <= M; i++) { const t = i / M, p = at(t), e = 0.02; a.copy(at(loop ? t + e : Math.min(1, t + e))).sub(b.copy(at(loop ? t - e : Math.max(0, t - e)))).normalize(); n.set(p.x, p.y < 0 ? 0 : p.y, p.z); n.addScaledVector(a, -n.dot(a)); if (n.lengthSq() < 1e-6) n.set(0, 0, 1); n.normalize(); u.crossVectors(a, n);
       const f = loop ? 1 : t < 0.45 ? 0.62 + 0.38 * Math.sin(t / 0.45 * Math.PI / 2) : tip + (1 - tip) * Math.cos((t - 0.45) / 0.55 * Math.PI / 2), g = Math.max(0.04, f) * (!loop && (i === M || i === 0) ? 0.6 : 1); for (let j = 0; j < R; j++) { const q = j / R * Math.PI * 2, x = Math.cos(q) * w / 2 * g, y = Math.sin(q) * h / 2 * Math.max(0.35, g); P.push(p.x + u.x * x + n.x * y, p.y + u.y * x + n.y * y, p.z + u.z * x + n.z * y); } if (i) for (let j = 0; j < R; j++) { const A = (i - 1) * R, B = i * R, q = (j + 1) % R; ix.push(A + j, B + j, A + q, A + q, B + j, B + q); } }
     if (!loop) for (const [i, d] of [[0, 1], [M, 0]]) { const p = at(i / M), v = P.length / 3; P.push(p.x, p.y, p.z); for (let j = 0; j < R; j++) { const q = (j + 1) % R; d ? ix.push(v, i * R + j, i * R + q) : ix.push(v, i * R + q, i * R + j); } }
@@ -24,10 +24,10 @@
     const T = THREE, N = n || (k.lite ? 16 : 36), M = m || (k.lite ? 5 : 12), P = [], ix = []; for (let i = 0; i <= M; i++) for (let j = 0; j < N; j++) { const q = p(j / N * Math.PI * 2 - Math.PI, i / M); P.push(q.x, q.y, q.z); if (i) { const A = (i - 1) * N, B = i * N, r = (j + 1) % N; ix.push(A + j, B + j, A + r, A + r, B + j, B + r); } }
     const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(P, 3)); g.setIndex(ix); g.computeVertexNormals(); return k.add(g, k.M(c, o), 0, 0, 0);
   };
-  // 胴：[高さ, 半径] を回した形。奥行きは薄く
-  G.torso = function (k, c, l, x, z, dz, o) { const T = THREE, g = new T.LatheGeometry(new T.SplineCurve(l.map(q => new T.Vector2(q[1], q[0]))).getPoints(k.lite ? 7 : 20).map(q => (q.x = Math.max(0.001, q.x), q)), k.lite ? 12 : 36); g.rotateY(Math.PI); g.computeVertexNormals(); g.scale(x, 1, z); g.translate(0, 0, dz); return k.add(g, k.M(c, Object.assign({ side: T.DoubleSide }, o)), 0, 0, 0); };
+  // 胴：[高さ, 半径] を回した形（下から上の順にそろえると、面が外を向く）。奥行きは薄く
+  G.torso = function (k, c, l, x, z, dz, o) { if (l[0][0] > l[l.length - 1][0]) l = l.slice().reverse(); const T = THREE, g = new T.LatheGeometry(new T.SplineCurve(l.map(q => new T.Vector2(q[1], q[0]))).getPoints(k.lite ? 6 : 20).map(q => (q.x = Math.max(0.001, q.x), q)), k.lite ? 12 : 36); g.rotateY(Math.PI); g.computeVertexNormals(); g.scale(x, 1, z); g.translate(0, 0, dz); return k.add(g, k.M(c, Object.assign({ side: T.DoubleSide }, o)), 0, 0, 0); };
   G.softBox = function (k, c, w, h, d, x, y, z, r, o, warp, rad) {
-    if (rad === "o") return oval(k, c, w, h, d, x, y, z, r, o, warp); const T = THREE, R = Math.min(w, h, d) * (rad || 0.5) * 0.98, e = k.lite ? 1 : 2, S = [w, h, d].map(q => { const m = Math.max(1, Math.ceil((q - 2 * R) / (k.lite ? 0.42 : 0.2))); return { n: m + 2 * e, at: (i) => i <= e ? -q / 2 + R * i / e : i >= m + e ? q / 2 - R * (m + 2 * e - i) / e : -q / 2 + R + (q - 2 * R) * (i - e) / m, q }; });
+    if (rad === "o") return oval(k, c, w, h, d, x, y, z, r, o, warp); const T = THREE, R = Math.min(w, h, d) * (rad || 0.5) * 0.98, e = k.lite ? 1 : 2, S = [w, h, d].map(q => { const m = k.lite && q - 2 * R < 0.03 ? 0 : Math.max(1, Math.ceil((q - 2 * R) / (k.lite ? 0.42 : 0.2))); return { n: m + 2 * e, at: (i) => i <= e ? -q / 2 + R * i / e : i >= m + e ? q / 2 - R * (m + 2 * e - i) / e : -q / 2 + R + (m ? (q - 2 * R) * (i - e) / m : 0), q }; });
     const g = new T.BoxGeometry(1, 1, 1, S[0].n, S[1].n, S[2].n), P = g.attributes.position, N = g.attributes.normal, m4 = new T.Matrix4().makeRotationFromEuler(new T.Euler(...(r || [0, 0, 0]))).setPosition(x || 0, y || 0, z || 0), p = new T.Vector3(), n = new T.Vector3();
     for (let i = 0; i < P.count; i++) {
       p.fromBufferAttribute(P, i); ["x", "y", "z"].forEach((u, j) => { const v = S[j].at(Math.round((p[u] + 0.5) * S[j].n)), l = S[j].q / 2 - R, t = Math.max(-l, Math.min(l, v)); n[u] = v - t; p[u] = t; }); n.normalize(); p.addScaledVector(n, R).applyMatrix4(m4); n.transformDirection(m4);
@@ -134,12 +134,12 @@
   G.FACE_BOY = { skin: "#f2c9a0", hair: "#6b3d1e", style: "spiky", eye: "#3a2c22", brow: 0.08, mouth: "smile", shirt: "#d8342c", kid: 1, acc: [], ac: "#ffcb28" };
   // 全身。足もとが y=0、正面が +z、背の高さは約1.5。hold に、抱えて歩く物を入れる。step(歩いた道のり, 歩いているか, 時間) で手足を動かす
   G.makeBoy = function () {
-    const T = THREE, g = new T.Group(), body = new T.Group(), head = new T.Group(), hold = new T.Group(), F = G.FACE_BOY, K = G.toyKit(body), o = { roughness: 0.42, metalness: 0, envMapIntensity: 0.6 }, B = (k, c, w, h, d, x, y, z, r, q) => G.softBox(k, c, w, h, d, x, y, z, r, o, null, q);
-    g.add(body); body.add(head, hold); G.buildFace(G.toyKit(head), F, ""); head.scale.setScalar(0.5); head.position.y = 1.08;      // 首から上と、肩まで
+    const T = THREE, g = new T.Group(), body = new T.Group(), head = new T.Group(), hold = new T.Group(), F = G.FACE_BOY, LK = (q) => Object.assign(G.toyKit(q), { lite: 1 }), K = LK(body), o = { roughness: 0.42, metalness: 0, envMapIntensity: 0.6 }, B = (k, c, w, h, d, x, y, z, r, q) => G.softBox(k, c, w, h, d, x, y, z, r, o, null, q);
+    g.add(body); body.add(head, hold); G.buildFace(LK(head), F, ""); head.scale.setScalar(0.5); head.position.y = 1.08;      // 首から上と、肩まで
     G.torso(K, F.shirt, [[0.62, 0.7], [0.5, 0.94], [0.4, 0.97], [0.335, 0.97], [0.31, 0.9], [0.305, 0]], 0.325, 0.215, -0.02, o); G.torso(K, "#24407c", [[0.4, 0.86], [0.32, 0.92], [0.24, 0.8], [0.21, 0]], 0.32, 0.215, -0.02, o); B(K, F.ac, 0.44, 0.42, 0.22, 0, 0.55, -0.3, null, 0.8); B(K, "#f0a81e", 0.32, 0.18, 0.1, 0, 0.47, -0.41, null, 0.8); B(K, "#e8dfc8", 0.1, 0.06, 0.04, 0, 0.62, -0.42); for (const s of [-1, 1]) G.tuft(K, "#e0a51e", (t) => new T.Vector3(s * 0.17, 0.68 - t * 0.3, 0.155 + Math.sin(t * 2.2) * 0.05), 0.075, 0.05, 1, o);      // 服・半ズボン・リュック
-    const legs = [-1, 1].map(s => { const l = new T.Group(), k = G.toyKit(l); l.position.set(s * 0.15, 0.3, 0); B(k, "#24407c", 0.25, 0.17, 0.29, 0, -0.01, 0, null, 0.7); B(k, F.skin, 0.15, 0.2, 0.16, 0, -0.14, 0); B(k, "#ffffff", 0.17, 0.07, 0.18, 0, -0.19, 0); B(k, "#d8342c", 0.21, 0.12, 0.34, 0, -0.235, 0.045, null, 0.9); B(k, "#ffffff", 0.2, 0.05, 0.32, 0, -0.275, 0.045); body.add(l); return l; });
+    const legs = [-1, 1].map(s => { const l = new T.Group(), k = LK(l); l.position.set(s * 0.15, 0.3, 0); B(k, "#24407c", 0.25, 0.17, 0.29, 0, -0.01, 0, null, 0.7); B(k, F.skin, 0.15, 0.2, 0.16, 0, -0.14, 0); B(k, "#ffffff", 0.17, 0.07, 0.18, 0, -0.19, 0); B(k, "#d8342c", 0.21, 0.12, 0.34, 0, -0.235, 0.045, null, 0.9); B(k, "#ffffff", 0.2, 0.05, 0.32, 0, -0.275, 0.045); body.add(l); return l; });
     for (const s of [-1, 1]) { const V = (x, y, z) => new T.Vector3(x, y, z); G.tuft(K, F.shirt, (t) => V(s * (0.29 + t * 0.09), 0.62 - t * 0.13, -0.01 + t * 0.12), 0.2, 0.19, 0.85, o); G.tuft(K, F.skin, (t) => V(s * (0.37 - t * 0.06), 0.51 - t * 0.09, 0.08 + t * 0.29), 0.125, 0.125, 0.85, o); G.softBox(K, F.skin, 0.15, 0.14, 0.15, s * 0.3, 0.42, 0.39, null, o, null, "o"); }      // 腕は、前でマシンを抱える
-    hold.position.set(0, 0.4, 0.46); g.traverse(m => { if (m.isMesh) m.castShadow = true; });
+    hold.position.set(0, 0.4, 0.46); for (const [p, l] of [[head, head.children.slice()], [body, body.children.filter(m => m.isMesh)], ...legs.map(l => [l, l.children.slice()])]) { const q = new T.Group(); for (const m of l) q.add(m); p.add(G.meltDoll(q)); }      // 部分ごとに1つの形へまとめる
     return { g, hold, step(d, on, t) { const a = on ? Math.sin(d * 5.2) * 0.85 : 0; legs[0].rotation.x = a; legs[1].rotation.x = -a; body.position.y = on ? Math.abs(Math.cos(d * 5.2)) * 0.07 : Math.sin(t * 2.6) * 0.012; body.rotation.x = on ? 0.1 : 0; body.rotation.z = on ? Math.sin(d * 5.2) * 0.04 : 0; head.rotation.y = on ? 0 : Math.max(-1, Math.min(1, Math.sin(t * 0.7) * 2)) * 0.22; } };
   };
 })(window.GAME);

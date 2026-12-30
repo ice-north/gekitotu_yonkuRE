@@ -35,23 +35,23 @@
       float z(vec2 p){ return nf.x * nf.y / (nf.y - texture2D(dep, p).r * (nf.y - nf.x)); }
       float k(vec2 p){ float q = z(p); return clamp((q > range.y ? q - range.y : q < range.x ? q - range.x : 0.) / full, -1., 1.); }
       void main(){ vec2 o = d * .5; vec4 s = vec4(0.); float a = 0.; for (int i = 0; i < 4; i++) { vec2 p = v + o * vec2(i == 0 || i == 2 ? -1. : 1., i < 2 ? -1. : 1.); float q = k(p); s.rgb += min(texture2D(t, p).rgb, vec3(9.)); if (abs(q) > abs(a)) a = q; } gl_FragColor = vec4(s.rgb * .25, a); }`, { dep: { value: null }, nf: { value: new T.Vector2() }, range: { value: new T.Vector2() }, d: { value: new T.Vector2() }, full: { value: 1 } });
-    // 丸いぼけ：まわり40か所を集める。ピントの合った物の色は、ぼけへにじませない。手前のぼけは、奥の物へかぶさる。明るい点は丸く光る
+    // 丸いぼけ：まわりの TAPS か所を集める。ピントの合った物の色は、ぼけへにじませない。手前のぼけは、奥の物へかぶさる。明るい点は丸く光る
     const bokeh = px ? null : mk(`uniform vec2 rad; void main(){
       vec4 c = texture2D(t, v); float m = abs(c.a), w0 = 1. , near = 0.; vec3 s = c.rgb * w0; float w = w0;
-      for (int i = 1; i <= 40; i++) { float f = sqrt(float(i) / 40.), g = float(i) * 2.39996; vec4 q = texture2D(t, v + vec2(cos(g), sin(g)) * f * rad); float z = abs(q.a); if (q.a > c.a) z = min(z, m * 1.6);
+      for (int i = 1; i <= TAPS; i++) { float f = sqrt(float(i) / float(TAPS)), g = float(i) * 2.39996; vec4 q = texture2D(t, v + vec2(cos(g), sin(g)) * f * rad); float z = abs(q.a); if (q.a > c.a) z = min(z, m * 1.6);
         float k = smoothstep(f - .12, f + .06, z); k *= 1. + 1.6 * smoothstep(.75, 2.2, max(q.r, max(q.g, q.b))); s += q.rgb * k; w += k; if (q.a < 0.) near += smoothstep(f - .12, f + .06, z); }
-      gl_FragColor = vec4(s / w, max(m, min(1., near / 40. * 2.2))); }`, { rad: { value: new T.Vector2() } });
+      gl_FragColor = vec4(s / w, max(m, min(1., near / float(TAPS) * 2.2))); }`, { rad: { value: new T.Vector2() } }); if (!px) bokeh.defines = { TAPS: 32 };
     const quad = new T.Mesh(new T.PlaneGeometry(2, 2), copy); quad.frustumCulled = false; scn.add(quad);
     const pass = (m, src, dst) => { quad.material = m; m.uniforms.t.value = src.texture; R.setRenderTarget(dst); R.render(scn, cam); };
     let w = 4, h = 4;
     return {
       fin, dof: { on: false, near: 1, far: 1, full: 1, r: 0.012 },      // near〜far＝ピントの合う距離、full＝最大になるまでの距離、r＝ぼけの半径（画面の高さに対して）
+      taps(n) { if (!px && bokeh.defines.TAPS !== n) { bokeh.defines.TAPS = n; bokeh.needsUpdate = true; } },      // ぼけを集める点の数
       size(W, H) { w = W; h = H; main.setSize(W, H); for (const x of px ? [a, b] : [a, b, e1, e2]) x.setSize(W >> 1, H >> 1); for (const x of [c, d]) x.setSize(W >> 2, H >> 2); },
       render(scene, camera) {
         R.setRenderTarget(main); R.render(scene, camera);
         const inf = R.info.render.triangles;
-        copy.uniforms.k.value = 0; pass(copy, main, a);
-        for (const r of [1, 1.8]) { blur.uniforms.d.value.set(2 * r / w, 0); pass(blur, a, b); blur.uniforms.d.value.set(0, 2 * r / h); pass(blur, b, a); }
+        if (px || fin.uniforms.wet.value > 0.5) { copy.uniforms.k.value = 0; pass(copy, main, a); for (const r of [1, 1.8]) { blur.uniforms.d.value.set(2 * r / w, 0); pass(blur, a, b); blur.uniforms.d.value.set(0, 2 * r / h); pass(blur, b, a); } }      // soft は、ドット絵の上下のぼけと、レンズの水滴だけが使う
         copy.uniforms.k.value = 1.05; pass(copy, main, c);
         for (const r of [1, 2.2]) { blur.uniforms.d.value.set(4 * r / w, 0); pass(blur, c, d); blur.uniforms.d.value.set(0, 4 * r / h); pass(blur, d, c); }
         if (!px) {

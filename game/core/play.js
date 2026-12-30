@@ -224,6 +224,7 @@
   }
   const DIR = new T.Vector3();
   function paintTo(scene, cam, vp) {
+    if (R.getPixelRatio() !== ratio()) { R.setPixelRatio(ratio()); size(); }
     const road = cam === camA || cam === camB; if (!road) post.fin.uniforms.boost.value = 0;      // ガレージには、ブーストの色ずれと水滴を持ちこまない
     { const u = post.fin.uniforms, on = lensNow && road; u.wet.value = on ? 1 : 0; if (on) { u.lens.value = lensNow.tex; u.asp.value = cam.aspect; } }
     // ピント：レースは自分の車から先読みの地点まで、町は少年のいる所。そこから離れた物ほどぼける。見える広さに合わせるので、どのカメラでも同じ見え方になる。操縦台は遠くから大きく写すので、前後の相手が見えるよう広めに合わせる。ガレージと運転席はぼかさない
@@ -291,7 +292,9 @@
 
   // ===== 画質 =====
   const LV = { high: { pr: 2, sh: 2048, grass: 1, post: true, dens: 1, clut: 1 }, mid: { pr: 1.25, sh: 2048, grass: 0.55, post: true, dens: 0.7, clut: 0.7 }, low: { pr: 0.85, sh: 1024, grass: 0.22, post: false, dens: 0.38, clut: 0.35 } }; const grass = () => { if (world.blades) world.blades.count = world.blades.userData.full * Q.grass | 0; if (world.clut) world.clut.count = world.clut.userData.full * Q.clut | 0; };
-  function setQuality(n) { lvName = n; Q = LV[n]; fx.dens = Q.dens; R.setPixelRatio(Math.min(devicePixelRatio || 1, Q.pr)); grass(); if (sun.shadow.mapSize.x !== Q.sh) { sun.shadow.mapSize.set(Q.sh, Q.sh); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } size(); }
+  // 町は物が多く、もともと端がぼけるので、4Kなどの大きな画面では、描く点の数に上限をもうける（文字や札は別に描くので、くっきりしたまま）
+  const ratio = () => { const r = Math.min(devicePixelRatio || 1, Q.pr); return screen === "town" ? Math.min(r, Math.max(0.6, Math.sqrt(2.6e6 / (innerWidth * innerHeight)))) : r; };
+  function setQuality(n) { lvName = n; Q = LV[n]; fx.dens = Q.dens; R.setPixelRatio(ratio()); post.taps(n === "high" ? 32 : 20); grass(); if (sun.shadow.mapSize.x !== Q.sh) { sun.shadow.mapSize.set(Q.sh, Q.sh); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } size(); }
   const ov = $("ov"), oc = ov.getContext("2d"); let OW = 1, OH = 1;
   function size() { const w = innerWidth, h = innerHeight, k = Math.min(2, devicePixelRatio || 1); R.setSize(w, h, false); const b = new T.Vector2(); R.getDrawingBufferSize(b); const vp = duo ? panes()[0] : [0, 0, w, h], kx = vp[2] / w, ky = vp[3] / h; R.setScissorTest(false); R.setViewport(0, 0, w, h); post.size(Math.round(b.x * kx), Math.round(b.y * ky)); for (const c of [camA, camB]) { c.aspect = vp[2] / vp[3]; c.fov = c.userData.fov = w < h ? duo ? 38 : 52 : duo ? 46 : 35; c.updateProjectionMatrix(); } vpH = b.y * ky; fx.U.px.value = vpH / 2 / Math.tan(cam.fov * Math.PI / 360); ov.width = w * k; ov.height = h * k; oc.setTransform(k, 0, 0, k, 0, 0); OW = w; OH = h; }
   addEventListener("resize", () => { size(); if (paused && race && screen !== "hub") draw(1, 0); });
@@ -460,7 +463,7 @@
   // ===== 起動 =====
   const garage = G.makeGarage(R, pmrem); let townMap = null, portMap = null, natMap = null, natId = ""; const natGet = () => { const T = G.town, id = T.natCourse(T.natY(T.data.day), 0); if (id !== natId) { if (natMap) natMap.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); }); natMap = G.makeTownMap(R, pmrem, G.NAT_MAP(id)); natId = id; } return natMap; }, townGet = () => G.town.data && G.town.data.nat.in ? natGet() : G.town.data && G.town.data.port.in ? portMap || (portMap = G.makeTownMap(R, pmrem, G.PORT_MAP)) : townMap || (townMap = G.makeTownMap(R, pmrem));      // いる町の地図
   begin("race"); setQuality(cfg.quality === "auto" ? "high" : cfg.quality); paint();
-  let lastT = 0, fpsT = 0, fpsN = 0, slow = 0;
+  let lastT = 0, townT = 0, fpsT = 0, fpsN = 0, slow = 0;
   // オンライン対戦の毎コマ。相手を待つあいだも、画面は動かす。メニューを開いていても、レースは止まらない
   function netLoop(dt) {
     const I = G.input3, hold = G.netRoom.holding; let m = ""; if (hold) m = "相手の準備を待っています"; else if (net.done) return results();
@@ -480,7 +483,7 @@
     if (fpsT > 1) { const f = fpsN / fpsT; $("fps").textContent = Math.round(f) + " コマ/秒・画質" + { high: "高", mid: "中", low: "低" }[lvName]; fpsT = fpsN = 0; if (!paused && cfg.quality === "auto" && document.hasFocus()) { slow = f < 48 ? slow + 1 : 0; if (slow >= 3 && lvName !== "low") { slow = 0; setQuality(lvName === "high" ? "mid" : "low"); } } }
     if (screen && !cfgKey) padMenu(dt);
     if (screen === "first") { G.firstUI.update(dt, OW, OH); const v = G.firstUI.view; paintTo(v.scene, v.cam); return; }
-    if (screen === "hub") { garage.update(dt, OW, OH); paintTo(garage.scene, garage.cam); return; } if (screen === "town") { G.townUI.update(dt, OW, OH); paintTo(townGet().scene, townGet().cam); return; }
+    if (screen === "hub") { garage.update(dt, OW, OH); paintTo(garage.scene, garage.cam); return; } if (screen === "town") { G.townUI.update(dt, OW, OH); if ((townT += dt) > 0.0125) { townT = 0; paintTo(townGet().scene, townGet().cam); } return; }      // 120Hz以上の画面でも、町を描くのは1秒に60〜72回まで
     if (screen === "home") return;      // スタート画面は、うしろのレースが見えない
     if (job.demo) { acc = Math.min(acc + dt, 0.1); while (acc >= 2 * DT) { acc -= 2 * DT; sim({ steer: 0, thr: 1, brk: 0 }); } draw(1, dt); if (race.t > 40) begin("demo"); return; }
     if (screen === "replay") return rpStep(dt);

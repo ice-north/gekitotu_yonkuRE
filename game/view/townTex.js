@@ -31,7 +31,7 @@
     };
     const c = document.createElement("canvas"); c.width = c.height = S; const x = c.getContext("2d", { willReadFrequently: true });
     NAMES.forEach((n, l) => { x.fillStyle = g(128); x.fillRect(0, 0, S, S); paint[n](x); const d = x.getImageData(0, 0, S, S).data; for (let j = 0; j < S; j++) all.set(d.subarray((S - 1 - j) * S * 4, (S - j) * S * 4), (l * S + j) * S * 4); });      // 絵の下を、面の下に
-    const t = new T.DataArrayTexture(all, S, S, NAMES.length); t.wrapS = t.wrapT = T.RepeatWrapping; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
+    const t = new T.DataArrayTexture(all, S, S, NAMES.length); t.wrapS = t.wrapT = T.RepeatWrapping; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
   };
   // ----- 色と形から、材質を決める -----
   const set = (s) => new Set(s.split(" ").map(c => "#" + c));
