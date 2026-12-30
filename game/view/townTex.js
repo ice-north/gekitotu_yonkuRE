@@ -42,17 +42,22 @@
     return GRASS.has(c) ? ID.grass : SNOW.has(c) && w > 0.3 ? ID.snow : SAND.has(c) ? ID.sand : LEAF.has(c) ? ID.leaf : ROAD.has(c) ? ID.road : WOOD.has(c) ? ID.wood : SOIL.has(c) ? ID.soil : STONE.has(c) ? ID.stone : BOARD.has(c) ? ID.board : BRICK.has(c) ? ID.brick : c === "#4f94bd" ? ID.wave : 0;
   };
   // l＝箱の並び（[中心x,y,z, 幅,高さ,奥行, 色, 向き, 材質の名前]）に合う形を返す
+  // 風：t＝時間 a＝強さ（雨の日は強め、動きをひかえる設定なら0）
+  const wind = { t: { value: 0 }, a: { value: 1 } };
   G.townTex = {
+    wind,
     kind: (b, glow) => NAMES[kind(b, glow)], names: NAMES,
-    geo(T, base, l, glow) { const g = base.clone(), a = new Float32Array(l.length * 2); l.forEach((b, i) => { a[i * 2] = kind(b, glow); a[i * 2 + 1] = SIZE[a[i * 2]]; }); g.setAttribute("aTx", new T.InstancedBufferAttribute(a, 2)); return g; },
+    geo(T, base, l, glow) { const g = base.clone(), a = new Float32Array(l.length * 2); l.forEach((b, i) => { a[i * 2] = kind(b, glow); a[i * 2 + 1] = SIZE[a[i * 2]]; }); g.setAttribute("aTx", new T.InstancedBufferAttribute(a, 2)); if (l.some(b => b[9])) g.setAttribute("aSw", new T.InstancedBufferAttribute(Float32Array.from(l, b => b[9] || 0), 1)); return g; },
     // m（MeshStandardMaterial）に、模様を貼る仕組みを足す。big＝机など、大きい物は模様も大きく
     dress(T, m, big) {
       m.onBeforeCompile = (s) => {
-        s.uniforms.tAt = { value: atlas || (atlas = make(T)) };
-        s.vertexShader = "attribute vec2 aTx; varying vec3 vTu; varying vec3 vTg;\n" + s.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
+        s.uniforms.tAt = { value: atlas || (atlas = make(T)) }; s.uniforms.uWt = wind.t; s.uniforms.uWa = wind.a;
+        s.vertexShader = "attribute vec2 aTx; attribute float aSw; uniform float uWt; uniform float uWa; varying vec3 vTu; varying vec3 vTg;\n" + s.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
           { vec3 sc = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)), q = position * sc + instanceMatrix[3].xyz, n = abs(normal);
             vec2 u = n.y > .4 ? (n.z > .2 ? vec2(q.x, -q.z * 1.25) : q.xz * vec2(1., -1.)) : n.x > .7 ? vec2(q.z, q.y) : q.xy;
             if (aTx.y > 0.) u /= aTx.y * ${big ? big.toFixed(1) : "1."}; else { u = (n.x > .7 ? vec2(position.z, position.y) : position.xy) + .5; if (aTx.x < 15.5) u.x *= max(1., floor((n.x > .7 ? sc.z : sc.x) / .34 + .5)); }
+            if (aTx.x > ${ID.wave - 0.5} && aTx.x < ${ID.wave + 0.5}) u.x -= uWt * uWa * .05;      // 川は流れる
+            if (aSw > .5) { float hy = max(0., q.y - aSw + 1.), ph = instanceMatrix[3].x * .32 + instanceMatrix[3].z * .21, gu = .45 + .55 * sin(uWt * .43 - ph * .6), sw = (sin(uWt * 1.5 - ph) * gu + sin(uWt * 3.1 - ph * 2.3) * .22) * uWa * .085 * hy; transformed.xz += vec2(sw, sw * .35) / sc.xz; }      // 木は、上ほど大きく揺れる。風は町を左から右へ渡る
             vTu = vec3(u, aTx.x); vTg = vec3(q.y, n.y > .4 ? 0. : 1., q.x * .37 + q.z * .23); }`);
         s.fragmentShader = "precision highp sampler2DArray; uniform sampler2DArray tAt; varying vec3 vTu; varying vec3 vTg; vec3 tK;\n" + s.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
           float tL = floor(vTu.z + .5); tK = texture(tAt, vec3(vTu.xy, tL)).rgb * 2.;
@@ -67,6 +72,16 @@
       c.width = W; c.height = T.MathUtils.ceilPowerOfTwo(Y + R); const x = c.getContext("2d"), H = c.height; x.textAlign = "center"; x.textBaseline = "middle"; for (const [a, b, w, s] of Object.values(key)) { x.fillStyle = s.bg; x.fillRect(a, b, w, R); x.strokeStyle = s.fg; x.globalAlpha = 0.55; x.lineWidth = 3; x.strokeRect(a + 5, b + 5, w - 10, R - 10); x.globalAlpha = 1; x.fillStyle = s.fg; x.font = "800 42px 'Gekitotu Dot','Hiragino Sans','Yu Gothic','Noto Sans JP',sans-serif"; x.fillText(s.t, a + w / 2, b + R / 2 + 2, w - 18); }
       const p = [], u = [], n = [], ix = []; l.forEach((s, i) => { const a = s.tip || 0, dy = Math.cos(a) * s.h, dz = -Math.sin(a) * s.h, [cx, cy, w] = put[i]; for (const [e, f] of [[-0.5, 0], [0.5, 0], [0.5, 1], [-0.5, 1]]) { p.push(s.x + e * s.w, s.y + f * dy, s.z + f * dz); n.push(0, Math.sin(a), Math.cos(a)); u.push((cx + 1 + (e + 0.5) * (w - 2)) / W, 1 - (cy + 1 + (1 - f) * (R - 2)) / H); } const q = i * 4; ix.push(q, q + 1, q + 2, q, q + 2, q + 3); });
       const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(p, 3)); g.setAttribute("normal", new T.Float32BufferAttribute(n, 3)); g.setAttribute("uv", new T.Float32BufferAttribute(u, 2)); g.setIndex(ix); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; const m = new T.Mesh(g, new T.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: "#fff", emissiveIntensity: 0, roughness: 0.7 })); m.receiveShadow = true; m.frustumCulled = false; return m;
+    },
+    // 海：沖はゆるくうねり、2枚の波もようがすれちがって光がゆらぐ
+    swell(m) {
+      m.onBeforeCompile = (s) => {
+        s.uniforms.uWt = wind.t; s.uniforms.uWa = wind.a;
+        s.vertexShader = "attribute float aDp; uniform float uWt; uniform float uWa;\n" + s.vertexShader.replace("#include <beginnormal_vertex>", `#include <beginnormal_vertex>
+          float s1 = position.x * .55 + position.y * .8 + uWt * .8, s2 = position.x * -.9 + position.y * .4 + uWt * .55, sA = aDp * uWa; objectNormal.xy -= vec2(cos(s1) * .55 - cos(s2) * .9, cos(s1) * .8 + cos(s2) * .4) * .07 * sA;`)
+          .replace("#include <begin_vertex>", "#include <begin_vertex>\n transformed.z += (sin(s1) + sin(s2)) * .045 * sA;");
+        s.fragmentShader = "uniform float uWt; uniform float uWa;\n" + s.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n diffuseColor.rgb *= mix(1., texture2D(map, vMapUv * vec2(.61, .73) + vec2(.37 - uWt * .007 * uWa, .21 + uWt * .004 * uWa)).r * 1.22, .75);");
+      }; m.customProgramCacheKey = () => "townSea"; return m;
     },
     // 海の波もよう
     ripple(T) { let k = 9; const r = () => (k = k * 16807 % 2147483647) / 2147483647, c = document.createElement("canvas"), x = c.getContext("2d"); c.width = c.height = 512; x.fillStyle = "#e4e4e4"; x.fillRect(0, 0, 512, 512); x.lineCap = "round"; for (let i = 0; i < 520; i++) { const a = r() * 512, b = r() * 512, w = 8 + r() * 26, up = r() < 0.5; x.strokeStyle = up ? "rgba(255,255,255,.55)" : "rgba(150,170,190,.38)"; x.lineWidth = 1.5 + r() * 2; for (const u of [0, -512]) for (const v of [0, -512]) { x.beginPath(); x.moveTo(a + u, b + v); x.quadraticCurveTo(a + u + w / 2, b + v - 5, a + u + w, b + v); x.stroke(); } } const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(7, 5); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; },
