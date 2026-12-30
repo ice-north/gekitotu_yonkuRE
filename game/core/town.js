@@ -295,7 +295,7 @@
       const E = R.ev; if (E) {
         o.town.ev = E; o.town.to = R.to; if (R.type === "last") Object.assign(o, { last: G.TOWN_LAST, laps: 99 }); if (R.team) { o.me.team = 0; o.rivals.forEach((q, i) => { q.team = R.team[i]; }); }
         // 同じマシン：会場で借りた1車種。部品も調整もなし。色だけがちがう
-        if (E.rule === "same") { const id = rnd("rent", D.day)() * G.CARS.length | 0; o.me = { id, spec: G.specOf(id), color: "#c30f18", name: "あなた", parts: {} }; o.rivals.forEach((q, i) => { q.id = id; q.spec = G.specOf(id, null, 1 - sl * 0.022); q.ai.skill -= 0.04; q.color = ["#1f3d9a", "#1c8a45", "#e8b81e", "#7a3cae", "#f2f2ef"][i]; }); }
+        if (E.rule === "same") { const id = rnd("rent", D.day)() * G.CARS.length | 0; o.me = { rent: 1, id, spec: G.specOf(id), color: "#c30f18", name: "あなた", parts: {} }; o.rivals.forEach((q, i) => { q.id = id; q.spec = G.specOf(id, null, 1 - sl * 0.022); q.ai.skill -= 0.04; q.color = ["#1f3d9a", "#1c8a45", "#e8b81e", "#7a3cae", "#f2f2ef"][i]; }); }
       }
       if (D.pocket && R.type !== "time" && !(E && E.rule === "same")) o.me.item = G.TOYS[D.pocket].item; if (R.bro) { o.town.bro = R.bro; o.town.last3 = R.last3; o.town.call = R.call; }
       if (R.type === "time") return Object.assign(o, { noItems: true, times: C.times(lv, G.recId ? R.course.split("~")[0] : R.course, sl) }); if (R.type === "drag") o.laps = 1; if (R.kid) { o.dmg = 1.6; for (const q of o.rivals) q.ai.mood = Math.max(q.ai.mood, 1.4 * Math.max(0.2, 1 - sl * 0.1)); o.town.kid = R.kid; o.town.call = R.call; }
