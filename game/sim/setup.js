@@ -6,7 +6,7 @@
     const S = G.carSpec(G.CARS[id]), I = G.CAR_INFO[id], mul = (o) => { for (const n in o) S[n] *= o[n]; };
     if (I.cls === "軽") mul({ acc: 1.03, weight: 0.95 }); else if (I.cls === "重") mul({ vmax: 1.012, acc: 0.97, weight: 1.07 });
     if (I.drive === 2) { mul({ acc: 0.975, vmax: 1.008, drift: 1.04, charge: 1.2 }); S.rough -= 0.04; }                    // 後輪駆動：滑らせて充電するのが得意
-    const u = (G.CAR_SOUL || {})[id]; if (u) { mul(u.m || {}); S.rough += u.rough || 0; }                    // その車だけの得意と苦手
+    const u = (G.CAR_SOUL || {})[id]; if (u) { mul(u.m || {}); S.rough += u.rough || 0; Object.assign(S, u.x); }                    // その車だけの得意と苦手
     // 走りのくせ（標準のまま乗れば、どの車も乱れない。パーツと調整の合い方で決まる）
     const w0 = S.weight, a0 = S.acc, r0 = S.rough, F = { hd: 0, dp: 0, sk: 0.2, sl: 0.3, ic: 0.3, wh: 0 };
     if (st) {

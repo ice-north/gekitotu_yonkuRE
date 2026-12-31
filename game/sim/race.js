@@ -49,7 +49,7 @@
         if (e[0] === "wall") { const by = this.cars[c.hitBy], pushed = by && this.t - c.hitAt < 1; if (pushed && !c.cl && e[1] > 3) { this.damage(c, Math.min(16, e[1] * 1.7), by, "slam"); c.hitAt = -9; } else if (e[1] > 8.5) this.damage(c, (e[1] - 8.5) * (c.spec.slide ? 0.7 : 1.4), null, "crash"); }
         send(this, "car", c.id, e);
       }
-      c.ev.length = 0;
+      c.ev.length = 0; c.run = cl(c.prog / (this.tr.len * this.laps), 0, 1);
       if (!c.fin) { c.lapT += dt; if (c.speed > c.top) c.top = c.speed; const lap = lapOf(c.prog); if (lap > lap0 && lap > c.laps.length) { c.laps.push(c.lapT); c.best = c.best ? Math.min(c.best, c.lapT) : c.lapT; send(this, "lap", c.id, lap, c.lapT); c.lapT = 0; if (lap >= this.laps) { c.fin = this.t; c.place = this.done++; send(this, "finish", c.id, c.place); } } }
       c.stuck = (c.speed < 0.9 || (c.ai && c.speed < 5 && Math.abs(G.wrapPi(c.yaw - Math.atan2(c.loc.tx, c.loc.tz))) > 1.9)) && !c.fin ? c.stuck + dt : 0; if (c.stuck > 2.6 && c.dead <= 0) { c.stuck = 0; this.respawn(c, true); }
     }
@@ -80,7 +80,7 @@
     if (v.inv > 0 || v.dead > 0 || v.fin || d <= 0 || by && mates(v, by)) return;
     if (v.shield > 0 && by) { v.shield = 0; v.inv = 0.4; send(this, "block", v.id); return; }
     d *= this.dmg / v.spec.tough; v.hp -= d; send(this, "hurt", v.id, d, by ? by.id : -1, why);
-    if (by && by !== v) { by.battery = Math.min(100, by.battery + d * 0.55); v.hitBy = by.id; }
+    if (by && by !== v) { by.battery = Math.min(100, by.battery + d * 0.55); v.hitBy = by.id; if (by.spec.sap) { const q = Math.min(v.battery, d * 0.8); v.battery -= q; by.battery = Math.min(100, by.battery + q); } }      /* sap＝相手の電池を吸い取る */
     if (v.hp <= 0) { v.hp = 0; v.dead = 2; v.outs++; v.drift = 0; v.boosting = false; v.item = null; if (by && by !== v) { by.kos++; by.battery = Math.min(100, by.battery + 30); } send(this, "ko", v.id, by && by !== v ? by.id : -1); }
   };
   P.spin = function (v, dir, by) { if (v.spinT > 0 || v.noSpin > this.t || v.inv > 0 || v.shield > 0 || by && mates(v, by)) return false; v.spinT = G.TUNING.spinTime; v.spinDir = dir || 1; v.noSpin = this.t + 2.2; v.drift = 0; send(this, "spin", v.id, by ? by.id : -1); return true; };

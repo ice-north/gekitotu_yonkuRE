@@ -40,7 +40,7 @@
   function cars() {
     const D = C.data, id = C.car().id, now = id;
     const list = D.cars.map(c => c.id);
-    $("body").innerHTML = `<p class="fit soul">${G.CAR_JP[id]}<small>${soul(id)}</small></p><div class="cars">${list.map(i => { const q = G.CAR_INFO[i], ow = C.owned(i) >= 0; return btn("car", i, `<b>${G.CAR_JP[i]}</b><small>${i === now ? "使用中" : C.free ? "" : ow ? "所有" : q.lg > C.stock() ? lockAt(q.lg) + "から" : yen(q.price)}</small><small class="chips">${carChips(i)}</small>`, (i === id ? "on " : "") + (ow ? "own " : "") + (q.lg > C.stock() && !ow ? "lock" : "")); }).join("")}</div>${C.free ? `<p class="say">全26台を、自由に選べます。${C.net ? "付けた部品と調整は、マシンを替えてもそのまま残ります。" : "組み立ては、マシンごとに覚えます。"}</p>` : `<p class="say">パーツは一度買えば、どのマシンにも付けられます。</p>${store && C.shop() !== "port" ? btn("goshop", "car", "ショップで、ほかのマシンを見る", "toshop") : ""}`}`;
+    $("body").innerHTML = `<p class="fit soul">${G.CAR_JP[id]}<small>${soul(id)}</small></p><div class="cars">${list.map(i => { const q = G.CAR_INFO[i], ow = C.owned(i) >= 0; return btn("car", i, `<b>${G.CAR_JP[i]}</b><small>${i === now ? "使用中" : C.free ? "" : ow ? "所有" : q.lg > C.stock() ? lockAt(q.lg) + "から" : yen(q.price)}</small><small class="chips">${carChips(i)}</small>`, (i === id ? "on " : "") + (ow ? "own " : "") + (q.lg > C.stock() && !ow ? "lock" : "")); }).join("")}</div>${C.free ? `<p class="say">全${G.CARS.length}台を、自由に選べます。${C.net ? "付けた部品と調整は、マシンを替えてもそのまま残ります。" : "組み立ては、マシンごとに覚えます。"}</p>` : `<p class="say">パーツは一度買えば、どのマシンにも付けられます。</p>${store && C.shop() !== "port" ? btn("goshop", "car", "ショップで、ほかのマシンを見る", "toshop") : ""}`}`;
     $("foot").innerHTML = toRace();
   }
   // ----- パーツ -----
@@ -61,7 +61,7 @@
   let eye = null, fresh = "";      // eye＝見わたしていて、触れたマシン
   function room() {
     const D = C.data, n = D.cars.length, r = G.garageRank(n), nx = G.GARAGE_RANKS[r + 1], S = stock(), cup = S.cups.filter(Boolean).length, id = eye == null ? C.car().id : eye;
-    $("rmh").innerHTML = `<h1>${fresh ? `<small>ガレージが広がった！</small>` : ""}${G.GARAGE_RANKS[r].jp}</h1><p>マシン <b>${n}</b>/26　部品 <b>${D.parts.length}</b>/${G.PARTS.filter(p => p.lg < 9 || D.parts.includes(p.id)).length}　トロフィー <b>${cup}</b>/${G.LEAGUES.length}</p>${nx ? `<p class="nx">あと${nx.n - n}台で「${nx.jp}」に広がります</p>` : `<p class="nx">全26台がそろいました。おめでとうございます！</p>`}`;
+    $("rmh").innerHTML = `<h1>${fresh ? `<small>ガレージが広がった！</small>` : ""}${G.GARAGE_RANKS[r].jp}</h1><p>マシン <b>${n}</b>/${G.CARS.length}　部品 <b>${D.parts.length}</b>/${G.PARTS.filter(p => p.lg < 9 || D.parts.includes(p.id)).length}　トロフィー <b>${cup}</b>/${G.LEAGUES.length}</p>${nx ? `<p class="nx">あと${nx.n - n}台で「${nx.jp}」に広がります</p>` : `<p class="nx">${n < G.CARS.length ? `あと${G.CARS.length - n}台で、全車がそろいます` : `全${n}台がそろいました。おめでとうございます！`}</p>`}`;
     $("rmf").innerHTML = `<p><b>${G.CAR_JP[id]}</b>${eye == null || eye === C.car().id ? "いま乗っているマシン" : `<small>${soul(id)}</small>`}</p>${btn("ride", -1, "◀ 前のマシン")}${btn("ride", 1, "次のマシン ▶")}${eye != null && eye !== C.car().id ? btn("mount", eye, "このマシンに乗る", "go") : ""}${btn("unwide", "", "もどる")}`;
   }
   function wide(on, why) { fresh = why || ""; eye = null; $("hub").classList.toggle("wide", on); $("roomui").hidden = !on; P.garage.look(on, (id) => { eye = id; P.garage.glow(id == null ? -1 : id); room(); }); if (on) { room(); const b = $("rmf").querySelector("[data-a=unwide]"); if (b) b.focus({ preventScroll: true }); } }
@@ -90,7 +90,7 @@
   // ガレージに出す姿：部品を選んでいる間は、付ける前でも、付けた姿を見せる
   const look = () => { const o = C.looks(); if (tab === "shop" && aisle !== "car" && pick != null) { const s = G.SLOTS[slot].id; if (pick) o[s] = pick; else delete o[s]; } return o; };
   const soul = (id) => `<i class="gd">○ ${G.CAR_SOUL[id].good}</i><i class="bd">× ${G.CAR_SOUL[id].bad}</i>`;
-  // 26台の平均と比べて、目立つ能力の札（上から2つと、いちばん低いもの）
+  // 全車の平均と比べて、目立つ能力の札（上から2つと、いちばん低いもの）
   const carChips = (id) => { const A = carChips.a = carChips.a || G.CARS.map((_, i) => G.statsOf(G.specOf(i))), d = A[id].map((v, k) => v - A.reduce((s, q) => s + q[k], 0) / A.length), o = d.map((v, k) => [v, k]).sort((a, b) => b[0] - a[0]), keep = new Set([o[0][1], o[1][1], o[7][1]]); return G.statChips(d.map((v, k) => keep.has(k) && Math.abs(v) > 3 ? v : 0)); };
   function head(id) { const I = G.CAR_INFO[id]; $("cname").innerHTML = `${G.CAR_JP[id]}<small>${I.drive === 2 ? "後輪駆動" : "四輪駆動"}・${I.cls}量級</small>`; }
   function draw() {

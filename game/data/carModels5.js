@@ -1,4 +1,4 @@
-// tools/proto/remake2.js - 今あるマシンの形を土台にした新しいマシン（その2）。色は元の車の主な色を土台に、題材を差し色にする。書き方は remake.js と同じ（まだゲームからは読みこまない）
+// game/data/carModels5.js - 今あるマシンの形を土台にした新しいマシン（その2）。色は元の車の主な色を土台に、題材を差し色にする。書き方は carModels4.js と同じ（まだゲームからは読みこまない）
 (function (G) {
   const M = G.CAR_MODELS, remake = G.remake, INK = "#1d1e24";
   // 削る：左右対称の範囲を消す。x は中心からの幅

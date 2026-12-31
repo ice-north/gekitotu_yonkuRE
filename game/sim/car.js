@@ -35,7 +35,7 @@
   };
   G.newCar = function (spec) {
     return { spec, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, om: 0, steer: 0, drift: 0, B: 0, driftT: 0, driftLen: 0, driftBat: 0, cellT: 0, ground: true, air: 0, battery: 40, boosting: false, surf: "dirt",
-      hp: 100, inv: 0, shove: 0, spinT: 0, spinDir: 0, jam: 0, flat: 0, tackT: 0, tackDir: 0, tackCd: 0, free: 0, draft: 0, rubber: 1, shield: 0, soft: 0, skidT: 0, skidCd: 0, skidDir: 1, load: 0, sunk: 0, aq: 0, inW: 0, spray: 0, whT: 0, whOk: 1, hops: 0, pops: 0, wade: 0, burn: 0, regen: 0, flap: 0, flapS: 0, wind: 0, gearN: 0, shiftT: 0, turCd: 0, res: 1, resLap: -1, over: null, tilt: 0, dead: 0, clock: 0,
+      hp: 100, inv: 0, shove: 0, spinT: 0, spinDir: 0, jam: 0, flat: 0, tackT: 0, tackDir: 0, tackCd: 0, free: 0, draft: 0, rubber: 1, shield: 0, soft: 0, skidT: 0, skidCd: 0, skidDir: 1, load: 0, sunk: 0, aq: 0, inW: 0, spray: 0, whT: 0, whOk: 1, hops: 0, pops: 0, wade: 0, burn: 0, regen: 0, flap: 0, flapS: 0, wind: 0, run: 0, gearN: 0, shiftT: 0, turCd: 0, res: 1, resLap: -1, over: null, tilt: 0, dead: 0, clock: 0,
       loc: { i: 0, s: 0, lat: 0 }, prog: 0, lap: 0, pitch: 0, roll: 0, slope: 0, side: 0, bank: 0, speed: 0, u: 0, slip: 0, phi: 0, bump: 0, ev: [] };
   };
   G.placeCar = function (c, tr, s, lat) {
@@ -94,7 +94,7 @@
     if (S.solar && tr.sun) c.battery = Math.min(100, c.battery + 1.2 * tr.sun * dt);
     if (S.trickle) c.battery = Math.min(100, c.battery + S.trickle * dt);
     const bogK = 1 - S.bog * 0.55 * c.sunk, skK = c.skidT > 0 ? 0.55 : 1;
-    /* last=傷つくほど速い（残り70から効きはじめ、15で最大） */ const lk = S.last ? G.smooth01((70 - c.hp) / 55) : 0, sv = G.susV(S, c.surf), vmax = S.vmax * vK * (1 + 0.065 * lk) * sv * bogK * c.rubber * (1 + 0.055 * c.draft * (S.slip || 1)) * (c.flat > 0 ? 0.72 : 1) * press(pud ? sf.v + (0.985 - sf.v) * c.aq : S.paddle && soft ? sf.v + (1 - sf.v) * 0.45 : sf.v) * (c.boosting ? 1 + (T.boostTop - 1) * S.bst : 1), ty = (S.tyre && S.tyre[c.surf] || 1) * (tr.wet || pud ? S.wet || 1 : 1), acc = S.acc * aK * (1 + 0.2 * lk) * sv * (1 + 0.2 * c.draft * (S.slip || 1)) * press(pud ? sf.a + (0.94 - sf.a) * c.aq : sf.a) * bogK * skK * (c.boosting ? 1 + (T.boostAcc - 1) * S.bst : 1) * ty, grip = gK * (1 - FLOAT * c.aq) * ty * G.susG(S, c.surf) * rough(sf.g) * (1 + c.bank * 0.35) * (1 + c.tilt * 1.15) * (S.df ? 1 + S.df * Math.min(1.6, (v / 18) ** 2) : 1) * skK * (c.flat > 0 ? 0.6 : 1);
+    /* late=ゴールに近いほど速い（c.run＝レースの進み 0〜1） last=傷つくほど速い（残り70から効きはじめ、15で最大） */ const lk = S.last ? G.smooth01((70 - c.hp) / 55) : 0, sv = G.susV(S, c.surf), vmax = S.vmax * vK * (1 + 0.065 * lk) * (S.late ? 0.985 + 0.045 * c.run : 1) * sv * bogK * c.rubber * (1 + 0.055 * c.draft * (S.slip || 1)) * (c.flat > 0 ? 0.72 : 1) * press(pud ? sf.v + (0.985 - sf.v) * c.aq : S.paddle && soft ? sf.v + (1 - sf.v) * 0.45 : sf.v) * (c.boosting ? 1 + (T.boostTop - 1) * S.bst : 1), ty = (S.tyre && S.tyre[c.surf] || 1) * (tr.wet || pud ? S.wet || 1 : 1), acc = S.acc * aK * (1 + 0.2 * lk) * sv * (1 + 0.2 * c.draft * (S.slip || 1)) * press(pud ? sf.a + (0.94 - sf.a) * c.aq : sf.a) * bogK * skK * (c.boosting ? 1 + (T.boostAcc - 1) * S.bst : 1) * ty, grip = gK * (1 - FLOAT * c.aq) * ty * G.susG(S, c.surf) * rough(sf.g) * (1 + c.bank * 0.35) * (1 + c.tilt * 1.15) * (S.df ? 1 + S.df * Math.min(1.6, (v / 18) ** 2) : 1) * skK * (c.flat > 0 ? 0.6 : 1);
     const push = (sp) => sp < vmax ? inp.thr * acc * (1 - (Math.max(0, sp) / vmax) ** 2) : -Math.min(9, (sp - vmax) * 2.4);
 
     if (c.ground && c.spinT > 0) {                               // スピン：くるっと1回転しながらすべる

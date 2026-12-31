@@ -1,4 +1,4 @@
-// tools/proto/remake.js - 今あるマシンの形を土台に、一部の部品・色・模様・名前を変えた試作（まだゲームからは読みこまない）
+// game/data/carModels4.js - carModels〜3 の形を土台に、一部の部品・色・模様・名前を変えたマシン
 // remake(新しい id, 土台の id, { palette, skip:[使わない共通部品], edit(k, P)＝形ができたあとの足し引き, decal(d) })
 (function (G) {
   const M = G.CAR_MODELS, none = () => {};
@@ -10,7 +10,7 @@
     });
   }
 
-  G.remake = remake;                                         // remake2.js からも使う
+  G.remake = remake;                                         // carModels5.js からも使う
 
   // ===== ヘビーヒッター：押し合いに強い。青い車体に白い張り出し、太い綱の前バンパー、低くて大きい2段の羽 =====
   remake("heavyhitter", 20, {

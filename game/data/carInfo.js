@@ -1,7 +1,16 @@
-// game/data/carInfo.js - マシンの日本語名（番号は src/data/cars.js の id）
-(typeof window !== "undefined" ? window.GAME : globalThis.GAME).CAR_JP = ["ブーメラン", "フォックス", "ファルコン", "スーパーセイバー", "サンダーショット", "スーパードラゴン", "ファイヤードラゴン", "サンダードラゴン", "エンペラー", "バーニングサン", "シューティングスター", "キャノンボール", "ダンシングドール", "ドラゴンSP1", "ドラゴンSP2", "ドラゴンSP3", "サンダーSP", "アバンテSP", "ホットショット", "ホーネット", "ビッグウイッグ", "グラスホッパーII", "ライジングバード", "バンキッシュ", "セイントドラゴン", "スコーチャー"];
+// game/data/carInfo.js - RCレースのマシン：新作6台の性能と、全車の日本語名・個性（番号は、0〜25が src/data/cars.js の id、26からが新作）
+// 新作はRCレースだけ。性能の合計は、ほかの車と同じ42点
+(typeof window !== "undefined" ? window.GAME : globalThis.GAME).CARS.push(
+  { id: 26, name: "MORPHO VEIL",        speed: 7, accel: 7, brake: 6, offroad: 4, attack: 4, durability: 5, handling: 9 },
+  { id: 27, name: "ARC GRIMOIRE",       speed: 9, accel: 5, brake: 6, offroad: 5, attack: 5, durability: 6, handling: 6 },
+  { id: 28, name: "NOCTURNE ROSE",      speed: 7, accel: 9, brake: 5, offroad: 4, attack: 8, durability: 5, handling: 4 },
+  { id: 29, name: "ROUGE NOIR",         speed: 8, accel: 6, brake: 5, offroad: 4, attack: 6, durability: 6, handling: 7 },
+  { id: 30, name: "PARASITE EXPRESS",   speed: 8, accel: 6, brake: 5, offroad: 5, attack: 8, durability: 6, handling: 4 },
+  { id: 31, name: "LIGHTNING PRINCESS", speed: 7, accel: 9, brake: 5, offroad: 5, attack: 5, durability: 4, handling: 7 },
+);
+(typeof window !== "undefined" ? window.GAME : globalThis.GAME).CAR_JP = ["ホワイトファング", "シルバーリンクス", "イーグル", "ミッドナイトレイ", "ボルトランナー", "グレイシャー", "レッドフェニックス", "ストームレイヴン", "ロイヤルクレスト", "マグマコア", "コメットテイル", "アイアンタスク", "クリムゾンワルツ", "グレイシャー・オーロラ", "ゴールドフェニックス", "ストームレイヴン・ゼロ", "ボルトランナー・ゼロ", "アズールエッジ", "スカーレットジャブ", "ナイトスティンガー", "ヘビーヒッター", "デザートホッパー", "スカイレイダー", "シャドウメイル", "パールサーペント", "サイドワインダー", "モルフォヴェイル", "アークグリモア", "ノクターンローズ", "ルージュノワール", "パラサイトエクスプレス", "ライトニングプリンセス"];
 // マシンの個性（RCレースだけ。バトルモードには使わない）。もとの性能に掛ける・足す
-//   m … 掛け算（specOf と同じ名前） rough … 悪路の強さへの足し算 land … 土・泥・芝・砂・雪での食いつき good / bad … 画面に出す長所と短所
+//   m … 掛け算（specOf と同じ名前） rough … 悪路の強さへの足し算 land … 土・泥・芝・砂・雪での食いつき x … 特別な力 good / bad … 画面に出す長所と短所
 (typeof window !== "undefined" ? window.GAME : globalThis.GAME).CAR_SOUL = {
   0: { good: "くせがなく、少しこわれにくい", bad: "一番になれるものはない", m: { tough: 1.1, use: 0.92, vmax: 1.006 } },
   1: { good: "カーブとドリフトがうまい", bad: "ぶつけ合いは苦手", m: { grip: 1.03, charge: 1.15, power: 0.88, vmax: 1.006 } },
@@ -29,4 +38,10 @@
   23: { good: "電池が長もちして、終盤に強い", bad: "出足が重い", m: { use: 0.74, acc: 0.9, vmax: 0.996 } },
   24: { good: "重くて頑丈なのに速い", bad: "曲がりが重く、ブーストは弱い", m: { weight: 1.05, tough: 1.08, bst: 0.8, vmax: 1.008 } },
   25: { good: "横すべりの達人", bad: "まっすぐ曲がるのは苦手", m: { drift: 1.12, charge: 1.25, grip: 0.95, vmax: 1.002 } },
+  26: { good: "舞うように、すばやく曲がる", bad: "軽くて、ぶつかり合いに弱い", m: { grip: 1.02, charge: 1.2, power: 0.85, push: 0.88, vmax: 1.004 } },
+  27: { good: "最高速が高く、電池も長もち", bad: "出足がゆっくり", m: { use: 0.76, acc: 0.9 } },
+  28: { good: "出足がするどく、体当たりも強い", bad: "電池がすぐ減る", m: { power: 1.12, use: 1.35, vmax: 1.004 } },
+  29: { good: "ゴールに近づくほど速くなる", bad: "序盤は、のびない", x: { late: 1 } },
+  30: { good: "体当たりで、相手の電池を吸い取る", bad: "カーブが苦手", x: { sap: 1 } },
+  31: { good: "出足と充電が、いなずまのように速い", bad: "とてもこわれやすい", m: { charge: 1.4, acc: 1.03, tough: 0.84 } },
 };

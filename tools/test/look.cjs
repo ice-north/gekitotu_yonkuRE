@@ -1,9 +1,9 @@
-// 部品の見た目の試験：26台×全部の部品で、車体から浮いていないか・地面にめりこまないか・タイヤに重ならないか。node tools/test/look.cjs
+// 部品の見た目の試験：32台×全部の部品で、車体から浮いていないか・地面にめりこまないか・タイヤに重ならないか。node tools/test/look.cjs
 globalThis.window = globalThis; const R = __dirname + "/../../", fs = require("fs"), vm = require("vm"), G = globalThis.GAME = {}; globalThis.document = { createElement: () => ({ getContext: () => null }) };
-for (const f of ["src/data/cars.js", "game/data/carInfo.js", "game/data/careerData.js", "game/data/carModels.js", "game/data/carModels2.js", "game/data/carModels3.js", "game/view/carMesh.js", "game/view/partMesh.js"]) vm.runInThisContext(fs.readFileSync(R + f, "utf8"), f);
+for (const f of ["src/data/cars.js", "game/data/carInfo.js", "game/data/careerData.js", "game/data/carModels.js", "game/data/carModels2.js", "game/data/carModels3.js", "game/data/carModels4.js", "game/data/carModels5.js", "game/data/carModels6.js", "game/data/carModels7.js", "game/view/carMesh.js", "game/view/partMesh.js"]) vm.runInThisContext(fs.readFileSync(R + f, "utf8"), f);
 let bad = 0, n = 0; const ng = {}, P = G.partMesh, H = G.carMesh.HUB, cells = (k) => { const o = []; for (let z = 0; z < k.nz; z++) for (let y = 0; y < k.ny; y++) for (let x = 0; x < k.nx; x++) if (k.grid[(z * k.ny + y) * k.nx + x]) o.push([k.b.x0 + (x + 0.5) * k.VX, k.b.y0 + (y + 0.5) * k.VX, k.b.z0 + (z + 0.5) * k.VX]); return o; };
 const miss = G.PARTS.filter(p => p.slot === "tyre" ? !P.TYRE[p.id] : p.slot === "wing" ? !P.WING[p.id] : p.slot === "elec" ? !P.ELEC[p.id] : p.slot === "gear" ? !P.GEAR[p.id] : !P.MAKE[p.id]).map(p => p.id); if (miss.length) { bad++; console.log("NG  形のない部品 " + miss); }
-for (let id = 0; id < 26; id++) {
+for (let id = 0; id < 32; id++) {
   const c = G.carMesh.kit(id), solid = (x, y, z, r) => { const v = c.VX, q = Math.ceil(r / v), i0 = Math.floor((x - c.b.x0) / v), j0 = Math.floor((y - c.b.y0) / v), l0 = Math.floor((z - c.b.z0) / v); for (let l = l0 - q; l <= l0 + q; l++) for (let j = j0 - q; j <= j0 + q; j++) for (let i = i0 - q; i <= i0 + q; i++) if (i >= 0 && j >= 0 && l >= 0 && i < c.nx && j < c.ny && l < c.nz && c.grid[(l * c.ny + j) * c.nx + i]) return true; return false; };
   const put = (p, why) => { bad++; (ng[p + " " + why] = ng[p + " " + why] || []).push(G.CAR_JP[id]); };
   for (const p of G.PARTS) {

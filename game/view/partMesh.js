@@ -3,7 +3,7 @@
 // 取り付ける場所は、車ごとに車体のボクセルから求める（場所の決め方は anchors、車ごとの直しは FIX）
 (function (G) {
   const VX = 1.6, STEEL = "#c4cad4", DARK = "#24272e", GOLD = "#e0aa3a", RED = "#d8322c", BLUE = "#2f6fd0", GREEN = "#36a852";
-  const FIX = {}, spots = {};
+  const FIX = { 27: { deck: 35 } }, spots = {};
   // 車体から取り付け場所を求める。top(x,z)＝下からつながった車体の上面の高さ（宙に浮くウイングは数えない）
   function anchors(id) {
     if (spots[id]) return spots[id]; const k = G.carMesh.kit(id), { nx, ny, nz, grid, b, VX: v } = k, at = (i, j, l) => i >= 0 && j >= 0 && l >= 0 && i < nx && j < ny && l < nz && grid[(l * ny + j) * nx + i];

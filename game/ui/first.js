@@ -2,7 +2,7 @@
 //   左右で車を選び、決定で「このマシンで始める」へ。そこでもう一度決定すると、走り去って町へ
 (function (G) {
   const $ = (id) => document.getElementById(id), P = G.play, C = G.career, ids = G.STARTERS, calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const say = { 18: "出足と曲がりがよい。迷ったらこれ", 19: "加速とドリフトが得意。最高速は低め", 1: "カーブが得意。滑らせて充電しやすい", 0: "くせがなく、少し頑丈" }, tint = { 18: "#d2352f", 19: "#e0a21c", 1: "#2f79c4", 0: "#3b9a63" };
+  const say = { 18: "出足と曲がりがよい。迷ったらこれ", 19: "加速とドリフトが得意。最高速は低め", 1: "カーブが得意。滑らせて充電しやすい", 0: "くせがなく、少し頑丈" }, tint = { 18: "#d2352f", 19: "#e0a21c", 1: "#7f8da3", 0: "#3b9a63" };
   const all = ids.map(id => G.statsOf(G.specOf(id))), avg = all[0].map((_, k) => all.reduce((s, l) => s + l[k], 0) / all.length), SV = G.makeStatView($("f_st"), document.createElement("div"));
   let V = null, sel = 0, busy = 0;
   $("f_cs").innerHTML = ids.map((id, i) => `<button data-i="${i}" style="--c:${tint[id]}"><img alt=""><b>${G.CAR_JP[id]}</b></button>`).join(""); const cards = [...$("f_cs").children];
