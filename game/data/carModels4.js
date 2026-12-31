@@ -75,19 +75,18 @@
     },
   });
 
-  // ===== フレイムワイバーン：火をふくブースト。赤い車体に、金とだいだいの尾羽。2本の角を、火を吹く筒の束に =====
+  // ===== フレイムワイバーン（出足とブースト）：後ろの2つの盛り上がりが、先へ行くほど炎の色に燃える =====
   remake("flamewyvern", 6, {
-    skip: ["shock"], set: { hub: "silver", sheetHalf: 8 },
-    palette: { main: "#cf1f2a", sub: "#cf1f2a", glass: "#3a1016", red: "#f07622", gold: "#f6c03a", silver: "#e6a82c", ink: "#2a0d12", deep: "#7a0f1c", orange: "#f07622" },
-    edit(k, P) {
-      // 角を、赤い筒3本ずつの束に。口は金のふちで、中は黒い
-      k.fill(null, [-30, 30, 26, 57, -78, -47], (x, y, z) => Math.abs(x) > 9 && y > 28);
-      for (const [x, y, z] of [[12, 41, -70], [19.6, 41, -66], [15.8, 47.6, -62]]) { k.cyl("red", "z", [x, y], 3.7, [z, -34]); k.cyl("gold", "z", [x, y], 4.2, [z, z + 4]); k.cyl("ink", "z", [x, y], 2.3, [z - 1, z + 2.4]); k.cyl("gold", "z", [x, y], 4, [-46, -43]); }
-      k.box("ink", [10, 21], [34, 38], [-54, -40]);
-      P.shock(k, [23, 20, -48], [21, 34, -44], "metal", "gold", 2.2);
-      // 鼻先に金のふち、前に短い2本の筒ライト
-      k.paint("main", (x, y, z) => z > 52 ? "gold" : y < 15.4 && z > -30 ? "deep" : null);
-      k.box("ink", [10, 14], [22, 27], [38, 44]); k.cyl("red", "z", [13, 29], 3.5, [36, 44]); k.cyl("gold", "z", [13, 29], 3.5, [44, 46]);
+    set: { hub: "silver", sheetHalf: 8 },
+    palette: { main: "#cf1f2a", sub: "#cf1f2a", red: "#f07622", gold: "#f6c03a", silver: "#e6a82c", ink: "#2a0d12", deep: "#7a0f1c", orange: "#f07622" },
+    edit(k) {
+      // 盛り上がりの先を、オレンジから金へ。横に、後ろ向きの黒い切れこみ
+      k.paint("main", (x, y, z) => {
+        if (z > 52) return "gold"; if (y < 15.4 && z > -30) return "deep";
+        if (z > -44 || x < 10 || y < 29) return null;
+        const t = -z + Math.abs((y * 1.3 + x) % 7 - 3.5) * 1.8; return t > 70 ? "gold" : t > 61 ? "orange" : null;
+      });
+      for (const z of [-30, -36, -42]) k.paint("main", (x, y, w) => x > 18.6 && y > 34.6 && y < 40.6 && Math.abs(w - z + (y - 37) * 0.5) < 1 ? "ink" : null);
     },
     decal(d) {
       // 尾羽：根もとが細く、先がふくらんで、とがる1枚。a＝根もと、t＝向き、L＝長さ
