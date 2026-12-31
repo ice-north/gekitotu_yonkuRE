@@ -39,8 +39,8 @@
     },
   });
 
-  // ===== ミッドナイトレイ（最高速）：後ろのデッキを、エイのひれと細い尾に =====
-  remake("midnightray", 3, {
+  // ===== インターセプター（最高速）：後ろのデッキを、エイのひれと細い尾に =====
+  remake("interceptor", 3, {
     skip: ["frontShock"], palette: { main: "#a6a9b2", red: "#cb1f45", blue: "#1f55b4", orange: "#e8671c", steel: "#1b2a62", ray: "#1b2a62", rim: "#cb1f45", ink: INK },
     edit(k) {
       cut(k, (x, y, z) => z < -50 && y > 30);
@@ -116,9 +116,9 @@
     },
   });
 
-  // ===== マグマコア（体当たりが熱い）：むき出しのエンジンを、溶岩が燃える炉に =====
+  // ===== ソーラーフレア（体当たりが熱い）：むき出しのエンジンを、溶岩が燃える炉に =====
   const crack = (g, m, w) => { g.line(m, [[22, 14], [12, 19], [6, 17], [-4, 25], [-12, 22], [-20, 31], [-34, 34]], w); g.line(m, [[-4, 25], [-2, 32]], w * 0.8); g.line(m, [[-12, 22], [-18, 14]], w * 0.8); g.line(m, [[-20, 31], [-30, 24], [-36, 27]], w * 0.8); };
-  remake("magmacore", 9, {
+  remake("solarflare", 9, {
     palette: { main: "#0f8050", orange: "#f0901c", yellow: "#f6cf3a", red: "#c8202e", lava: "#ff7a1e", hot: "#ffd23f", rock: "#2f2b30", silver: "#5a5560" },
     edit(k) {
       cut(k, (x, y, z) => x < 15 && y > 33 && z < -40);
@@ -249,8 +249,8 @@
     },
   });
 
-  // ===== サイドワインダー（横すべりの達人）：後ろのアーチを、ななめに取り付けた1枚の羽に =====
-  remake("sidewinder", 25, {
+  // ===== ブレイザー（横すべりの達人）：後ろのアーチを、ななめに取り付けた1枚の羽に =====
+  remake("blazer", 25, {
     palette: { main: "#1f49b0", sub: "#1f49b0", canopy: "#8f939e", sky: "#2f8fd0", yellow: "#f3bd1e", red: "#cc2432", ink: "#f1f1ee", band: "#2f8fd0", pipe: INK },
     edit(k) {
       cut(k, (x, y, z) => x < 20 && y > 36 && z < -43 || x > 12.4 && x < 18 && y > 41 && z < -20);
