@@ -149,7 +149,7 @@
     },
   };
 
-  // ===== アークグリモア：白と金のくさび形のバギー。鼻先に黒白のしま、肩から後ろへ流れる銀の2本の筋、開いた本のページのように反った2段の羽 =====
+  // ===== アークグリモア：白と金のくさび形のバギー。鼻先に黒白のしま、肩から後ろへ流れる銀の2本の筋、まっすぐな浅いV字の2段の羽 =====
   M.arcgrimoire = {
     cockpit: 13, roofMin: 60, hub: "white", spoke: true, sheetHalf: 6, sheetW: 18, bareWing: true,
     palette: { main: "#f3f2ec", tome: "#1d5a50", wing: "#f3f2ec", page: "#aeb7ca", night: "#0a2530", gold: "#d9ab44", white: "#d9ab44", glass: "#0b0c10", shine: "#3b4252", ink: "#1b1f2a", hair: "#d3d9e6", hair2: "#9fa9c0", boot: "#5b3a29", steel: "#c9cede", gem: "#c9222e", lamp: "#fff3c8" },
@@ -172,14 +172,14 @@
       // 鼻先：両わきに細いライト、まん中に、金でふちどった黒白のしま
       k.paint("main", (x, y, z) => { const v = at(pod, z); if (!v) return null; if (z > 58 && y < 14) return "ink"; if (z > 48 && z < 55 && x > 5 && y > 15 && y < 17.6) return "lamp"; const w = 1.6 + (62 - z) * 0.17; return z > 22 && y > v[4] - 5 && x < w + 1.8 ? (x < w ? (Math.floor((z + 100) / 3) % 2 ? "ink" : "main") : "gold") : null; });
       if (!k.bare) {
-        // 羽：背から左右へ、ページのように反って開く。上の段は白、下の段は深い緑の表紙
-        const Y = (x) => 43 + 9.4 * Math.pow(Math.sin(Math.min(1, x / 36) * 1.5708), 0.8) - Math.pow(Math.max(0, x - 30) / 16, 2) * 3.4;
+        // 羽：背から左右へ、まっすぐ開く浅いV字。上の段は白、下の段は深い緑の表紙
+        const Y = (x) => 47 + x * 0.16;
         const f = (x) => -46 - x * 0.22, b = (x) => -72 + x * 0.05;
         k.fill("tome", [-47, 47, 34, 57, -78, -40], (X, y, z) => { const x = Math.abs(X); return x < 46 && z < f(x) + 1.6 && z > b(x) - 3 && Math.abs(y - Y(x) + 5.4) < 1.3; });
         k.fill("wing", [-47, 47, 38, 57, -78, -40], (X, y, z) => { const x = Math.abs(X); return x < 43 && z < f(x) && z > b(x) && Math.abs(y - Y(x)) < 1.3; });
         k.paint("tome", (x, y, z) => z < f(x) + 2 && Math.abs(y - Y(x) + 5.4) < 1.6 && (x > 44 || z < b(x) - 1.4) ? "gold" : null);
         k.paint("wing", (x, y, z) => z < b(x) + 2.4 || x > 40.6 ? "gold" : x > 9 && x < 36 && [-53.6, -58, -62.4].some(q => Math.abs(z - q + x * 0.1) < 1) ? "page" : null);
-        k.side("gold", [[-44, 36], [-47, 45], [-74, 45], [-70, 38], [-56, 36]], [0, 1.8]); k.tube("ink", [[30, 45, -58], [30, 52, -58]], 1.4);
+        k.side("gold", [[-44, 36], [-47, 48], [-74, 48], [-70, 40], [-56, 36]], [0, 1.8]); k.tube("ink", [[28, 46, -58], [28, 51, -58]], 1.4); k.tube("ink", [[9, 36, -48], [9, 43, -54]], 1.6);
       }
       k.box("gem", [0, 2.6], [31, 34.6], [-58, -55]);
       // 後ろ：むき出しのモーターと排気管
