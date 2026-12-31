@@ -10,8 +10,8 @@
     });
   }
 
-  // ===== ヨコヅナ：押し合いに強い。白い車体に紺の張り出し、太い綱の前バンパー、低くて大きい2段の羽 =====
-  remake("yokozuna", 20, {
+  // ===== ヘビーヒッター：押し合いに強い。白い車体に紺の張り出し、太い綱の前バンパー、低くて大きい2段の羽 =====
+  remake("heavyhitter", 20, {
     skip: ["wing", "shock"], set: { hub: "silver", sheetHalf: 6 },
     palette: { main: "#f2efe6", sub: "#22336b", yellow: "#9c2334", silver: "#d9a63c", rope: "#fbf7ea", ropeD: "#c9b98e", navy: "#22336b", red: "#9c2334", gold: "#d9a63c" },
     edit(k, P) {
@@ -38,10 +38,10 @@
     },
   });
 
-  // ===== アゲハ：ひらひら曲がる。黄色い車体に黒いすじ、6枚の羽根を大きなチョウの羽へ =====
-  remake("ageha", 12, {
+  // ===== モルフォヴェイル：ひらひら曲がる。白い車体が前ほど紫に染まり、羽は白→うす緑→桃へ移る。6枚の羽根を大きなチョウの羽へ =====
+  remake("morphoveil", 12, {
     skip: ["frontShock"], set: { hub: "silver" },
-    palette: { main: "#f4cc34", canopy: "#2aa6b8", ink: "#1d1e26", orange: "#e4572a", yellow: "#e4572a", silver: "#f3efe2", tip: "#2f7fe0", white: "#f3efe2" },
+    palette: { main: "#f3eff8", canopy: "#6b3fb4", ink: "#2b1d42", orange: "#8a5ac6", yellow: "#8a5ac6", silver: "#cbb9ea", tip: "#e58ac8", white: "#f3eff8", mint: "#8fdccb", lilac: "#b99be4", violet: "#5d3a9c", olive: "#2b1d42", pink: "#e58ac8" },
     edit(k, P) {
       // もとの羽根を外して、前後2枚ずつの羽にする。前の羽は高く広く、後ろの羽は低く、先が細くのびる
       k.fill(null, [-48, 48, 28, 60, -66, -34], (x, y, z) => Math.abs(x) > 12.2 && y > 32 && z < -43.5 || Math.abs(x) > 23.5 && y > 32);
@@ -50,33 +50,33 @@
       wing((x, y, z) => x > 8 && x < 44 && Math.abs(y - (44 + (x - 8) * 0.3)) < 1.4 && z < -34 - (x - 8) * 0.12 && z > fore(x));
       wing((x, y, z) => x > 6 && x < 36 && Math.abs(y - (38 + (x - 6) * 0.1)) < 1.4 && z < -46 && z > hind(x));
       k.tube("ink", [[10, 34, -40], [10, 44, -44]], 1.8); k.tube("ink", [[9, 34, -46], [9, 39, -56]], 1.8);
-      // 羽のもよう：黒いふちと、太いすじ2本。後ろの羽には青い点と、だいだいの点
+      // 羽のもよう：黒いふちと、太いすじ2本。根もとから先へ、白・うす緑・ふじ・桃と移る
       k.paint("main", (x, y, z) => {
         if (z > -33.5 || x < 7) return null;
-        if (y > 42.6 + (x - 8) * 0.3 - 0.4 && z > -61) { if (x > 40 || z < fore(x) + 3.6) return "ink"; return Math.abs(x - 20) < 1.1 || Math.abs(x - 30) < 1.1 ? "ink" : null; }
-        if (z < -46 && y > 36) return x > 25 && x < 31.4 && z < -68 ? "ink" : z < hind(x) + 3 && !(x > 25 && x < 31.4) || x > 33 ? "ink" : z < -58 && z > -63 && x > 11 && x < 31 ? (Math.floor((x - 11) / 4) % 2 ? null : "tip") : null;
+        if (y > 42.6 + (x - 8) * 0.3 - 0.4 && z > -61) { if (x > 40 || z < fore(x) + 3.6) return "ink"; return Math.abs(x - 20) < 1.1 || Math.abs(x - 30) < 1.1 ? "ink" : x < 15 ? null : x < 25 ? "mint" : x < 34 ? "lilac" : "tip"; }
+        if (z < -46 && y > 36) return x > 25 && x < 31.4 && z < -68 ? "ink" : z < hind(x) + 3 && !(x > 25 && x < 31.4) || x > 33 ? "ink" : z < -58 && z > -63 && x > 11 && x < 31 ? (Math.floor((x - 11) / 4) % 2 ? "mint" : "tip") : x > 20 ? "lilac" : x > 12 ? "mint" : null;
         return null;
       });
       // 車体のすじ：前から後ろへ、細くなる黒い線
       k.paint("main", (x, y, z) => z < 44 && z > -30 && y > 26 && Math.abs(x - 11.4 - (30 - z) * 0.02) < 1 ? "ink" : z > 41.4 ? "ink" : null);
+      // 鼻先から窓の横へ、こい紫 → ふじ色 → 白へ、ぼかすように移る
+      k.paint("main", (x, y, z, X) => { const t = z + ((Math.floor(X / 2) + Math.floor(y / 2)) % 2 ? 2.4 : -2.4); return z > -20 && y > 13 && x < 20.4 ? (t > 24 ? "violet" : t > 10 ? "lilac" : null) : null; });
       // 前：細い2本の触角のようなパイプのガード
       k.tube("ink", [[7, 18, 46], [12, 19, 56], [26, 22, 60]], 1.3); k.ball("orange", [26, 22, 60], 2.4);
     },
     decal(d) {
       d.side((g) => {      // 羽の窓：黒い地に、黄色い区切り
         g.poly("ink", [[14, 13], [6, 27], [-10, 33], [-40, 34], [-42, 14]]);
-        g.poly("main", [[9, 15], [4, 25], [-6, 29.6], [-4, 15]]); g.poly("main", [[-7, 15], [-9, 30], [-19, 31.4], [-15, 15]]); g.poly("main", [[-18, 15], [-22, 31.4], [-30, 31.6], [-25, 15]]); g.poly("tip", [[-28, 15], [-33, 31], [-38, 31], [-38, 15]]);
-        g.circle("orange", [-35, 20], 2.6);
+        g.poly("main", [[9, 15], [4, 25], [-6, 29.6], [-4, 15]]); g.poly("mint", [[-7, 15], [-9, 30], [-19, 31.4], [-15, 15]]); g.poly("lilac", [[-18, 15], [-22, 31.4], [-30, 31.6], [-25, 15]]); g.poly("tip", [[-28, 15], [-33, 31], [-38, 31], [-38, 15]]);
+        g.circle("main", [-35, 20], 2.4);
       });
-      d.top.text("ink", "8", [0, 38.6], 5.4);
     },
   });
 
-  // ===== ハナビ：火をふくブースト。夜空の紺に大輪の花火、2本の角を打ち上げ筒の束に =====
-  const burst = (g, a, r, cols, n) => { cols.forEach((m, q) => { const R0 = r * (0.14 + q * 0.3), R1 = r * (0.4 + q * 0.3); for (let i = 0; i < n; i++) { const t = (i + (q % 2) * 0.5) / n * Math.PI * 2, c = Math.cos(t), s = Math.sin(t); g.line(m, [[a[0] + c * R0, a[1] + s * R0], [a[0] + c * R1, a[1] + s * R1]], r * 0.07); g.circle(m, [a[0] + c * R1, a[1] + s * R1], r * 0.07); } }); g.circle("white", a, r * 0.1); };
-  remake("hanabi", 6, {
+  // ===== レッドフェニックス：火をふくブースト。赤い車体に、金とだいだいの尾羽。2本の角を、火を吹く筒の束に =====
+  remake("redphoenix", 6, {
     skip: ["shock"], set: { hub: "silver", sheetHalf: 8 },
-    palette: { main: "#23357c", sub: "#23357c", glass: "#e8902c", red: "#d92f3a", gold: "#f3bd3a", silver: "#e0a92e", pink: "#ff7fa6", mint: "#7fe3c8", ink: "#161c3c" },
+    palette: { main: "#cf1f2a", sub: "#cf1f2a", glass: "#3a1016", red: "#f07622", gold: "#f6c03a", silver: "#e6a82c", ink: "#2a0d12", deep: "#7a0f1c", orange: "#f07622" },
     edit(k, P) {
       // 角を、赤い筒3本ずつの束に。口は金のふちで、中は黒い
       k.fill(null, [-30, 30, 26, 57, -78, -47], (x, y, z) => Math.abs(x) > 9 && y > 28);
@@ -84,12 +84,16 @@
       k.box("ink", [10, 21], [34, 38], [-54, -40]);
       P.shock(k, [23, 20, -48], [21, 34, -44], "metal", "gold", 2.2);
       // 鼻先に金のふち、前に短い2本の筒ライト
-      k.paint("main", (x, y, z) => z > 52 ? "gold" : y < 15.4 && z > -30 ? "red" : null);
+      k.paint("main", (x, y, z) => z > 52 ? "gold" : y < 15.4 && z > -30 ? "deep" : null);
       k.box("ink", [10, 14], [22, 27], [38, 44]); k.cyl("red", "z", [13, 29], 3.5, [36, 44]); k.cyl("gold", "z", [13, 29], 3.5, [44, 46]);
     },
     decal(d) {
-      burst(d.top, [0, 40], 8.6, ["gold", "red", "pink"], 12); burst(d.top, [0, -20], 7.4, ["mint", "gold", "white"], 12);
-      d.side((g) => { burst(g, [12, 20], 7.6, ["gold", "red", "pink"], 12); burst(g, [-13, 25], 10, ["gold", "pink", "red"], 12); burst(g, [-31, 18], 5.4, ["mint", "white", "mint"], 10); });
+      // 尾羽：根もとが細く、先がふくらんで、とがる1枚。a＝根もと、t＝向き、L＝長さ
+      const plume = (g, a, t, L, w, m, eye) => { const u = [Math.cos(t), Math.sin(t)], v = [-u[1], u[0]], P = (p, q) => [a[0] + u[0] * p * L + v[0] * q * w, a[1] + u[1] * p * L + v[1] * q * w]; g.poly(m, [P(0, 0), P(0.35, 0.32), P(0.66, 0.5), P(0.84, 0.34), P(1, 0), P(0.84, -0.34), P(0.66, -0.5), P(0.35, -0.32)]); if (eye) { g.poly(eye, [P(0.4, 0), P(0.66, 0.24), P(0.9, 0), P(0.66, -0.24)]); } };
+      for (const [q, L] of [[0.95, 17], [0.62, 21], [0.3, 24]]) for (const s of [1, -1]) plume(d.top, [0, 53], -Math.PI / 2 + s * q, L, 6, q > 0.5 && q < 0.9 ? "gold" : "orange", q > 0.5 && q < 0.9 ? "deep" : "gold");
+      plume(d.top, [0, 53], -Math.PI / 2, 26, 6.4, "gold", "deep");
+      for (const s of [1, -1]) plume(d.top, [s * 3.4, -6], -Math.PI / 2, 28, 5, "orange", "gold");
+      d.side((g) => { const a = [24, 15]; [[3.02, 50, "deep", null], [2.9, 52, "orange", "gold"], [2.74, 50, "gold", "deep"], [2.56, 42, "orange", "gold"], [2.34, 30, "gold", "deep"]].forEach(([t, L, m, e]) => plume(g, a, t, L, 8, m, e)); });
     },
   });
 })(typeof window !== "undefined" ? window.GAME : globalThis.GAME);
