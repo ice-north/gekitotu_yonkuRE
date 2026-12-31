@@ -148,12 +148,11 @@
     },
   });
 
-  // ===== アイアンブレット（重さで押し通る）：前に、上へ反った太い2本の牙 =====
+  // ===== アイアンブレット（重さで押し通る）：前に、分厚い鉄のバンパー =====
   remake("ironbullet", 11, {
-    palette: { main: "#7f8428", canopy: "#17439c", red: "#d02c2c", orange: "#f0961e", yellow: "#f6cc3a", brown: "#5a4418", tusk: "#efe6cc", iron: "#5d636c" },
+    palette: { main: "#7f8428", canopy: "#17439c", red: "#d02c2c", orange: "#f0961e", yellow: "#f6cc3a", brown: "#5a4418", iron: "#5d636c" },
     edit(k) {
       k.box("iron", [0, 20], [13, 20], [47, 53]); k.box("black", [0, 20], [15.6, 17.4], [52, 54]);
-      k.tube("tusk", [[13, 17, 50], [21, 17, 57]], 4.4); spike(k, "tusk", [21, 17, 57], [21, 36, 59], 4.4, 1.4); k.tube("black", [[12, 17, 51], [14.6, 17, 53]], 5);
       k.paint("main", (x, y, z) => y < 15.6 && z > -30 ? "iron" : null);
     },
     decal(d) {
@@ -162,18 +161,17 @@
     },
   });
 
-  // ===== マーヴェリック（出足がよい）：丸いライトを横に4つ、低くて黒い羽 =====
+  // ===== マーヴェリック（出足がよい）：丸いライトを2つ、低くて黒い羽 =====
   remake("maverick", 18, {
     skip: ["wing", "frontShock"], palette: { main: "#c30f18", red: "#c30f18", silver: "#8b8f99", yellow: "#f0c020", orange: "#e87a1c", ink: INK, lamp: "#fff0b8" },
     edit(k, P) {
-      P.light(k, 23.4, 34, 4.5, 4.2, "white"); k.box("ink", [15, 24], [28, 31], [0, 4]);
       P.wing(k, "main", [-42, 37.6], [-66, 42], 30, { end: "ink", up: 5, down: 3 });
       k.box("ink", [0, 15], [13, 16], [40, 56]); k.side("main", [[56, 13], [56, 19], [44, 24], [44, 13]], [15, 17.6]);
     },
     decal(d) {
       num(d, "white", "11", 24, 10); d.wing.line("yellow", [[-28, -52], [28, -52]], 2); both(s => d.top.poly("ink", [[s * 9, 6], [s * 13, 6], [s * 10, 38], [s * 7.6, 38]]));
       d.side((g) => { g.poly("ink", [[24, 13], [14, 22], [-26, 26], [-26, 13]]); g.line("yellow", [[24, 14], [14, 22.8], [-26, 26.8]], 1.3); for (let i = 0; i < 3; i++) g.poly(i % 2 ? "orange" : "yellow", [[8 - i * 9, 20.6], [3 - i * 9, 21.2], [-2 - i * 9, 14], [3 - i * 9, 14]]); });
-      for (const c of [[13.4, 34], [23.4, 34]]) d.front.lamp(c, 4.4, (g, q) => { g.circle("ink", q, 6); g.circle("lamp", q, 3.4); });
+      d.front.lamp([13.4, 34], 4.4, (g, q) => { g.circle("ink", q, 6); g.circle("lamp", q, 3.4); });
     },
   });
 
