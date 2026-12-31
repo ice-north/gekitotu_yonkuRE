@@ -2,13 +2,13 @@
 // 新作はRCレースだけ。性能の合計は、ほかの車と同じ42点
 (typeof window !== "undefined" ? window.GAME : globalThis.GAME).CARS.push(
   { id: 26, name: "MORPHO VEIL",        speed: 7, accel: 7, brake: 6, offroad: 4, attack: 4, durability: 5, handling: 9 },
-  { id: 27, name: "ARC GRIMOIRE",       speed: 9, accel: 5, brake: 6, offroad: 5, attack: 5, durability: 6, handling: 6 },
-  { id: 28, name: "NOCTURNE ROSE",      speed: 7, accel: 9, brake: 5, offroad: 4, attack: 8, durability: 5, handling: 4 },
-  { id: 29, name: "ROUGE NOIR",         speed: 8, accel: 6, brake: 5, offroad: 4, attack: 6, durability: 6, handling: 7 },
+  { id: 27, name: "PEREGRINE",          speed: 9, accel: 5, brake: 6, offroad: 5, attack: 5, durability: 6, handling: 6 },
+  { id: 28, name: "GRENZE",             speed: 7, accel: 9, brake: 5, offroad: 4, attack: 8, durability: 5, handling: 4 },
+  { id: 29, name: "HIGH ROLL",          speed: 8, accel: 6, brake: 5, offroad: 4, attack: 6, durability: 6, handling: 7 },
   { id: 30, name: "PARASITE EXPRESS",   speed: 8, accel: 6, brake: 5, offroad: 5, attack: 8, durability: 6, handling: 4 },
   { id: 31, name: "LIGHTNING PRINCESS", speed: 7, accel: 9, brake: 5, offroad: 5, attack: 5, durability: 4, handling: 7 },
 );
-(typeof window !== "undefined" ? window.GAME : globalThis.GAME).CAR_JP = ["ボルテックス", "ウルフ", "イーグル", "ハイパーレーザー", "ボルトランナー", "アイスワイバーン", "フレイムワイバーン", "ストームワイバーン", "オーバーロード", "ソーラーフレア", "メテオストライク", "アイアンブレット", "クリムゾンワルツ", "ワイバーンEX1", "ワイバーンEX2", "ワイバーンEX3", "ボルトランナーEX", "ヴァンガード", "マーヴェリック", "スティンガー", "ヘビーヒッター", "デザートホッパー", "スカイレイダー", "ファランクス", "ホーリーワイバーン", "ブレイザー", "モルフォヴェイル", "アークグリモア", "ノクターンローズ", "ルージュノワール", "パラサイトエクスプレス", "ライトニングプリンセス"];
+(typeof window !== "undefined" ? window.GAME : globalThis.GAME).CAR_JP = ["ボルテックス", "ウルフ", "イーグル", "ハイパーレーザー", "ボルトランナー", "アイスワイバーン", "フレイムワイバーン", "ストームワイバーン", "オーバーロード", "ソーラーフレア", "メテオストライク", "アイアンブレット", "クリムゾンワルツ", "ワイバーンEX1", "ワイバーンEX2", "ワイバーンEX3", "ボルトランナーEX", "ヴァンガード", "マーヴェリック", "スティンガー", "ヘビーヒッター", "デザートホッパー", "スカイレイダー", "ファランクス", "ホーリーワイバーン", "ブレイザー", "モルフォヴェイル", "ペレグリン", "グレンツェ", "ハイロール", "パラサイトエクスプレス", "ライトニングプリンセス"];
 // マシンの個性（RCレースだけ。バトルモードには使わない）。もとの性能に掛ける・足す
 //   m … 掛け算（specOf と同じ名前） rough … 悪路の強さへの足し算 land … 土・泥・芝・砂・雪での食いつき x … 特別な力 good / bad … 画面に出す長所と短所
 (typeof window !== "undefined" ? window.GAME : globalThis.GAME).CAR_SOUL = {

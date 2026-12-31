@@ -31,8 +31,8 @@
   // 峰の線にそって、細い色の線を入れる
   const ridge = (k, from, to, rows, w, z0, z1) => k.paint(from, (x, y, z) => { if (z > z0 || z < z1) return null; const v = at(rows, z); return v && Math.abs(x - v[1]) < w && y > v[4] - 4 ? to : null; });
 
-  // ===== ルージュノワール：深紅。鋭い鼻先、むき出しの前輪、細い操縦席、門の形に立ち上がる後ろの羽 =====
-  M.rougenoir = {
+  // ===== ハイロール：深紅。鋭い鼻先、むき出しの前輪、細い操縦席、門の形に立ち上がる後ろの羽 =====
+  M.highroll = {
     cockpit: 12, roofMin: 60, spoke: true, slick: true, hub: "white", sheetHalf: 6, sheetW: 12,
     palette: { main: "#ab121f", ink: "#17161c", glass: "#2a1c24", glass2: "#8c1c2c", ivory: "#f3ecdd", gold: "#d9ab44", white: "#eee6d6", lamp: "#fff0c0" },
     build(k) {
@@ -69,8 +69,8 @@
     },
   };
 
-  // ===== ノクターンローズ：黒い一体カウル。針のように長い鼻先と左右の2本の切っ先、むき出しの前輪、後ろへ鋭くのびる2つの峰 =====
-  M.nocturnerose = {
+  // ===== グレンツェ：黒い一体カウル。針のように長い鼻先と左右の2本の切っ先、むき出しの前輪、後ろへ鋭くのびる2つの峰 =====
+  M.grenze = {
     cockpit: 12, roofMin: 60, spoke: true, hub: "silver", sheetHalf: 5, sheetW: 12,
     palette: { main: "#1f1d24", red: "#b8142c", deep: "#7c0d20", glass: "#0d0e14", gold: "#e0b040", silver: "#cf9f38" },
     build(k) {
@@ -149,8 +149,8 @@
     },
   };
 
-  // ===== アークグリモア：白と金のくさび形のバギー。鼻先に黒白のしま、肩から後ろへ流れる銀の2本の筋、まっすぐな浅いV字の2段の羽 =====
-  M.arcgrimoire = {
+  // ===== ペレグリン：白と金のくさび形のバギー。鼻先に黒白のしま、肩から後ろへ流れる銀の2本の筋、まっすぐな浅いV字の2段の羽 =====
+  M.peregrine = {
     cockpit: 13, roofMin: 60, hub: "white", spoke: true, sheetHalf: 6, sheetW: 18, bareWing: true,
     palette: { main: "#f3f2ec", tome: "#1d5a50", wing: "#f3f2ec", page: "#aeb7ca", night: "#0a2530", gold: "#d9ab44", white: "#d9ab44", glass: "#0b0c10", shine: "#3b4252", ink: "#1b1f2a", hair: "#d3d9e6", hair2: "#9fa9c0", boot: "#5b3a29", steel: "#c9cede", gem: "#c9222e", lamp: "#fff3c8" },
     build(k, P) {
@@ -234,6 +234,6 @@
   };
 
   // ===== 番号の割り当て：0〜25は、もとの形を土台にした新しいマシン。26〜31は新作 =====
-  const ID = ["vortex", "wolf", "eagle", "hyperlaser", "boltrunner", "icewyvern", "flamewyvern", "stormwyvern", "overlord", "solarflare", "meteorstrike", "ironbullet", "crimsonwaltz", "wyvernex1", "wyvernex2", "wyvernex3", "boltrunnerex", "vanguard", "maverick", "stinger", "heavyhitter", "deserthopper", "skyraider", "phalanx", "holywyvern", "blazer", "morphoveil", "arcgrimoire", "nocturnerose", "rougenoir", "parasiteexpress", "lightningprincess"];
+  const ID = ["vortex", "wolf", "eagle", "hyperlaser", "boltrunner", "icewyvern", "flamewyvern", "stormwyvern", "overlord", "solarflare", "meteorstrike", "ironbullet", "crimsonwaltz", "wyvernex1", "wyvernex2", "wyvernex3", "boltrunnerex", "vanguard", "maverick", "stinger", "heavyhitter", "deserthopper", "skyraider", "phalanx", "holywyvern", "blazer", "morphoveil", "peregrine", "grenze", "highroll", "parasiteexpress", "lightningprincess"];
   ID.map(n => M[n]).forEach((m, i) => { M[i] = m; delete M[ID[i]]; }); delete G.remake;
 })(typeof window !== "undefined" ? window.GAME : globalThis.GAME);
