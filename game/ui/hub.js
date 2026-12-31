@@ -39,7 +39,7 @@
   // ----- マシン -----
   function cars() {
     const D = C.data, id = C.car().id, now = id;
-    const list = D.cars.map(c => c.id);
+    const list = G.CAR_ORDER.filter(i => C.owned(i) >= 0);
     $("body").innerHTML = `<p class="fit soul">${G.CAR_JP[id]}<small>${soul(id)}</small></p><div class="cars">${list.map(i => { const q = G.CAR_INFO[i], ow = C.owned(i) >= 0; return btn("car", i, `<b>${G.CAR_JP[i]}</b><small>${i === now ? "使用中" : C.free ? "" : ow ? "所有" : q.lg > C.stock() ? lockAt(q.lg) + "から" : yen(q.price)}</small><small class="chips">${carChips(i)}</small>`, (i === id ? "on " : "") + (ow ? "own " : "") + (q.lg > C.stock() && !ow ? "lock" : "")); }).join("")}</div>${C.free ? `<p class="say">全${G.CARS.length}台を、自由に選べます。${C.net ? "付けた部品と調整は、マシンを替えてもそのまま残ります。" : "組み立ては、マシンごとに覚えます。"}</p>` : `<p class="say">パーツは一度買えば、どのマシンにも付けられます。</p>${store && C.shop() !== "port" ? btn("goshop", "car", "ショップで、ほかのマシンを見る", "toshop") : ""}`}`;
     $("foot").innerHTML = toRace();
   }
