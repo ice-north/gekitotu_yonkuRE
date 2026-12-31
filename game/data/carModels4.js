@@ -40,10 +40,10 @@
     },
   });
 
-  // ===== モルフォヴェイル（27台目の新作。元の車の置きかえではない）：ひらひら曲がる。白い車体に、黒いうるしのような横腹と、紫のばら、金の細い飾り線。4枚の羽は黒・紫・ローズ =====
+  // ===== モルフォヴェイル（27台目の新作。元の車の置きかえではない）：ひらひら曲がる。白い車体に、黒いうるしのような横腹と、青紫のばら、金の細い飾り線。4枚の羽は、モルフォ蝶の光る青に黒いふち =====
   remake("morphoveil", 12, {
     skip: ["frontShock"], set: { hub: "silver" },
-    palette: { main: "#f1ecf6", canopy: "#0d0e14", ink: "#17101f", orange: "#4c2585", yellow: "#4c2585", silver: "#cbb9ea", tip: "#c22a78", white: "#f1ecf6", plum: "#6a2c9c", lilac: "#a77fd6", violet: "#4c2585", olive: "#17101f", pink: "#c22a78", gold: "#d9ab44" },
+    palette: { main: "#f1ecf6", canopy: "#0d0e14", ink: "#17101f", orange: "#1669e0", yellow: "#1669e0", silver: "#cbb9ea", tip: "#6f4fd8", white: "#f1ecf6", plum: "#2a1f86", lilac: "#7f9cf0", violet: "#2b2f9e", olive: "#17101f", pink: "#6f4fd8", gold: "#d9ab44", deep: "#1433a6", blue: "#1669e0", shine: "#3fb4ff" },
     edit(k, P) {
       // もとの羽根を外して、前後2枚ずつの羽にする。前の羽は高く広く、後ろの羽は低く、先が細くのびる
       k.fill(null, [-48, 48, 28, 60, -66, -34], (x, y, z) => Math.abs(x) > 12.2 && y > 32 && z < -43.5 || Math.abs(x) > 23.5 && y > 32);
@@ -52,11 +52,12 @@
       wing((x, y, z) => x > 8 && x < 44 && Math.abs(y - (44 + (x - 8) * 0.3)) < 1.4 && z < -34 - (x - 8) * 0.12 && z > fore(x));
       wing((x, y, z) => x > 6 && x < 36 && Math.abs(y - (38 + (x - 6) * 0.1)) < 1.4 && z < -46 && z > hind(x));
       k.tube("ink", [[10, 34, -40], [10, 44, -44]], 1.8); k.tube("ink", [[9, 34, -46], [9, 39, -56]], 1.8);
-      // 羽のもよう：黒いふちと、黒いすじ2本。根もとから先へ、こい紫・ふじ・ローズと移る
+      // 羽のもよう：一面の光る青。根もとはこい青で、ななめに明るい帯が走る。黒い太いふちに、小さな白い点
+      const sheen = (x, z) => { const q = x + z * 0.55 + 40; return x < 13 ? "deep" : Math.abs((q % 17 + 17) % 17 - 8.5) < 2.6 ? "shine" : "blue"; };
       k.paint("main", (x, y, z) => {
         if (z > -33.5 || x < 7) return null;
-        if (y > 42.6 + (x - 8) * 0.3 - 0.4 && z > -61) { if (x > 40 || z < fore(x) + 3.6) return "ink"; return Math.abs(x - 20) < 1.1 || Math.abs(x - 30) < 1.1 ? "ink" : x < 20 ? "violet" : x < 30 ? "plum" : "tip"; }
-        if (z < -46 && y > 36) return x > 25 && x < 31.4 && z < -68 ? "ink" : z < hind(x) + 3 && !(x > 25 && x < 31.4) || x > 33 ? "ink" : z < -58 && z > -63 && x > 11 && x < 31 ? (Math.floor((x - 11) / 4) % 2 ? "lilac" : "ink") : x > 20 ? "tip" : "plum";
+        if (y > 42.6 + (x - 8) * 0.3 - 0.4 && z > -61) { if (x > 38 || z < fore(x) + 4.4) return x > 39.6 && x < 42 && Math.abs(z + 50) < 1.2 || z < fore(x) + 3 && z > fore(x) + 0.6 && x > 14 && x < 36 && Math.floor(x / 2) % 4 === 0 ? "white" : "ink"; return sheen(x, z); }
+        if (z < -46 && y > 36) { const e = z < hind(x) + 4 || x > 32; return e ? (z < hind(x) + 3 && z > hind(x) + 0.8 && Math.floor(x / 2) % 4 === 1 && x < 32 ? "white" : "ink") : sheen(x + 5, z); }
         return null;
       });
       // 車体のすじ：前から後ろへ、細くなる黒い線
