@@ -10,17 +10,17 @@
     });
   }
 
-  // ===== ヘビーヒッター：押し合いに強い。白い車体に紺の張り出し、太い綱の前バンパー、低くて大きい2段の羽 =====
+  // ===== ヘビーヒッター：押し合いに強い。青い車体に白い張り出し、太い綱の前バンパー、低くて大きい2段の羽 =====
   remake("heavyhitter", 20, {
     skip: ["wing", "shock"], set: { hub: "silver", sheetHalf: 6 },
-    palette: { main: "#f2efe6", sub: "#22336b", yellow: "#9c2334", silver: "#d9a63c", rope: "#fbf7ea", ropeD: "#c9b98e", navy: "#22336b", red: "#9c2334", gold: "#d9a63c" },
+    palette: { main: "#1b4fae", sub: "#f1f1ee", yellow: "#f2b01e", silver: "#c3c8d0", rope: "#fbf7ea", ropeD: "#c9b98e", navy: "#14285f", red: "#cf2030", gold: "#f6c531" },
     edit(k, P) {
       // 綱：前いっぱいの太い棒に、ななめのより目
       k.tube("rope", [[0, 17, 59], [16, 17, 58.4], [30, 17, 55.4]], 4.6);
       k.paint("rope", (x, y, z, X) => ((X + y * 0.9 + 200) % 7) < 2 ? "ropeD" : null);
       k.box("black", [6, 10], [10, 14], [44, 57]);
       k.box("gold", [0, 5], [21, 24], [54, 58]);
-      // 白い屋根の代わりに、紺の帯。前のダンパーは短く、太く
+      // 前のダンパーは短く、太く
       P.shock(k, [15, 21, 38], [15.5, 33, 37], "chrome", "red", 3.2);
       // 低い2段の羽
       P.wing(k, "sub", [-40, 40], [-68, 44], 30, { end: "red", up: 6, down: 5, stay: false });
@@ -28,12 +28,12 @@
       k.paint("main", (x, y, z) => z > 44 ? "sub" : null);
     },
     decal(d) {
-      d.top.box("navy", [-9.6, 14.6], [9.6, 18], 0.6); d.top.circle("red", [0, 31], 7.4); d.top.text("main", "1", [0, 31], 9.4);
+      d.top.box("navy", [-9.6, 14.6], [9.6, 18], 0.6); d.top.circle("red", [0, 31], 7.4); d.top.text("sub", "1", [0, 31], 9.4);
       d.wing.line("gold", [[-26, -47], [26, -47]], 1.6);
       d.side((g) => {      // 化粧まわしのような、金のふちの幕と、ふさ
         g.poly("gold", [[4, 11], [-2, 24], [-31, 35], [-43, 32], [-41, 13]]); g.poly("navy", [[1.6, 12.6], [-3.4, 22.6], [-31, 33], [-41, 30.6], [-39.4, 14.6]]);
         for (let i = 0; i < 4; i++) g.line("red", [[-6 - i * 8, 13.4], [-6 - i * 8, 18.4]], 2.2);
-        g.circle("main", [-23, 24], 4.6); g.circle("red", [-23, 24], 3);
+        g.circle("sub", [-23, 24], 4.6); g.circle("red", [-23, 24], 3);
       });
     },
   });
