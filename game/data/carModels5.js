@@ -301,8 +301,8 @@
 
   // ===== 金色の特別版：同じ形の色ちがい =====
   const gold = (id, base, p) => { M[id] = Object.assign({}, M[base], { gold: true, palette: Object.assign({}, M[base].palette, p) }); };
-  gold("icewyvernaurora", "icewyvern", { main: "#cfa034", blue: "#8c1a24", yellow: "#f6cb2a", ice: "#c22c3a", ice2: "#f0d684", white: "#f0d684" });
-  gold("goldwyvern", "flamewyvern", { main: "#c8942a", sub: "#c8942a", red: "#c81521", orange: "#ef7f1c", gold: "#f6dc8a", deep: "#7a1018", silver: "#e2c068" });
-  gold("stormwyvernzero", "stormwyvern", { main: "#cda33c", blue: "#1f3f8c", violet: "#1f3f8c", metal: "#8c7434", silver: "#d8c48a" });
-  gold("boltrunnerzero", "boltrunner", { main: "#c9992c", sub: "#8c1a24", blue: "#8c1a24", silver: "#d8c48a" });
+  gold("wyvernex1", "icewyvern", { main: "#cfa034", blue: "#8c1a24", yellow: "#f6cb2a", ice: "#c22c3a", ice2: "#f0d684", white: "#f0d684" });
+  gold("wyvernex2", "flamewyvern", { main: "#c8942a", sub: "#c8942a", red: "#c81521", orange: "#ef7f1c", gold: "#f6dc8a", deep: "#7a1018", silver: "#e2c068" });
+  gold("wyvernex3", "stormwyvern", { main: "#cda33c", blue: "#1f3f8c", violet: "#1f3f8c", metal: "#8c7434", silver: "#d8c48a" });
+  gold("boltrunnerex", "boltrunner", { main: "#c9992c", sub: "#8c1a24", blue: "#8c1a24", silver: "#d8c48a" });
 })(typeof window !== "undefined" ? window.GAME : globalThis.GAME);
