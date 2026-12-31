@@ -10,6 +10,8 @@
     });
   }
 
+  G.remake = remake;                                         // remake2.js からも使う
+
   // ===== ヘビーヒッター：押し合いに強い。青い車体に白い張り出し、太い綱の前バンパー、低くて大きい2段の羽 =====
   remake("heavyhitter", 20, {
     skip: ["wing", "shock"], set: { hub: "silver", sheetHalf: 6 },
