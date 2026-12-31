@@ -40,10 +40,10 @@
     },
   });
 
-  // ===== モルフォヴェイル（27台目の新作。元の車の置きかえではない）：ひらひら曲がる。白い車体。4枚の羽も、横の羽の窓も、モルフォ蝶の光る青に黒いふち =====
+  // ===== モルフォヴェイル（27台目の新作。元の車の置きかえではない）：ひらひら曲がる。白い車体。前の2枚と後ろの4枚の羽は、モルフォ蝶の光る青に黒いふち。横の羽の窓は、白→うす緑→ふじ→桃 =====
   remake("morphoveil", 12, {
     skip: ["frontShock"], set: { hub: "silver" },
-    palette: { main: "#f1ecf6", canopy: "#0d0e14", ink: "#17101f", orange: "#1669e0", yellow: "#1669e0", silver: "#cdd6e4", tip: "#6f4fd8", white: "#f1ecf6", plum: "#2a1f86", lilac: "#7f9cf0", violet: "#2b2f9e", olive: "#17101f", pink: "#6f4fd8", gold: "#d9ab44", deep: "#1433a6", blue: "#1669e0", shine: "#3fb4ff", ice: "#a6e2ff" },
+    palette: { main: "#f1ecf6", canopy: "#0d0e14", ink: "#17101f", orange: "#1669e0", yellow: "#1669e0", silver: "#cdd6e4", tip: "#6f4fd8", white: "#f1ecf6", plum: "#2a1f86", lilac: "#7f9cf0", violet: "#2b2f9e", olive: "#17101f", pink: "#6f4fd8", gold: "#d9ab44", deep: "#1433a6", blue: "#1669e0", shine: "#3fb4ff", mint: "#8fdccb", wist: "#b99be4", rosy: "#e58ac8" },
     edit(k, P) {
       // もとの羽根を外して、前後2枚ずつの羽にする。前の羽は高く広く、後ろの羽は低く、先が細くのびる
       k.fill(null, [-48, 48, 28, 60, -66, -34], (x, y, z) => Math.abs(x) > 12.2 && y > 32 && z < -43.5 || Math.abs(x) > 23.5 && y > 32);
@@ -64,14 +64,25 @@
       k.paint("main", (x, y, z) => z < 44 && z > -30 && y > 26 && Math.abs(x - 11.4 - (30 - z) * 0.02) < 1 ? "ink" : z > 41.4 ? "ink" : null);
       // 鼻先から窓の横へ、こい紫 → ふじ色 → 白へ、ぼかすように移る
       k.paint("main", (x, y, z, X) => { const t = z + ((Math.floor(X / 2) + Math.floor(y / 2)) % 2 ? 2.4 : -2.4); return z > -20 && y > 13 && x < 20.4 ? (t > 24 ? "violet" : t > 10 ? "lilac" : null) : null; });
-      // 前：細い2本の触角のようなパイプのガード
-      k.tube("ink", [[7, 18, 46], [12, 19, 56], [26, 22, 60]], 1.3); k.ball("shine", [26, 22, 60], 2.4);
+      // 前のウイング：正面から見ると、左右へ開いた蝶の形。上の大きな羽と、下の小さな羽。面は、タイヤの前にそって後ろへ倒れる
+      k.fill(null, [-48, 48, 6, 22, 51, 63], () => true);                                       // 共通のバンパーの棒は使わない
+      const lean = (y) => 40 + Math.sqrt(430 - (y - 14) ** 2) + 0.9;
+      const hi = (x) => Math.min(20 + (x - 3) * 0.32, 30.5 - Math.max(0, x - 37) ** 2 * 0.14), lo = (x) => x < 30 ? 14.6 + (x - 3) * 0.08 : 16.8 + (x - 30) * 0.34;       // 上の羽の、上と下のふち
+      const hi2 = (x) => 14.8 - Math.max(0, x - 21) ** 2 * 0.09, lo2 = (x) => 5.4 + (x - 17) ** 2 * 0.034;                                                              // 下の羽
+      k.fill("blue", [-46, 46, 5, 33, 48, 63], (X, y, z) => { const x = Math.abs(X), c = Math.min(62, lean(y)); return x > 1.5 && Math.abs(z - c) < 1.5 && (y < hi(x) && y > lo(x) || y < hi2(x) && y > lo2(x)); });
+      k.paint("blue", (x, y, z) => {
+        if (z < 48 || y > 33 || z < lean(y) - 4) return null;
+        const up = y > lo(x) - 0.4, t = up ? hi(x) : hi2(x), u = up ? lo(x) : lo2(x);
+        if (x < 4) return "ink";
+        if (t - y < 2 || y - u < (up ? (x > 20 ? 1.8 : 0) : 2) || up && x > 41) return up && t - y < 2 && x > 16 && Math.floor(x / 2) % 4 === 0 ? "white" : "ink";
+        return x < 12 ? "deep" : Math.abs((x + y * 0.8) % 15 - 7) < 2.4 ? "shine" : "blue";
+      });
+      k.tube("ink", [[0, 21, 42], [0, 18, 54], [0, 15, 61]], 2.8);                              // 羽をつなぐ、細い胴
     },
     decal(d) {
-      d.side((g) => {      // 羽の窓：黒い地を、すじで4つに区切る。前のこい青から、後ろの明るい水色へ。ふちに白い点
+      d.side((g) => {      // 羽の窓：黒い地を、すじで4つに区切る。前から後ろへ、白・うす緑・ふじ・桃
         g.poly("ink", [[14, 13], [6, 27], [-10, 33], [-40, 34], [-42, 13]]);
-        const pane = (m, hi, q) => { g.poly(m, q); const [a, b, c, e] = q, mix = (u, v, t) => [u[0] + (v[0] - u[0]) * t, u[1] + (v[1] - u[1]) * t]; g.poly(hi, [mix(a, b, 0.5), mix(a, b, 0.76), mix(e, c, 0.6), mix(e, c, 0.34)]); };      // ななめの光の帯
-        pane("deep", "blue", [[9, 15], [4, 24.4], [-6, 28.4], [-4, 15]]); pane("blue", "shine", [[-7, 15], [-9, 28.8], [-19, 30], [-15, 15]]); pane("blue", "shine", [[-18, 15], [-22, 30], [-30, 30.4], [-25, 15]]); pane("shine", "ice", [[-28, 15], [-33, 30], [-38, 30], [-38, 15]]);
+        g.poly("main", [[9, 15], [4, 24.4], [-6, 28.4], [-4, 15]]); g.poly("mint", [[-7, 15], [-9, 28.8], [-19, 30], [-15, 15]]); g.poly("wist", [[-18, 15], [-22, 30], [-30, 30.4], [-25, 15]]); g.poly("rosy", [[-28, 15], [-33, 30], [-38, 30], [-38, 15]]);
         for (const [z, y] of [[4.6, 26], [-1.4, 28.4], [-8, 30.8], [-15, 31.7], [-22, 32.1], [-29, 32.4], [-35.6, 32.4]]) g.circle("white", [z, y], 0.85);
       });
     },
