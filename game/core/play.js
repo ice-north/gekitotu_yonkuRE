@@ -224,7 +224,7 @@
   }
   const DIR = new T.Vector3();
   function paintTo(scene, cam, vp) {
-    if (R.getPixelRatio() !== ratio()) { R.setPixelRatio(ratio()); size(); }
+    if (R.getPixelRatio() !== ratio()) { R.setPixelRatio(ratio()); size(); } lean();
     const road = cam === camA || cam === camB; if (!road) post.fin.uniforms.boost.value = 0;      // ガレージには、ブーストの色ずれと水滴を持ちこまない
     { const u = post.fin.uniforms, on = lensNow && road; u.wet.value = on ? 1 : 0; if (on) { u.lens.value = lensNow.tex; u.asp.value = cam.aspect; } }
     // ピント：レースは自分の車から先読みの地点まで、町は少年のいる所。そこから離れた物ほどぼける。見える広さに合わせるので、どのカメラでも同じ見え方になる。操縦台は遠くから大きく写すので、前後の相手が見えるよう広めに合わせる。ガレージと運転席はぼかさない
@@ -293,8 +293,21 @@
   // ===== 画質 =====
   const LV = { high: { pr: 2, sh: 2048, grass: 1, post: true, dens: 1, clut: 1 }, mid: { pr: 1.25, sh: 2048, grass: 0.55, post: true, dens: 0.7, clut: 0.7 }, low: { pr: 0.85, sh: 1024, grass: 0.22, post: false, dens: 0.38, clut: 0.35 } }; const grass = () => { if (world.blades) world.blades.count = world.blades.userData.full * Q.grass | 0; if (world.clut) world.clut.count = world.clut.userData.full * Q.clut | 0; };
   // 町は物が多く、もともと端がぼけるので、4Kなどの大きな画面では、描く点の数に上限をもうける（文字や札は別に描くので、くっきりしたまま）
-  const ratio = () => { const r = Math.min(devicePixelRatio || 1, Q.pr); return screen === "town" ? Math.min(r, Math.max(0.6, Math.sqrt(2.6e6 / (innerWidth * innerHeight)))) : r; };
-  function setQuality(n) { lvName = n; Q = LV[n]; fx.dens = Q.dens; R.setPixelRatio(ratio()); post.taps(n === "high" ? 32 : 20); grass(); if (sun.shadow.mapSize.x !== Q.sh) { sun.shadow.mapSize.set(Q.sh, Q.sh); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } size(); }
+  // 画質が「自動」なら、さらに、なめらかに動くところまで町だけ粗くする（fitTown）。決まった粗さは覚えておき、次に開いたときはそこから始める
+  const TPX = { high: 2.6e6, mid: 1.4e6, low: 0.9e6 }, fit = () => cfg.quality === "auto" ? Math.max(0.5, Math.min(1, +cfg.fit || 1)) : 1;
+  const ratio = () => { const r = Math.min(devicePixelRatio || 1, Q.pr); return screen === "town" ? Math.max(0.4, Math.min(r, Math.sqrt(TPX[lvName] / (innerWidth * innerHeight))) * fit()) : r; };
+  let ft = { wait: 3, bad: 0, good: 0, up: 1, f0: 0, off: false };
+  function fitTown(f) {
+    if (ft.off) return; if (ft.wait > 0) { ft.wait--; return; }
+    if (f >= 50) { ft.bad = 0; if (++ft.good > 20 && fit() < 1 && ft.up > 0 && f > 57) { ft.up--; ft.good = 0; setFit(fit() / 0.84); } return; }
+    ft.good = 0; if (++ft.bad < 2) return; ft.bad = 0; if (!ft.f0) ft.f0 = f;
+    if (fit() <= 0.5) { if (f < ft.f0 * 1.15) { ft.off = true; setFit(1); } else ft.off = true; return; }      // 粗くしても速くならないなら、原因は絵の細かさではない。元へもどす
+    setFit(fit() * (f < 30 ? 0.7 : 0.84));
+  }
+  function setFit(v) { cfg.fit = Math.max(0.5, Math.min(1, Math.round(v * 100) / 100)); if (cfg.fit > 0.97) cfg.fit = 1; ft.wait = 1; save(); }
+  // 町は、粗くなるほど、ふちの処理とぼけの点も減らす
+  const lean = () => { const t = screen === "town", k = lvName !== "high" || t && fit() < 0.8; post.taps(k ? 20 : 32); post.msaa(t && k ? 2 : 4); };
+  function setQuality(n) { lvName = n; Q = LV[n]; fx.dens = Q.dens; R.setPixelRatio(ratio()); lean(); grass(); if (sun.shadow.mapSize.x !== Q.sh) { sun.shadow.mapSize.set(Q.sh, Q.sh); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } size(); }
   const ov = $("ov"), oc = ov.getContext("2d"); let OW = 1, OH = 1;
   function size() { const w = innerWidth, h = innerHeight, k = Math.min(2, devicePixelRatio || 1); R.setSize(w, h, false); const b = new T.Vector2(); R.getDrawingBufferSize(b); const vp = duo ? panes()[0] : [0, 0, w, h], kx = vp[2] / w, ky = vp[3] / h; R.setScissorTest(false); R.setViewport(0, 0, w, h); post.size(Math.round(b.x * kx), Math.round(b.y * ky)); for (const c of [camA, camB]) { c.aspect = vp[2] / vp[3]; c.fov = c.userData.fov = w < h ? duo ? 38 : 52 : duo ? 46 : 35; c.updateProjectionMatrix(); } vpH = b.y * ky; fx.U.px.value = vpH / 2 / Math.tan(cam.fov * Math.PI / 360); ov.width = w * k; ov.height = h * k; oc.setTransform(k, 0, 0, k, 0, 0); OW = w; OH = h; }
   addEventListener("resize", () => { size(); if (paused && race && screen !== "hub") draw(1, 0); });
@@ -382,7 +395,7 @@
   $("courses").onclick = (e) => { const b = e.target.closest("button"); if (b) { cfg.course = b.dataset.id; save(); paint(); again(); } };
   const COL = ["", "#c30f18", "#e87a1c", "#e8b81e", "#1c8a45", "#1f86bd", "#1f3d9a", "#7a3cae", "#e07aa8", "#f2f2ef", "#1a1b20"]; $("cols").innerHTML = COL.concat(G.GOLD, G.SILVER, G.CHROME).map(c => `<button data-c="${c}"${c === G.GOLD || c === G.SILVER || c === G.CHROME ? " hidden" : ""} aria-label="${c ? "色 " + c : "実車の色"}" style="background:${c || "linear-gradient(135deg,#d33,#eee 50%,#36c)"}"></button>`).join("");
   $("cols").onclick = (e) => { const b = e.target.closest("button"); if (b) { cfg.color = b.dataset.c; save(); paint(); again(); } };
-  for (const k in OPT) { const e = $("o_" + k); e.innerHTML = OPT[k].map(([v, t]) => `<button data-v="${v}">${t}</button>`).join(""); e.onclick = (ev) => { const b = ev.target.closest("button"); if (!b) return; cfg[k] = b.dataset.v === "" || isNaN(b.dataset.v) ? b.dataset.v : +b.dataset.v; save(); paint(); if (k === "quality") setQuality(cfg.quality === "auto" ? "high" : cfg.quality); if (/^(level|rev|wx|tm)$/.test(k)) again(); if (k === "rumble") { G.input3.setRumble(cfg.rumble); G.input3.rumble(1, 200); } focusOK = false; if (screen !== "hub") draw(1, 0); }; }
+  for (const k in OPT) { const e = $("o_" + k); e.innerHTML = OPT[k].map(([v, t]) => `<button data-v="${v}">${t}</button>`).join(""); e.onclick = (ev) => { const b = ev.target.closest("button"); if (!b) return; cfg[k] = b.dataset.v === "" || isNaN(b.dataset.v) ? b.dataset.v : +b.dataset.v; save(); paint(); if (k === "quality") { delete cfg.fit; ft = { wait: 3, bad: 0, good: 0, up: 1, f0: 0, off: false }; save(); } if (k === "quality") setQuality(cfg.quality === "auto" ? "high" : cfg.quality); if (/^(level|rev|wx|tm)$/.test(k)) again(); if (k === "rumble") { G.input3.setRumble(cfg.rumble); G.input3.rumble(1, 200); } focusOK = false; if (screen !== "hub") draw(1, 0); }; }
   function paint() { $("d1").textContent = G.CAR_JP[cfg.car]; $("d2").textContent = G.CAR_JP[cfg.car2]; $("dc").textContent = courseDef().name; for (const b of $("d_cpu").children) b.className = +b.dataset.v === cfg.cpu2 ? "on" : ""; { const n = [0, 1].map(i => I3.duoPad(i)); $("dpad").textContent = n[0] ? "パッド2つ：1Pと2Pで1つずつ使えます" : n[1] ? "パッド1つ：2Pが使えます（1Pはキーボード）" : "パッドをつなぐと、パッドでも遊べます"; } { const g = taRec(courseDef()); $("taT").textContent = g ? `タイムアタックの記録 ${fmt(g.t)}（${G.CAR_JP[g.car]}）` : ""; }
     $("car").textContent = G.CAR_JP[cfg.car]; $("csoul").innerHTML = `<i class="gd">○ ${G.CAR_SOUL[cfg.car].good}</i><i class="bd">× ${G.CAR_SOUL[cfg.car].bad}</i>`; for (const k in OPT) for (const b of $("o_" + k).children) b.className = String(cfg[k]) === b.dataset.v ? "on" : ""; const cd = courseDef(), bt = cfg.best[G.recId(cd)]; for (const b of cbtn) { const on = b.dataset.id === (cd.base || cd.id); b.className = on ? "on" : ""; b.setAttribute("aria-pressed", on); } for (const b of $("d_rev").children) b.className = +b.dataset.v === +cfg.rev ? "on" : ""; const dg = cd.drag ? 1 : 0; for (const b of $("o_kind").children) { b.className = +b.dataset.v === dg ? "on" : ""; b.setAttribute("aria-pressed", +b.dataset.v === dg); } for (const q of $("courses").children) q.hidden = +q.dataset.l !== dg; $("solo").hidden = $("o_rev").parentNode.hidden = $("d_rev").parentNode.hidden = !!dg; $("m_txt").textContent = dg ? "横一列でスタートする、1本勝負です。青い矢印のパネルで加速し、緑の＋のパネルで充電します。" : "レースは、CPU5台と3周です。"; $("ctip").textContent = `${cd.name}：${G.INDOOR[cd.venue] && cfg.wx ? "室内なので、天気は変わりません。" : ""}${cd.wx === "rain" ? "路面がすべり、水たまりで失速する。" : ""}${cd.tip}　自己ベスト ${bt ? fmt(bt) : "まだありません"}`; if (!G.career.data) G.career.load(); for (const [c, ok] of [[G.GOLD, G.career.gold()], [G.SILVER, G.career.silver()], [G.CHROME, G.career.chrome()]]) { $("cols").querySelector(`[data-c="${c}"]`).hidden = !ok; if (!ok && cfg.color === c) cfg.color = ""; } for (const b of $("cols").children) b.className = b.dataset.c === cfg.color ? "on" : ""; }
   // 音量：2本のゲームで共通（sound.js が覚える）
@@ -477,10 +490,10 @@
   }
   let netBack = false;
   function loop(t) {
-    requestAnimationFrame(loop); const dt = Math.min(0.1, (t - lastT) / 1000 || 0); lastT = t; const I = G.input3;
+    requestAnimationFrame(loop); const real = Math.min(1, (t - lastT) / 1000 || 0), dt = Math.min(0.1, real); lastT = t; const I = G.input3;
     if (I.watch() && !screen && !job.demo) { show("pause"); $("p_msg").hidden = false; }
-    const cfgKey = screen === "binds" && G.binds.step(); if (!cfgKey && (I.pressed("Escape") || (screen ? I.padPressed(9) : I.act("pause", !!duo)))) { goBack(); } fpsT += dt; fpsN++;
-    if (fpsT > 1) { const f = fpsN / fpsT; $("fps").textContent = Math.round(f) + " コマ/秒・画質" + { high: "高", mid: "中", low: "低" }[lvName]; fpsT = fpsN = 0; if (!paused && cfg.quality === "auto" && document.hasFocus()) { slow = f < 48 ? slow + 1 : 0; if (slow >= 3 && lvName !== "low") { slow = 0; setQuality(lvName === "high" ? "mid" : "low"); } } }
+    const cfgKey = screen === "binds" && G.binds.step(); if (!cfgKey && (I.pressed("Escape") || (screen ? I.padPressed(9) : I.act("pause", !!duo)))) { goBack(); } fpsT += real; fpsN++;
+    if (fpsT > 1) { const f = fpsN / fpsT; $("fps").textContent = Math.round(f) + " コマ/秒・画質" + { high: "高", mid: "中", low: "低" }[lvName]; fpsT = fpsN = 0; if (screen === "town" && cfg.quality === "auto") { if (document.hasFocus()) fitTown(f); } else if (!paused && cfg.quality === "auto" && document.hasFocus()) { slow = f < 48 ? slow + 1 : 0; if (slow >= 3 && lvName !== "low") { slow = 0; setQuality(lvName === "high" ? "mid" : "low"); } } }
     if (screen && !cfgKey) padMenu(dt);
     if (screen === "first") { G.firstUI.update(dt, OW, OH); const v = G.firstUI.view; paintTo(v.scene, v.cam); return; }
     if (screen === "hub") { garage.update(dt, OW, OH); paintTo(garage.scene, garage.cam); return; } if (screen === "town") { G.townUI.update(dt, OW, OH); if ((townT += dt) > 0.0125) { townT = 0; paintTo(townGet().scene, townGet().cam); } return; }      // 120Hz以上の画面でも、町を描くのは1秒に60〜72回まで

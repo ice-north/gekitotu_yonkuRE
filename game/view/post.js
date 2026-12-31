@@ -37,7 +37,9 @@
       void main(){ vec2 o = d * .5; vec4 s = vec4(0.); float a = 0.; for (int i = 0; i < 4; i++) { vec2 p = v + o * vec2(i == 0 || i == 2 ? -1. : 1., i < 2 ? -1. : 1.); float q = k(p); s.rgb += min(texture2D(t, p).rgb, vec3(9.)); if (abs(q) > abs(a)) a = q; } gl_FragColor = vec4(s.rgb * .25, a); }`, { dep: { value: null }, nf: { value: new T.Vector2() }, range: { value: new T.Vector2() }, d: { value: new T.Vector2() }, full: { value: 1 } });
     // 丸いぼけ：まわりの TAPS か所を集める。ピントの合った物の色は、ぼけへにじませない。手前のぼけは、奥の物へかぶさる。明るい点は丸く光る
     const bokeh = px ? null : mk(`uniform vec2 rad; void main(){
-      vec4 c = texture2D(t, v); float m = abs(c.a), w0 = 1. , near = 0.; vec3 s = c.rgb * w0; float w = w0;
+      vec4 c = texture2D(t, v); float m = abs(c.a), w0 = 1. , near = 0.;
+      if (m < .02) { float a = 0.; for (int i = 0; i < 6; i++) { float g = float(i) * 1.0472; vec2 o = vec2(cos(g), sin(g)) * rad; a = max(a, max(-texture2D(t, v + o).a, -texture2D(t, v + o * .5).a)); } if (a < .02) { gl_FragColor = vec4(c.rgb, 0.); return; } }      // まわりに手前のぼけがなく、ピントも合っている所は、集めない
+      vec3 s = c.rgb * w0; float w = w0;
       for (int i = 1; i <= TAPS; i++) { float f = sqrt(float(i) / float(TAPS)), g = float(i) * 2.39996; vec4 q = texture2D(t, v + vec2(cos(g), sin(g)) * f * rad); float z = abs(q.a); if (q.a > c.a) z = min(z, m * 1.6);
         float k = smoothstep(f - .12, f + .06, z); k *= 1. + 1.6 * smoothstep(.75, 2.2, max(q.r, max(q.g, q.b))); s += q.rgb * k; w += k; if (q.a < 0.) near += smoothstep(f - .12, f + .06, z); }
       gl_FragColor = vec4(s / w, max(m, min(1., near / float(TAPS) * 2.2))); }`, { rad: { value: new T.Vector2() } }); if (!px) bokeh.defines = { TAPS: 32 };
@@ -47,6 +49,8 @@
     return {
       fin, dof: { on: false, near: 1, far: 1, full: 1, r: 0.012 },      // near〜far＝ピントの合う距離、full＝最大になるまでの距離、r＝ぼけの半径（画面の高さに対して）
       taps(n) { if (!px && bokeh.defines.TAPS !== n) { bokeh.defines.TAPS = n; bokeh.needsUpdate = true; } },      // ぼけを集める点の数
+      // ふちのギザギザを消す細かさ（4＝きれい 2＝軽い）
+      msaa(n) { if (main.samples !== n) { main.samples = n; main.dispose(); } },
       size(W, H) { w = W; h = H; main.setSize(W, H); for (const x of px ? [a, b] : [a, b, e1, e2]) x.setSize(W >> 1, H >> 1); for (const x of [c, d]) x.setSize(W >> 2, H >> 2); },
       render(scene, camera) {
         R.setRenderTarget(main); R.render(scene, camera);

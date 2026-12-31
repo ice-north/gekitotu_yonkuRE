@@ -44,11 +44,19 @@
   // l＝箱の並び（[中心x,y,z, 幅,高さ,奥行, 色, 向き, 材質の名前]）に合う形を返す
   // 風：t＝時間 a＝強さ（雨の日は強め、動きをひかえる設定なら0）
   const wind = { t: { value: 0 }, a: { value: 1 } };
+  // 影のふちのぼかしを、4か所を読んで混ぜるだけにする（もとの式は、1点ごとに20回以上読む）
+  const soft = (s) => {
+    const c = THREE.ShaderChunk.shadowmap_pars_fragment, i = c.indexOf("#if defined( SHADOWMAP_TYPE_PCF )"), j = c.indexOf("#endif", i) + 6; if (i < 0) return;
+    s.fragmentShader = s.fragmentShader.replace("#include <shadowmap_pars_fragment>", () => c.slice(0, i) + `
+      vec2 tS = shadowCoord.xy * shadowMapSize - .5, tF = fract(tS), tD = 1. / shadowMapSize, tU = (floor(tS) + .5) * tD; float tZ = shadowCoord.z;
+      shadow = mix(mix(texture2DCompare(shadowMap, tU, tZ), texture2DCompare(shadowMap, tU + vec2(tD.x, 0.), tZ), tF.x), mix(texture2DCompare(shadowMap, tU + vec2(0., tD.y), tZ), texture2DCompare(shadowMap, tU + tD, tZ), tF.x), tF.y);
+` + c.slice(j));
+  };
   G.townTex = {
     wind,
     kind: (b, glow) => NAMES[kind(b, glow)], names: NAMES,
     geo(T, base, l, glow) { const g = base.clone(), a = new Float32Array(l.length * 2); l.forEach((b, i) => { a[i * 2] = kind(b, glow); a[i * 2 + 1] = SIZE[a[i * 2]]; }); g.setAttribute("aTx", new T.InstancedBufferAttribute(a, 2)); if (l.some(b => b[9])) g.setAttribute("aSw", new T.InstancedBufferAttribute(Float32Array.from(l, b => b[9] || 0), 1)); return g; },
-    // m（MeshStandardMaterial）に、模様を貼る仕組みを足す。big＝机など、大きい物は模様も大きく
+    // m（MeshLambertMaterial。てかりの計算がない分、軽い）に、模様を貼る仕組みを足す。big＝机など、大きい物は模様も大きく
     dress(T, m, big) {
       m.onBeforeCompile = (s) => {
         s.uniforms.tAt = { value: atlas || (atlas = make(T)) }; s.uniforms.uWt = wind.t; s.uniforms.uWa = wind.a;
@@ -64,6 +72,7 @@
           if (tL == 1. || tL == 2. || tL == 7. || tL == 8. || tL == 11. || tL == 12.) tK *= mix(1., texture(tAt, vec3(vTu.yx * .21 + .3, 5.)).r * 2., 1.3);      // 広い地面は、くり返しが見えないよう、ゆっくりした濃淡を重ねる
           diffuseColor.rgb *= tK; ${big ? "" : "if (vTg.y > .5) diffuseColor.rgb *= mix(.66, 1., smoothstep(-.02, .26, vTg.x));"}      // 壁の足もとは、うす暗く`)
           .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n if (tL == 15.) totalEmissiveRadiance *= tK.b > 1.32 && tK.r > .95 ? .25 : 1.15;");
+        soft(s);
       }; m.customProgramCacheKey = () => "townTex" + (big || 0); return m;
     },
     // ----- 看板：文字を1枚の絵にまとめて、板に貼る。l＝{ t 文字, x, y（下）, z, w, h, bg, fg, tip 上向きの角度 } -----
