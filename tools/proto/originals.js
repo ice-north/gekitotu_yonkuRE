@@ -233,4 +233,69 @@
     },
     decal(d) { for (const s of [1, -1]) { d.top.poly("red", [[s * 0.8, 58], [s * 2, 52], [s * 5, 28], [s * 1.8, 28]]); } },
   };
+
+  // ===== パラサイトエクスプレス：急行列車のような、長く丸い鉄色の車体。後ろから、黄緑と紫の殻が侵食する =====
+  M.parasiteexpress = {
+    cockpit: 60, roofMin: 60, hub: "silver", spoke: true, sheetHalf: 6, sheetW: 12,
+    palette: { main: "#4a535c", steel: "#87919b", ink: "#17191d", glass: "#11151a", glass2: "#4d6a78", lime: "#a4e32c", lime2: "#5f9a18", flesh: "#55297f", flesh2: "#341650", lamp: "#e9ffb0", silver: "#a4e32c" },
+    build(k) {
+      k.fill(null, [-48, 48, 6, 22, 51, 63], () => true);
+      // 車体：弾丸のような鼻先から、同じ太さのまま後ろまで続く
+      const pod = [[63, 0, 4, 12, 17], [59, 0, 8.6, 11.4, 21.6], [50, 0, 13, 11, 27.6], [38, 0, 15.6, 10, 33.4], [22, 0, 17, 10, 38], [2, 0, 17.6, 10, 40.4], [-24, 0, 17.6, 10, 40.6], [-46, 0, 16.4, 20, 39.6], [-68, 0, 12, 28, 37]];
+      cowl(k, "main", pod, 3.4, 0.4);
+      k.side("steel", [[20, 10], [14, 17], [-22, 17], [-24, 10]], [16, 25]); k.side("ink", [[21, 11.4], [16.6, 15.8], [14, 15.8], [18, 11.4]], [17, 23.6]);
+      // 運転台の窓は、鼻先のすぐ上。横は、客車のようにならぶ小窓
+      k.paint("main", (x, y, z) => { const v = at(pod, z); if (!v) return null; if (z > 25 && z < 46 && y > v[4] - 8.4 - (z < 28 ? -4 : 0) && x < v[2] - 1.6) return Math.abs(z - 36 + (y - 30) * 0.5) < 1.6 ? "glass2" : x < 1 ? "steel" : "glass"; return z < 21 && z > -24 && y > 28.6 && y < 33.4 && x > 12 ? ((z + 60) % 9 < 6.4 ? "glass" : null) : y > 25.4 && y < 27.4 && x > 11 && z < 44 && z > -30 ? "steel" : null; });
+      k.fill("lamp", [-12, 12, 17, 22, 50, 63], (X, y, z) => { const v = at(pod, z), x = Math.abs(X); return v && x > 4 && x < v[2] + 0.4 && y > 18 && y < 20.4 && z > 55 && z < 61; });
+      // 前羽：雪かき板のような、中央でとがる低い板
+      k.fill("steel", [-34, 34, 10, 20, 50, 63], (X, y, z) => { const x = Math.abs(X), f = 63 - x * 0.2; return x < 32 && z < f && z > f - 5 && y > 11.6 && y < 14.4 + (x > 28 ? 5 : 0); });
+      frontArms(k, "ink", "lime");
+      // 殻：後輪をおおう、節のある甲羅。節ごとに少しずつ重なる
+      const rear = [[6, 18, 3, 11, 18], [-8, 24, 8, 11, 30], [-22, 31, 12.4, 12, 39], [-38, 33, 13.8, 14, 44], [-52, 32, 12.4, 20, 45], [-66, 28.6, 8, 30, 44], [-77.5, 25, 2.4, 40, 45]];
+      const seg = (z) => ((z * -1 + 60) % 11) / 11;
+      k.fill("flesh", [-48, 48, 10, 50, -78, 6], (X, y, z) => { const v = at(rear, z), g = seg(z); if (!v) return false; const x = Math.abs(X), w = v[2] - 1.6 + g * 2.2, u = Math.abs(x - v[1]) / w; return u < 1 && y > v[3] && y < v[4] - 3 + g * 3.6 - (v[4] - v[3]) * 0.56 * Math.pow(u, 2.2); });
+      k.paint("flesh", (x, y, z) => { const v = at(rear, z); if (!v || z > 5) return null; const g = seg(z); return g > 0.81 ? "lime" : g < 0.16 ? "flesh2" : null; });
+      // 背中をまたぐ3本のあばら。後ろほど高く広がり、最後の1本が羽になる
+      [[-34, 47, 26, 1.7], [-48, 51, 29, 1.9], [-63, 54.6, 33, 4.6]].forEach(([z0, h, w, t], i) => k.fill(i === 2 ? "lime" : "flesh", [-40, 40, 34, 57, -78, -28], (X, y, z) => { const x = Math.abs(X), c = h - Math.pow(x / w, 3) * (h - 40), zz = z0 - Math.pow(x / w, 2) * 5; return x < w && Math.abs(y - c) < 1.5 && Math.abs(z - zz) < t; }));
+      k.paint("lime", (x, y, z) => z < -56 && y > 38 && z > -59 - Math.pow(x / 33, 2) * 5 - 2 ? "flesh" : null);
+      // 侵食：右側は前のほうまで、左側は後ろだけ。ふちだけ黄緑に光る
+      const inf = (x, y, z, X) => (X > 0 ? 8 : -24) + Math.sin(X * 0.3 + y * 0.2) * 9 + Math.sin(y * 0.34 - X * 0.16 + 2) * 7 - z;
+      for (const m of ["main", "steel"]) k.paint(m, (x, y, z, X) => { if (z > 34 || y < 17 && m === "steel") return null; const q = inf(x, y, z, X); return q > 3.4 ? "flesh" : q > 0 ? "lime" : null; });
+      k.box("ink", [0, 11], [28, 34], [-71, -66]); k.box("lime", [3, 8], [29.6, 32], [-73, -70]);
+      wells(k);
+    },
+    decal() {},
+  };
+
+  // ===== ライトニングプリンセス：桜色の細い車体。ドレスのすそのような3段のカウルと、稲妻の形の羽 =====
+  M.lightningprincess = {
+    cockpit: 14, roofMin: 60, hub: "white", spoke: true, slick: true, sheetHalf: 6, sheetW: 12,
+    palette: { main: "#f08cb8", deep: "#e2609e", volt: "#ffd92e", ivory: "#fff6ee", glass: "#2b5fe0", glass2: "#a9d2ff", white: "#fff3f6", ink: "#3a2342", chassis: "#3a3044" },
+    build(k) {
+      k.fill(null, [-48, 48, 6, 22, 51, 63], () => true);
+      const pod = [[63, 0, 3, 12, 16], [50, 0, 9.4, 11, 21.6], [28, 0, 13, 10, 29], [6, 0, 12.6, 10, 35], [-16, 0, 12.6, 10, 39.4], [-40, 0, 12, 20, 38.6], [-66, 0, 7, 31, 36.4]];
+      cowl(k, "main", pod, 2.1, 0.5);
+      // すそ：3段のカウル。1段ごとに、しぼった所から外へ広がり、ふちは白
+      const tiers = [[[20, 17, 3.4, 10, 17], [10, 21, 7.6, 10, 26], [-6, 24.4, 9, 10, 30], [-20, 28.6, 11.6, 11, 36]], [[-16, 25, 8.4, 12, 33], [-30, 30.4, 12, 13, 41], [-46, 33.4, 14, 17, 44.6]], [[-42, 29, 9.6, 20, 41], [-56, 31, 11.4, 27, 46.4], [-66, 31, 8.6, 34, 49], [-77.5, 29.6, 2.6, 45, 53]]];
+      tiers.forEach((t, i) => { const m = "t" + i; cowl(k, i === 1 ? "deep" : "main", t, 2.4, 0.5); const z1 = t[t.length - 1][0]; k.paint(i === 1 ? "deep" : "main", (x, y, z) => { const v = at(t, z); return v && z < z1 + (i === 2 ? 5 : 2.6) && x > 15 && Math.abs(x - v[1]) < v[2] + 0.5 && y > v[4] - (v[4] - v[3]) * 0.62 - 2 ? "ivory" : null; }); });
+      k.paint("main", (x, y, z) => z > 12 && z < 22 && x > 14.6 && y > 13 && y < 21 ? "ink" : y < 14 && z < 22 && z > -22 && x > 11 ? "ink" : null);
+      // 窓：青いガラス。前のふちに、白い光
+      k.loft("glass", [[27, [[3, 26], [4.2, 27.8], [3, 29.4], [0, 30.2]]], [10, [[8.4, 31], [10, 34], [6.4, 38.6], [0, 40]]], [-8, [[9.4, 35], [11, 38.8], [7, 44], [0, 45.8]]], [-26, [[7, 37], [8, 40], [5, 43.4], [0, 45]]], [-48, [[2, 36], [3, 38], [2, 40], [0, 41]]]]);
+      k.paint("glass", (x, y, z) => { const v = z - (y - 30) * 0.9; return z > -4 && v > 2 && v < 5.4 && x > 1.4 ? "glass2" : z < -13 ? "ivory" : null; });
+      // 前羽：稲妻のように、1回折れてとがる
+      k.fill("volt", [-34, 34, 11, 19, 46, 63], (X, y, z) => { const x = Math.abs(X), a = 63 - x * 0.62, b = 64.6 - (x - 13) * 0.42; return Math.abs(y - 13.6 - x * 0.04) < 1.4 && (x > 1 && x < 19 && z < a && z > a - 6.4 || x > 13 && x < 33 && z < Math.min(63, b) && z > b - 6.6 + (x - 13) * 0.22); });
+      frontArms(k, "ink", "volt");
+      // 後ろの羽：左右それぞれが、折れた稲妻1本
+      const y0 = (x) => 49 + x * 0.17, bolt1 = (x, z) => { const f = -47 - x * 0.8; return x > 2 && x < 21 && z < f && z > f - 13; }, bolt2 = (x, z) => { const f = -45 - (x - 14) * 0.98; return x > 13 && x < 42 && z < f && z > f - 13.4 * (1 - (x - 13) / 30); };
+      k.fill("volt", [-44, 44, 46, 57, -78, -44], (X, y, z) => { const x = Math.abs(X); return Math.abs(y - y0(x)) < 1.5 && (bolt1(x, z) || bolt2(x, z)); });
+      k.paint("volt", (x, y, z) => z < -44 && y > 47 && !((bolt1(x, z + 2.4) || bolt2(x, z + 2.4)) ) ? "ivory" : null);
+      k.side("ink", [[-38, 36], [-50, 50], [-58, 50], [-54, 35]], [5, 7.4]); k.tube("chrome", [[5, 27, -58], [5, 27, -70]], 2.5);
+      wells(k);
+    },
+    decal(d) {
+      const z = (g, m, w, dy) => g.line(m, [[18, 23 + dy], [6, 18 + dy], [4, 23.4 + dy], [-12, 18.4 + dy], [-13, 25 + dy], [-26, 22 + dy]], w);
+      d.side((g) => { z(g, "ivory", 3.6, 0); z(g, "volt", 2.2, 0); });
+      d.top.line("volt", [[0, 60], [3, 50], [-2.4, 46], [2.6, 36], [-1.6, 32]], 1.9);
+    },
+  };
 })(typeof window !== "undefined" ? window.GAME : globalThis.GAME);
