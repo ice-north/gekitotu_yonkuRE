@@ -133,8 +133,8 @@
     },
   });
 
-  // ===== コメットテイル（最高速も加速も一級品）：高い尾翼を、流れる3枚に =====
-  remake("comettail", 10, {
+  // ===== メテオストライク（最高速も加速も一級品）：高い尾翼を、流れる3枚に =====
+  remake("meteorstrike", 10, {
     skip: ["wing"], palette: { main: "#f1f1ee", sub: "#1c4290", canopy: "#16356e", blue: "#1c4290", red: "#d6303a", yellow: "#f4b81c", orange: "#f09a2a", gold: "#f4b81c" },
     edit(k) {
       cut(k, (x, y, z) => x > 20 && y > 37.6 && z < -20 || x < 9 && y > 44 && z < -8);
@@ -221,8 +221,8 @@
     },
   });
 
-  // ===== シャドウメイル（電池が長もち）：低い羽と、前に刃の形のバンパー =====
-  remake("shadowmail", 23, {
+  // ===== ファランクス（電池が長もち）：低い羽と、前に刃の形のバンパー =====
+  remake("phalanx", 23, {
     skip: ["wing"], palette: { main: "#1f2026", sub: "#9a9ea8", red: "#c81f3c", yellow: "#f3b81e", blue: "#1f62c4", gold: "#a9adb7", chassis: "#4b4e57" },
     edit(k, P) {
       P.wing(k, "main", [-47, 38], [-72, 43], 29, { end: "gold", up: 3, down: 4, stayX: 8 }); k.paint("main", (x, y, z) => z < -67 && y > 39 ? "gold" : null);
@@ -234,9 +234,9 @@
     },
   });
 
-  // ===== パールサーペント（重くて頑丈で速い）：2本のふくらみを、うろこの背びれに =====
+  // ===== ホーリーワイバーン（重くて頑丈で速い）：2本のふくらみを、うろこの背びれに =====
   const scales = (g, m, z0, y0, nz, ny, s, up) => { for (let r = 0; r < ny; r++) for (let i = 0; i < nz; i++) { const z = z0 - i * s - (r % 2) * s / 2, y = y0 - r * s * 0.62 + i * (up || 0); g.line(m, [[z + s / 2, y], [z + s * 0.2, y - s * 0.44], [z - s * 0.2, y - s * 0.44], [z - s / 2, y]], 1); } };
-  remake("pearlserpent", 24, {
+  remake("holywyvern", 24, {
     palette: { main: "#f1f1ee", blue: "#1f51ac", red: "#d22a36", yellow: "#f4cc2c", green: "#1f51ac", green2: "#4d92e0" },
     edit(k) {
       cut(k, (x, y, z) => x > 11 && y > 37 && z < 2 || z < -57 && y > 30);

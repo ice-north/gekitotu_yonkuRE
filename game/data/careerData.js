@@ -174,7 +174,7 @@
   G.CHROME = "#454a55";                             // こだわりカップのごほうび：黒いメッキの車体色
   // ===== 出場条件 =====
   //   cls=量級 drive=2（後輪駆動） fam=名前の仲間（G.FAM） … 車の条件     parts=付けられる部品の数 cost=付けている部品の合計額 … 部品の条件     one=全員があなたと同じ車
-  G.FAM = { "ワイバーン": [5, 6, 7, 13, 14, 15] };
+  G.FAM = { "ワイバーン": [5, 6, 7, 13, 14, 15, 24] };
   G.ruleCar = (R, id) => { const I = G.CAR_INFO[id]; return !R || (!R.cls || I.cls === R.cls) && (!R.drive || I.drive === R.drive) && (!R.fam || G.FAM[R.fam].includes(id)); };
   G.ruleText = (R) => [R.one ? "全員が同じマシン" : "", R.cls ? R.cls + "量級だけ" : "", R.drive ? "後輪駆動だけ" : "", R.fam ? `${R.fam}の名が付くマシンだけ` : "", R.parts === 0 ? "部品なし" : R.parts ? `部品は${R.parts}つまで` : "", R.cost ? `部品の合計${R.cost.toLocaleString()}Gまで` : ""].filter(Boolean).join("・");
   G.EVENT_JP = { race: "レース", time: "タイムアタック", drag: "直線レース", duel: "一騎打ち", final: "決勝" };
