@@ -13,9 +13,12 @@
     const wide = (y0, y1, z0, z1) => { let m = 0; for (let j = J(y0); j <= J(y1); j++) for (let l = L(z0); l <= L(z1); l++) for (let i = nx - 1; i > nx / 2; i--) if (at(i, j, l)) { m = Math.max(m, b.x0 + (i + 1) * v); break; } return m; };
     const ends = (y0, y1, X, s) => { for (let q = 0; q < nz; q++) { const l = s > 0 ? nz - 1 - q : q; for (let j = J(y0); j <= J(y1); j++) for (let i = I(-X); i <= I(X); i++) if (at(i, j, l)) return b.z0 + (l + (s > 0 ? 1 : 0)) * v; } return 0; };
     const A = { top, most, wide, front: ends(8, 26, 12, 1), rear: ends(8, 28, 12, -1), side: Math.max(18, Math.min(25, wide(12, 18, 8, 16))), hood: most(0, 8, 34, 46), roof: most(0, 9, -22, 16), deck: most(0, 8, -50, -38), tail: !!G.CAR_MODELS[id].tail }; let z = 0, m = 0; for (let q = -20; q < 16; q += v) { const y = Math.max(top(0, q), top(4, q)); if (y > m) { m = y; z = q; } } A.roofZ = z;
+    if (FIX[id]) Object.assign(A, FIX[id]);
+    // 後ろのライトの高さ：いちばん後ろの面で、車体がある所まで
+    { let y = 0; for (let j = J(20); j <= J(A.deck + 3) && j < ny; j++) for (let l = L(A.rear + 0.1); l <= L(A.rear + 3); l++) for (let i = I(-12); i <= I(12); i++) if (at(i, j, l)) y = b.y0 + (j + 1) * v; A.lamp = Math.max(24, Math.min(A.deck + 3, y + 1)); }
     // 運転席の目：[高さ, 前後, 100mm先で下を向く量]。屋根の一番高い所より少し前の上から、鼻先を見おろす
     { const ez = Math.min(24, z + 6); let y = 0; for (let q = ez - 3; q < 62; q += v) y = Math.max(y, most(0, 5, q, q) - (q - ez) * 0.12); A.eye = [Math.max(y, top(0, ez)) + 10, ez - 2, 22]; }
-    return spots[id] = Object.assign(A, FIX[id] || {});
+    return spots[id] = A;
   }
   // ===== 動かない部品：1つのマス目に全部入れて、まとめて1つの形にする =====
   const coil = (k, a, b, r, c, core, pitch) => { k.tube(core, [a, b], r * 0.5); const n = Math.max(3, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / pitch)); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, p = a.map((v, q) => v + (b[q] - v) * t); k.ball(c, p, [r, 1.1, r]); } };
@@ -59,9 +62,9 @@
     // 灯台のひとみ：屋根にのせた、小さな灯台のあたま
     rl: (k, A) => { const y = A.roof, z = A.roofZ - 2; disc(k, "#f4f1e6", z, 7, y - 3, y + 3); disc(k, "#d8322c", z, 8.4, y + 3, y + 5); for (const [x, u] of [[6.2, 0], [0, 6.2], [0, -6.2]]) k.box(DARK, [x - 0.8, x + 0.8], [y + 4, y + 14], [z + u - 0.8, z + u + 0.8]); disc(k, "#d8322c", z, 8, y + 13, y + 15.4); disc(k, "#d8322c", z, 5, y + 15, y + 18); disc(k, GOLD, z, 1.8, y + 17, y + 21); },
     // ライト（枠。光る所は GLOW）
-    l4: (k, A) => { const y = A.hood, z = 40; k.box("#2a3a30", [0, 17], [y, y + 4.6], [z - 2, z + 1.6]); k.box(GREEN, [16, 18.4], [y - 0.4, y + 5], [z - 2.6, z + 2]); }, l1: (k, A) => { const y = A.roof + 7.5, z = A.roofZ - 2; k.box(DARK, [0, 1.6], [A.roof - 2, y - 4], [z - 2, z + 1]); k.cyl("#22252b", "z", [0, y], 7.4, [z - 5, z + 3]); k.cyl(STEEL, "z", [0, y], 7.8, [z + 2, z + 4]); }, l2: (k, A) => { const y = A.hood + 3.6, z = 42; k.cyl("#22252b", "z", [8.6, y], 5.2, [z - 4, z + 2]); k.box(DARK, [0, 13], [y - 6, y - 4], [z - 3, z]); }, l3: (k, A) => { const y = Math.max(24, A.deck + 3), z = A.rear - 1; k.box("#22252b", [0, 16], [y - 3.6, y + 3.6], [z - 3, z + 3]); },
+    l4: (k, A) => { const y = A.hood, z = 40; k.box("#2a3a30", [0, 17], [y, y + 4.6], [z - 2, z + 1.6]); k.box(GREEN, [16, 18.4], [y - 0.4, y + 5], [z - 2.6, z + 2]); }, l1: (k, A) => { const y = A.roof + 7.5, z = A.roofZ - 2; k.box(DARK, [0, 1.6], [A.roof - 2, y - 4], [z - 2, z + 1]); k.cyl("#22252b", "z", [0, y], 7.4, [z - 5, z + 3]); k.cyl(STEEL, "z", [0, y], 7.8, [z + 2, z + 4]); }, l2: (k, A) => { const y = A.hood + 3.6, z = 42; k.cyl("#22252b", "z", [8.6, y], 5.2, [z - 4, z + 2]); k.box(DARK, [0, 13], [y - 6, y - 4], [z - 3, z]); }, l3: (k, A) => { const y = A.lamp, z = A.rear - 1; k.box("#22252b", [0, 16], [y - 3.6, y + 3.6], [z - 3, z + 3]); },
   };
-  const GLOW = { rl: (k, A) => disc(k, "#fff2b0", A.roofZ - 2, 5, A.roof + 5, A.roof + 13), l4: (k, A) => { const y = A.hood + 2.3; for (let i = 0; i < 3; i++) k.ball("#d8ffe0", [2.8 + i * 5.2, y, 42], [2, 1.8, 1.6]); }, l1: (k, A) => k.cyl("#fffbe0", "z", [0, A.roof + 7.5], 6.2, [A.roofZ + 2, A.roofZ + 3.6]), l2: (k, A) => k.cyl("#ffc030", "z", [8.6, A.hood + 3.6], 4.2, [44, 45.4]), l3: (k, A) => { const y = Math.max(24, A.deck + 3); k.box("#ff2a20", [2, 14.4], [y - 2.2, y + 2.2], [A.rear - 5.4, A.rear - 4]); } };
+  const GLOW = { rl: (k, A) => disc(k, "#fff2b0", A.roofZ - 2, 5, A.roof + 5, A.roof + 13), l4: (k, A) => { const y = A.hood + 2.3; for (let i = 0; i < 3; i++) k.ball("#d8ffe0", [2.8 + i * 5.2, y, 42], [2, 1.8, 1.6]); }, l1: (k, A) => k.cyl("#fffbe0", "z", [0, A.roof + 7.5], 6.2, [A.roofZ + 2, A.roofZ + 3.6]), l2: (k, A) => k.cyl("#ffc030", "z", [8.6, A.hood + 3.6], 4.2, [44, 45.4]), l3: (k, A) => { const y = A.lamp; k.box("#ff2a20", [2, 14.4], [y - 2.2, y + 2.2], [A.rear - 5.4, A.rear - 4]); } };
   const GEAR = {rg: (k) => { cog(k, GOLD, "#d8322c", 9.2, 16); cog(k, "#fff2b8", GOLD, 4.6, 8); }, g1: (k) => cog(k, "#3a70c8", "#f4f6fa", 8.4, 12), g5: (k) => cog(k, "#8a919c", "#e0782a", 8, 9), g2: (k) => cog(k, "#d8327a", "#ffe060", 8, 12), g6: (k) => cog(k, GREEN, GOLD, 8.8, 16), g3: (k) => cog(k, "#6a4ad0", "#8af07a", 8.4, 9), g4: (k) => cog(k, "#17191f", RED, 8.4, 12), g7: (k) => { cog(k, "#f0f2f6", "#ff5aa0", 9, 14); cog(k, "#ff5aa0", "#ffe060", 5.6, 9); } };
   // ===== ウイング：原点は後ろの甲板の上。根もとから立てる =====
   const pane = (k, m, end, w, a, b, up, dn) => { k.side(m, [[a[0], a[1] - 1.2], [b[0], b[1] - 1.2], [b[0], b[1] + 1.2], [a[0], a[1] + 1.2]], [0, w]); k.box(end, [w - 1, w + 1.4], [Math.min(a[1], b[1]) - dn, Math.max(a[1], b[1]) + up], [b[0] - 1, a[0] + 1]); };
@@ -116,7 +119,7 @@
     anchors, VX, MAKE, WING, ELEC, GEAR, TYRE, GLOW,
     // 車体に付く物を組んだボクセル（試験でも使う。THREE は要らない）
     grid(id, parts) { const A = anchors(id), k = box(56, 0, 74, -86, 80); for (const s of FIXED) if (MAKE[parts[s]]) MAKE[parts[s]](k, A); return k; },
-    wingAt(id) { const A = anchors(id), z = A.tail ? -50 : -44; return [0, Math.max(27, Math.min(38, A.most(5, 9, z - 2, z + 4))) - 2, z]; },
+    wingAt(id) { const A = anchors(id), z = -45; return [0, Math.max(27, Math.min(38, A.most(5, 9, z - 2, z + 4))) - 2, z]; },
     elecAt(id) { const A = anchors(id); return [11, Math.max(18, Math.min(40, A.top(11, -30))) - 1.5, -30]; },
     // タイヤの形（前・後ろ）。付けていなければ null
     wheel(t, spec, side) { const q = TYRE[t]; if (!q) return null; return once("t" + t + side, () => { const s = Object.assign({}, spec, { w: spec.w * (q.w || 1) }), k = G.carMesh.buildWheel(s, "white", true, 1.5); if (q.more) q.more(k, s); return geo(k, Object.assign({ rubber: q.rub, white: q.hub, dark: "#131418", stud: "#393b42" }, Object.fromEntries(k.mats.filter(m => m && m[0] === "#").map(m => [m, m])))); }); },

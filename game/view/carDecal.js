@@ -106,7 +106,7 @@
       const strip = (name, half, z0, z1, yMin) => {
         const pts = [];                                                             // 前後の位置ごとの、いちばん高い所
         for (let q = 0; q < nz; q++) {
-          const z = b.z0 + (q + 0.5) * VX; if (z < z0 || z > z1) continue;
+          const z = b.z0 + (q + 0.5) * VX, o = k.back ? k.back(z, name === "wing" ? 42 : 38.8) : z; if (o < z0 || o > z1) continue;
           let top = -1;
           for (let i = 0; i < nx; i++) if (Math.abs(b.x0 + (i + 0.5) * VX) <= half) for (let j = ny - 1; j > top; j--) if (okM[grid[(q * ny + j) * nx + i]]) { top = j; break; }
           const y = b.y0 + (top + 1) * VX;
@@ -117,7 +117,7 @@
         const w = name === "wing" ? 27 : M.sheetW || 15;
         for (let i = 0; i < hull.length; i++) {
           const n = pos.length / 3;
-          for (const x of [-w, w]) { const P = [x, hull[i][1] + 0.18, hull[i][0]]; pos.push(...P); uv.push(...G.carDecal.uv(name === "wing" ? 4 : 1, P)); }
+          for (const x of [-w, w]) { const P = [x, hull[i][1] + 0.18, hull[i][0]]; pos.push(...P); uv.push(...G.carDecal.uv(name === "wing" ? 4 : 1, k.back ? [P[0], P[1], k.back(P[2], hull[i][1] - VX / 2)] : P)); }
           if (i) idx.push(n - 2, n, n - 1, n - 1, n, n + 1);
         }
       };

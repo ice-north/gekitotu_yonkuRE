@@ -188,7 +188,7 @@ window.GAME = window.GAME || {};
 
   // ===== メッシュにする（隣が空の面だけ。角の陰りを頂点の色に焼き込む） =====
   function meshData(k, palette, layerOf) {
-    const { nx, ny, nz, grid, mats, b, VX } = k, pos = [], nor = [], col = [], uv = [], ao4 = [], idx = [];
+    const { nx, ny, nz, grid, mats, b, VX } = k, pos = [], nor = [], col = [], uv = [], ao4 = [], idx = [], back = k.back || ((z) => z);
     const at = (x, y, z) => (x < 0 || y < 0 || z < 0 || x >= nx || y >= ny || z >= nz) ? 0 : grid[(z * ny + y) * nx + x];
     const rgb = mats.map(m => { if (!m) return null; const h = parseInt((palette[m] || "#ff00ff").slice(1), 16); return [h >> 16 & 255, h >> 8 & 255, h & 255].map(v => Math.pow(v / 255, 2.2)); });
     // 光の当たり方：ボクセルの面の向きと、まわりの形から求めた「なめらかな面」の向きを混ぜる（階段の縞を目立たせない）
@@ -229,7 +229,7 @@ window.GAME = window.GAME || {};
           const ao = (e, f, c) => e && f ? 0 : 3 - e - f - c;
           p[d] = w; p[u] = i; p[v] = j;
           const nid = normalId(p[0], p[1], p[2], d, s);
-          const ly = layerOf ? layerOf(mats[m], raw(p[0], p[1], p[2]), d, s, px[0] + p[0] * VX, px[1] + p[1] * VX, px[2] + p[2] * VX) : 0;
+          const ly = layerOf ? layerOf(mats[m], raw(p[0], p[1], p[2]), d, s, px[0] + p[0] * VX, px[1] + p[1] * VX, back(px[2] + p[2] * VX, px[1] + p[1] * VX)) : 0;
           mask[j * nu + i] = ly << 27 | nid << 14 | m << 8 | ao(L, B, q(-1, -1)) | ao(Rr, B, q(1, -1)) << 2 | ao(Rr, T, q(1, 1)) << 4 | ao(L, T, q(-1, 1)) << 6;
         }
         for (let j = 0; j < nv; j++) for (let i = 0; i < nu;) {
@@ -244,12 +244,12 @@ window.GAME = window.GAME || {};
           for (let y = 0; y < ht; y++) for (let x = 0; x < wd; x++) mask[(j + y) * nu + i + x] = 0;
           // 絵の位置：段の面と立ち上がりの面で絵が伸びないよう、元の斜面に投影した点で読む（側面用）
           const q0 = [0, 0, 0]; q0[d] = w; q0[u] = i; q0[v] = j;
-          const cen = [0, 0, 0], rn = c >> 27 & 7 ? raw(q0[0], q0[1], q0[2]) : null; cen[d] = px[d] + w * VX; cen[u] = px[u] + (i + (wd - 1) / 2) * VX; cen[v] = px[v] + (j + (ht - 1) / 2) * VX;
+          const cen = [0, 0, 0], rn = c >> 27 & 7 ? raw(q0[0], q0[1], q0[2]) : null; cen[d] = px[d] + w * VX; cen[u] = px[u] + (i + (wd - 1) / 2) * VX; cen[v] = px[v] + (j + (ht - 1) / 2) * VX; const cb = [cen[0], cen[1], back(cen[2], cen[1])];
           const base = pos.length / 3, C = rgb[c >> 8 & 63], nn = normals[c >> 14 & 8191], ly = c >> 27 & 7;
           [[0, 0], [wd, 0], [wd, ht], [0, ht]].forEach(([du, dv], q) => {
             const r = [0, 0, 0], e = 0.012; r[d] = w + (s > 0 ? 1 : 0); r[u] = i + du + (du ? e : -e); r[v] = j + dv + (dv ? e : -e);  // わずかに重ねて継ぎ目の点を防ぐ
             const P = [O[0] + r[0] * VX, O[1] + r[1] * VX, O[2] + r[2] * VX];
-            pos.push(...P); uv.push(...(G.carDecal ? G.carDecal.uv(ly, P, rn, cen) : [0, 0])); ao4.push(AO[a[q]]);
+            pos.push(...P); uv.push(...(G.carDecal ? G.carDecal.uv(ly, [P[0], P[1], back(P[2], cen[1])], rn, cb) : [0, 0])); ao4.push(AO[a[q]]);
             nor.push(nn[0], nn[1], nn[2]);
             const f = AO[a[q]]; col.push(C[0] * f, C[1] * f, C[2] * f);
           });
@@ -267,6 +267,20 @@ window.GAME = window.GAME || {};
     black: "#24262c", chassis: "#24262c", dark: "#131418", rubber: "#33353b", stud: "#393b42", hole: "#33353b", metal: "#8a8d96", chrome: "#a6aab3",
     white: "#f1f1ee", cream: "#d8d3bd", silver: "#8b8f99", glass: "#15171c", skin: "#b98a68",
   };
+  // ===== 後ろへのはみ出しをおさえる =====
+  // 高い所（ウイング・尾）は運転席の後ろから、低い所は後輪の後ろから、少しずつ前へ寄せて、いちばん後ろを END にそろえる。
+  // k.back(z, y) ＝ 寄せたあとの位置から、もとの z を求める（絵の貼り先・ウイングの切り分けに使う）
+  const END = -64;
+  function tuck(k) {
+    const { nx, ny, nz, grid, b, VX } = k, src = grid.slice(), end = [0, 0], reach = [];
+    for (let j = 0; j < ny; j++) { let z = 0; find: for (let l = 0; l < nz; l++) for (let i = 0; i < nx; i++) if (src[(l * ny + j) * nx + i]) { z = b.z0 + l * VX; break find; } reach.push(z); const t = b.y0 + (j + 0.5) * VX < 28 ? 0 : 1; end[t] = Math.min(end[t], z); }
+    const row = reach.map((z, j) => { const y = b.y0 + (j + 0.5) * VX, w = Math.max(0, Math.min(1, (y - 26) / 12)), p = -50 + 30 * w, e = Math.min(z, end[0] + (end[1] - end[0]) * w); return [p, Math.max(1, (e - p) / (END - p))]; });
+    k.back = (z, y) => { const [p, s] = row[Math.max(0, Math.min(ny - 1, Math.floor((y - b.y0) / VX)))]; return z < p ? p + (z - p) * s : z; };
+    const R = HUB.rear, tyre = (y, z) => Math.hypot(y - R.r, z - R.z) < R.r + 2.6;
+    for (let l = 0; l < nz; l++) { const z = b.z0 + (l + 0.5) * VX; for (let j = 0; j < ny; j++) { const y = b.y0 + (j + 0.5) * VX, o = k.back(z, y); if (o === z) continue; const q = Math.floor((o - b.z0) / VX), dig = tyre(y, z) && !tyre(y, o); for (let i = 0; i < nx; i++) grid[(l * ny + j) * nx + i] = q < 0 || dig && Math.abs(b.x0 + (i + 0.5) * VX) > R.x - R.w - 1.4 ? 0 : src[(q * ny + j) * nx + i]; } }
+    return k;
+  }
+
   const cache = {};
   G.carMesh = {
     HUB, Kit, meshData, buildWheel,
@@ -279,7 +293,7 @@ window.GAME = window.GAME || {};
         const k = Kit({ x0: -48, x1: 48, y0: 0, y1: 57, z0: -78, z1: 63 }, vx);
         if (M.chassis !== false) kitParts.chassis(k);
         M.build(k, kitParts);
-        cache["k" + id + vx] = k;
+        cache["k" + id + vx] = tuck(k);
       }
       return cache["k" + id + vx];
     },
@@ -290,7 +304,7 @@ window.GAME = window.GAME || {};
     },
     // THREE のオブジェクト。userData.wheels = [左前, 右前, 左後, 右後]（回す・切る）
     // 後ろのウイングを外した形（壊れたとき・ウイングの部品を付けたとき）
-    noWing(g) { if (!g.userData.cut) { const p = g.attributes.position, ix = g.index.array, out = []; for (let i = 0; i < ix.length; i += 3) { const z = (p.getZ(ix[i]) + p.getZ(ix[i + 1]) + p.getZ(ix[i + 2])) / 3, y = (p.getY(ix[i]) + p.getY(ix[i + 1]) + p.getY(ix[i + 2])) / 3; if (!(z < -40.9 && y > 38.2)) out.push(ix[i], ix[i + 1], ix[i + 2]); } const c = new THREE.BufferGeometry(); for (const k in g.attributes) c.setAttribute(k, g.attributes[k]); c.setIndex(out); g.userData.cut = c; } return g.userData.cut; },
+    noWing(g) { if (!g.userData.cut) { const back = g.userData.back || ((z) => z), p = g.attributes.position, ix = g.index.array, out = []; for (let i = 0; i < ix.length; i += 3) { const z = (p.getZ(ix[i]) + p.getZ(ix[i + 1]) + p.getZ(ix[i + 2])) / 3, y = (p.getY(ix[i]) + p.getY(ix[i + 1]) + p.getY(ix[i + 2])) / 3; if (!(back(z, y) < -40.9 && y > 38.2)) out.push(ix[i], ix[i + 1], ix[i + 2]); } const c = new THREE.BufferGeometry(); for (const k in g.attributes) c.setAttribute(k, g.attributes[k]); c.setIndex(out); g.userData.cut = c; } return g.userData.cut; },
     // parts … 付けている部品（場所 → 部品の id）。なければ標準の姿
     create(id, main, vx, parts) {
       const T = window.THREE, M = G.CAR_MODELS[id], key = id + (main || "") + "@" + (vx || VX0);
@@ -302,7 +316,7 @@ window.GAME = window.GAME || {};
           g.setAttribute("color", new T.Float32BufferAttribute(d.col, 3));
           g.setAttribute("uv", new T.Float32BufferAttribute(d.uv, 2));
           g.setAttribute("ao", new T.Float32BufferAttribute(d.ao, 1));
-          g.setIndex(d.idx);
+          g.setIndex(d.idx); g.userData.back = k.back;
           return g;
         };
         cache[key] = { body: geo(this.kit(id, vx), G.carDecal.layerOf), front: geo(buildWheel(HUB.front, M.hub || "white", M.slick, (vx || VX0) * 0.75), G.carDecal.hubLayer), rear: geo(buildWheel(HUB.rear, M.hub || "white", M.slick, (vx || VX0) * 0.75), G.carDecal.hubLayer) };
