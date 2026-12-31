@@ -40,7 +40,7 @@
     },
   });
 
-  // ===== モルフォヴェイル（27台目の新作。元の車の置きかえではない）：ひらひら曲がる。白い車体。前の2枚と後ろの4枚の羽は、モルフォ蝶の光る青に黒いふち。横の羽の窓は、白→うす緑→ふじ→桃 =====
+  // ===== モルフォヴェイル（27台目の新作。元の車の置きかえではない）：ひらひら曲がる。白い車体。鼻先と後ろの4枚の羽は、モルフォ蝶の光る青に黒いふち。横の羽の窓は、白→うす緑→ふじ→桃 =====
   remake("morphoveil", 12, {
     skip: ["frontShock"], set: { hub: "silver" },
     palette: { main: "#f1ecf6", canopy: "#0d0e14", ink: "#17101f", orange: "#1669e0", yellow: "#1669e0", silver: "#cdd6e4", tip: "#6f4fd8", white: "#f1ecf6", plum: "#2a1f86", lilac: "#7f9cf0", violet: "#2b2f9e", olive: "#17101f", pink: "#6f4fd8", gold: "#d9ab44", deep: "#1433a6", blue: "#1669e0", shine: "#3fb4ff", mint: "#8fdccb", wist: "#b99be4", rosy: "#e58ac8" },
@@ -61,23 +61,13 @@
         return null;
       });
       // 車体のすじ：前から後ろへ、細くなる黒い線
-      k.paint("main", (x, y, z) => z < 44 && z > -30 && y > 26 && Math.abs(x - 11.4 - (30 - z) * 0.02) < 1 ? "ink" : z > 41.4 ? "ink" : null);
-      // 鼻先から窓の横へ、こい紫 → ふじ色 → 白へ、ぼかすように移る
-      k.paint("main", (x, y, z, X) => { const t = z + ((Math.floor(X / 2) + Math.floor(y / 2)) % 2 ? 2.4 : -2.4); return z > -20 && y > 13 && x < 20.4 ? (t > 24 ? "violet" : t > 10 ? "lilac" : null) : null; });
-      // 前のウイング：正面から見ると、左右へ開いた蝶の形。上の大きな羽と、下の小さな羽。面は、タイヤの前にそって後ろへ倒れる
-      k.fill(null, [-48, 48, 6, 22, 51, 63], () => true);                                       // 共通のバンパーの棒は使わない
-      const lean = (y) => 40 + Math.sqrt(430 - (y - 14) ** 2) + 0.9;
-      const hi = (x) => Math.min(20 + (x - 3) * 0.32, 30.5 - Math.max(0, x - 37) ** 2 * 0.14), lo = (x) => x < 30 ? 14.6 + (x - 3) * 0.08 : 16.8 + (x - 30) * 0.34;       // 上の羽の、上と下のふち
-      const hi2 = (x) => 14.8 - Math.max(0, x - 21) ** 2 * 0.09, lo2 = (x) => 5.4 + (x - 17) ** 2 * 0.034;                                                              // 下の羽
-      k.fill("blue", [-46, 46, 5, 33, 48, 63], (X, y, z) => { const x = Math.abs(X), c = Math.min(62, lean(y)); return x > 1.5 && Math.abs(z - c) < 1.5 && (y < hi(x) && y > lo(x) || y < hi2(x) && y > lo2(x)); });
-      k.paint("blue", (x, y, z) => {
-        if (z < 48 || y > 33 || z < lean(y) - 4) return null;
-        const up = y > lo(x) - 0.4, t = up ? hi(x) : hi2(x), u = up ? lo(x) : lo2(x);
-        if (x < 4) return "ink";
-        if (t - y < 2 || y - u < (up ? (x > 20 ? 1.8 : 0) : 2) || up && x > 41) return up && t - y < 2 && x > 16 && Math.floor(x / 2) % 4 === 0 ? "white" : "ink";
-        return x < 12 ? "deep" : Math.abs((x + y * 0.8) % 15 - 7) < 2.4 ? "shine" : "blue";
-      });
-      k.tube("ink", [[0, 21, 42], [0, 18, 54], [0, 15, 61]], 2.8);                              // 羽をつなぐ、細い胴
+      k.paint("main", (x, y, z) => z < 44 && z > -30 && y > 26 && Math.abs(x - 11.4 - (30 - z) * 0.02) < 1 ? "ink" : null);
+      // 鼻先から窓の横へ、こい青 → 明るい水色 → 白へ、ぼかすように移る
+      k.paint("main", (x, y, z, X) => { const t = z + ((Math.floor(X / 2) + Math.floor(y / 2)) % 2 ? 2.4 : -2.4); return z > -20 && y > 13 && x < 20.4 ? (t > 26 ? "deep" : t > 17 ? "blue" : t > 8 ? "shine" : null) : null; });
+      // 鼻先：窓の下から、低くとがってのびる
+      k.loft("blue", [[62, [[2.6, 14], [3.6, 15.6], [2.6, 17], [0, 17.4]]], [52, [[7, 13], [8.6, 17], [6.6, 20.6], [0, 21.4]]], [40, [[11, 13], [13.4, 20], [10.8, 27], [0, 28.4]]], [30, [[13, 14], [16, 22], [12.4, 29.4], [0, 31]]]]);
+      const nw = (z) => z > 52 ? 3.6 + (62 - z) * 0.5 : z > 40 ? 8.6 + (52 - z) * 0.4 : 13.4 + (40 - z) * 0.26;
+      k.paint("blue", (x, y, z) => { if (z < 28 || y > 32) return null; if (x > nw(z) - 2.2 || z > 59.6) return "ink"; return z < 36 ? "deep" : Math.abs((z + x * 1.2) % 13 - 6) < 2.2 ? "shine" : "blue"; });
     },
     decal(d) {
       d.side((g) => {      // 羽の窓：黒い地を、すじで4つに区切る。前から後ろへ、白・うす緑・ふじ・桃
