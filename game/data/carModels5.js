@@ -39,8 +39,8 @@
     },
   });
 
-  // ===== インターセプター（最高速）：後ろのデッキを、エイのひれと細い尾に =====
-  remake("interceptor", 3, {
+  // ===== ハイパーレーザー（最高速）：後ろのデッキを、エイのひれと細い尾に =====
+  remake("hyperlaser", 3, {
     skip: ["frontShock"], palette: { main: "#a6a9b2", red: "#cb1f45", blue: "#1f55b4", orange: "#e8671c", steel: "#1b2a62", ray: "#1b2a62", rim: "#cb1f45", ink: INK },
     edit(k) {
       cut(k, (x, y, z) => z < -50 && y > 30);
