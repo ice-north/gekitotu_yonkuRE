@@ -43,7 +43,7 @@
   // ===== モルフォヴェイル（27台目の新作。元の車の置きかえではない）：ひらひら曲がる。白い車体が前ほど紫に染まり、羽は白→うす緑→桃へ移る。6枚の羽根を大きなチョウの羽へ =====
   remake("morphoveil", 12, {
     skip: ["frontShock"], set: { hub: "silver" },
-    palette: { main: "#f3eff8", canopy: "#6b3fb4", ink: "#2b1d42", orange: "#8a5ac6", yellow: "#8a5ac6", silver: "#cbb9ea", tip: "#e58ac8", white: "#f3eff8", mint: "#8fdccb", lilac: "#b99be4", violet: "#5d3a9c", olive: "#2b1d42", pink: "#e58ac8" },
+    palette: { main: "#f3eff8", canopy: "#0d0e14", ink: "#2b1d42", orange: "#8a5ac6", yellow: "#8a5ac6", silver: "#cbb9ea", tip: "#e58ac8", white: "#f3eff8", mint: "#8fdccb", lilac: "#b99be4", violet: "#5d3a9c", olive: "#2b1d42", pink: "#e58ac8" },
     edit(k, P) {
       // もとの羽根を外して、前後2枚ずつの羽にする。前の羽は高く広く、後ろの羽は低く、先が細くのびる
       k.fill(null, [-48, 48, 28, 60, -66, -34], (x, y, z) => Math.abs(x) > 12.2 && y > 32 && z < -43.5 || Math.abs(x) > 23.5 && y > 32);
