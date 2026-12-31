@@ -210,6 +210,6 @@
   };
 
   // ===== 番号の割り当て：0〜25は、もとの形を土台にした新しいマシン。26〜31は新作 =====
-  const ID = ["whitefang", "silverlynx", "eagle", "interceptor", "boltrunner", "icewyvern", "flamewyvern", "stormwyvern", "royalcrest", "solarflare", "meteorstrike", "ironbullet", "crimsonwaltz", "icewyvernaurora", "goldwyvern", "stormwyvernzero", "boltrunnerzero", "vanguard", "maverick", "nightstinger", "heavyhitter", "deserthopper", "skyraider", "phalanx", "holywyvern", "blazer", "morphoveil", "arcgrimoire", "nocturnerose", "rougenoir", "parasiteexpress", "lightningprincess"];
+  const ID = ["vortex", "silverlynx", "eagle", "interceptor", "boltrunner", "icewyvern", "flamewyvern", "stormwyvern", "overlord", "solarflare", "meteorstrike", "ironbullet", "crimsonwaltz", "icewyvernaurora", "goldwyvern", "stormwyvernzero", "boltrunnerzero", "vanguard", "maverick", "stinger", "heavyhitter", "deserthopper", "skyraider", "phalanx", "holywyvern", "blazer", "morphoveil", "arcgrimoire", "nocturnerose", "rougenoir", "parasiteexpress", "lightningprincess"];
   ID.map(n => M[n]).forEach((m, i) => { M[i] = m; delete M[ID[i]]; }); delete G.remake;
 })(typeof window !== "undefined" ? window.GAME : globalThis.GAME);

@@ -10,8 +10,8 @@
   const num = (d, m, s, z, size, o) => d.top.text(m, s, [0, z], size || 10, o);
   const both = (fn) => { fn(1); fn(-1); };
 
-  // ===== ホワイトファング（まんべんなく）：立ったウイングを、反りかえった2本の牙に =====
-  remake("whitefang", 0, {
+  // ===== ボルテックス（まんべんなく）：立ったウイングを、反りかえった2本の牙に =====
+  remake("vortex", 0, {
     skip: ["wing"], palette: { main: "#f3f1ea", blue: "#1f3d9a", red: "#cf2338", yellow: "#f3b21a", ink: "#1f3d9a", silver: "#a9afb8" },
     edit(k) {
       k.side("main", [[-38, 35], [-58, 35], [-65, 45], [-75, 57], [-60, 54], [-47, 47]], [14, 19]);
@@ -100,8 +100,8 @@
     },
   });
 
-  // ===== ロイヤルクレスト（直線の王様）：角の形の羽を、紋章の盾の形の1枚に。前のふちに王冠 =====
-  remake("royalcrest", 8, {
+  // ===== オーバーロード（直線の王様）：角の形の羽を、紋章の盾の形の1枚に。前のふちに王冠 =====
+  remake("overlord", 8, {
     skip: ["wing"], palette: { main: "#f1f1ee", red: "#cc1f36", orange: "#ee8a1c", yellow: "#f4bb1c", canopy: "#1b48a8", gold: "#f0a31e", navy: "#cc1f36" },
     edit(k) {
       cut(k, (x, y, z) => x > 16 && y > 35 && z < -15 || y > 44 && z < -34);
@@ -177,8 +177,8 @@
     },
   });
 
-  // ===== ナイトスティンガー（かるい出足）：幅広の羽を、針のような細い2枚に =====
-  remake("nightstinger", 19, {
+  // ===== スティンガー（かるい出足）：幅広の羽を、針のような細い2枚に =====
+  remake("stinger", 19, {
     skip: ["wing"], palette: { main: "#1a1b20", red: "#d8232a", yellow: "#ffc933", orange: "#f08a1c", deep: "#d9601a", cream2: "#ffe08a", needle: "#f08a1c" },
     edit(k) {
       plane(k, "needle", 33, a => 49 + a * 0.08, a => -48 - a * 0.1, a => -54 - a * 0.02 + (a > 24 ? (a - 24) * 0.2 : 0), 1.2);
