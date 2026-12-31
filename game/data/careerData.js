@@ -163,7 +163,7 @@
     // はじめから出られる、本編とは別の大会。4つめの数字は相手の強さ（0〜3＝上の4つのリーグ）。必ず末尾に置く（記録は番号で残している）。最後まで勝つと、銀の車体色がもらえる
     { jp: "チャレンジカップ", c: "#3f6f6a", side: true, ev: [["race", "oval1", null, 0], ["race", "river1", null, 0], ["time", "hill1", null, 1], ["drag", "st_stadium", null, 1], ["race", "hill1_r", null, 2], ["time", "river1_r", null, 2], ["race", "oval2_r", null, 3], ["race", "river1~rain", null, 3], ["final", "oval1~night", "hayate", 3]] },
     // 出場条件つきの大会。5つめが条件（下の G.meetRule）。相手も同じ条件の車で出てくる。最後まで勝つと、黒いメッキの車体色がもらえる
-    { jp: "こだわりカップ", c: "#6b4a2a", side: true, rules: true, ev: [["race", "garden2", null, 0, { cls: "軽" }], ["race", "beach1", null, 0, { parts: 0 }], ["race", "site1", null, 1, { cls: "中" }], ["race", "gym2", null, 1, { drive: 2 }], ["time", "roof1", null, 1, { parts: 3 }], ["race", "river1", null, 2, { fam: "鳥" }], ["drag", "st_stadium", null, 2, { cls: "重" }], ["race", "hill1", null, 3, { cost: 5000 }], ["race", "snow2~night", null, 3, { drive: 2, parts: 3 }], ["final", "fest2", null, 3, { one: 1, parts: 0 }]] },
+    { jp: "こだわりカップ", c: "#6b4a2a", side: true, rules: true, ev: [["race", "garden2", null, 0, { cls: "軽" }], ["race", "beach1", null, 0, { parts: 0 }], ["race", "site1", null, 1, { cls: "中" }], ["race", "gym2", null, 1, { drive: 2 }], ["time", "roof1", null, 1, { parts: 3 }], ["race", "river1", null, 2, { fam: "ワイバーン" }], ["drag", "st_stadium", null, 2, { cls: "重" }], ["race", "hill1", null, 3, { cost: 5000 }], ["race", "snow2~night", null, 3, { drive: 2, parts: 3 }], ["final", "fest2", null, 3, { one: 1, parts: 0 }]] },
   ];
   G.GOLD = "#d8a21c";                               // エクストラカップのごほうび：金の車体色
   G.SIDE_EASE = -0.025;                             // チャレンジカップの決勝のライバルを、本編の同じ強さより少しゆるめる
@@ -174,7 +174,7 @@
   G.CHROME = "#454a55";                             // こだわりカップのごほうび：黒いメッキの車体色
   // ===== 出場条件 =====
   //   cls=量級 drive=2（後輪駆動） fam=名前の仲間（G.FAM） … 車の条件     parts=付けられる部品の数 cost=付けている部品の合計額 … 部品の条件     one=全員があなたと同じ車
-  G.FAM = { "鳥": [2, 6, 7, 14, 15] };              // イーグル・フェニックス・レイヴン
+  G.FAM = { "ワイバーン": [5, 6, 7, 13, 14, 15] };
   G.ruleCar = (R, id) => { const I = G.CAR_INFO[id]; return !R || (!R.cls || I.cls === R.cls) && (!R.drive || I.drive === R.drive) && (!R.fam || G.FAM[R.fam].includes(id)); };
   G.ruleText = (R) => [R.one ? "全員が同じマシン" : "", R.cls ? R.cls + "量級だけ" : "", R.drive ? "後輪駆動だけ" : "", R.fam ? `${R.fam}の名が付くマシンだけ` : "", R.parts === 0 ? "部品なし" : R.parts ? `部品は${R.parts}つまで` : "", R.cost ? `部品の合計${R.cost.toLocaleString()}Gまで` : ""].filter(Boolean).join("・");
   G.EVENT_JP = { race: "レース", time: "タイムアタック", drag: "直線レース", duel: "一騎打ち", final: "決勝" };

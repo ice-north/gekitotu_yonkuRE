@@ -71,8 +71,8 @@
     },
   });
 
-  // ===== グレイシャー（悪路でも失速しない）：2本の角を、のびる氷の柱に =====
-  remake("glacier", 5, {
+  // ===== アイスワイバーン（悪路でも失速しない）：2本の角を、のびる氷の柱に =====
+  remake("icewyvern", 5, {
     palette: { main: "#f0f3f4", blue: "#1d56ad", red: "#d21f2c", yellow: "#f6cb2a", ice: "#8fd4f0", ice2: "#d3f1fb", glass: "#15171c", white: "#e9f6fb" },
     edit(k) {
       cut(k, (x, y, z) => x > 11 && y > 37 && z < -14 || z < -57 && y > 30);
@@ -85,8 +85,8 @@
     },
   });
 
-  // ===== ストームレイヴン（すべるほどたまる）：後ろの2枚の角を、重なるカラスの羽に =====
-  remake("stormraven", 7, {
+  // ===== ストームワイバーン（すべるほどたまる）：後ろの2枚の角を、重なるカラスの羽に =====
+  remake("stormwyvern", 7, {
     palette: { main: "#a4a7af", blue: "#1f5db8", red: "#cc2136", yellow: "#f2cf2a", metal: "#8a8d96", violet: "#1f5db8", feather: "#23242e", silver: "#8b8f99" },
     edit(k) {
       cut(k, (x, y, z) => x > 11.6 && y > 38.4 && z < -24 || z < -55 && y > 28);
@@ -148,8 +148,8 @@
     },
   });
 
-  // ===== アイアンタスク（重さで押し通る）：前に、上へ反った太い2本の牙 =====
-  remake("irontusk", 11, {
+  // ===== アイアンブレット（重さで押し通る）：前に、上へ反った太い2本の牙 =====
+  remake("ironbullet", 11, {
     palette: { main: "#7f8428", canopy: "#17439c", red: "#d02c2c", orange: "#f0961e", yellow: "#f6cc3a", brown: "#5a4418", tusk: "#efe6cc", iron: "#5d636c" },
     edit(k) {
       k.box("iron", [0, 20], [13, 20], [47, 53]); k.box("black", [0, 20], [15.6, 17.4], [52, 54]);
@@ -301,8 +301,8 @@
 
   // ===== 金色の特別版：同じ形の色ちがい =====
   const gold = (id, base, p) => { M[id] = Object.assign({}, M[base], { gold: true, palette: Object.assign({}, M[base].palette, p) }); };
-  gold("glacieraurora", "glacier", { main: "#cfa034", blue: "#8c1a24", yellow: "#f6cb2a", ice: "#c22c3a", ice2: "#f0d684", white: "#f0d684" });
-  gold("goldphoenix", "redphoenix", { main: "#c8942a", sub: "#c8942a", red: "#c81521", orange: "#ef7f1c", gold: "#f6dc8a", deep: "#7a1018", silver: "#e2c068" });
-  gold("stormravenzero", "stormraven", { main: "#cda33c", blue: "#1f3f8c", violet: "#1f3f8c", metal: "#8c7434", silver: "#d8c48a" });
+  gold("icewyvernaurora", "icewyvern", { main: "#cfa034", blue: "#8c1a24", yellow: "#f6cb2a", ice: "#c22c3a", ice2: "#f0d684", white: "#f0d684" });
+  gold("goldwyvern", "flamewyvern", { main: "#c8942a", sub: "#c8942a", red: "#c81521", orange: "#ef7f1c", gold: "#f6dc8a", deep: "#7a1018", silver: "#e2c068" });
+  gold("stormwyvernzero", "stormwyvern", { main: "#cda33c", blue: "#1f3f8c", violet: "#1f3f8c", metal: "#8c7434", silver: "#d8c48a" });
   gold("boltrunnerzero", "boltrunner", { main: "#c9992c", sub: "#8c1a24", blue: "#8c1a24", silver: "#d8c48a" });
 })(typeof window !== "undefined" ? window.GAME : globalThis.GAME);

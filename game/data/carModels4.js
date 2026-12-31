@@ -75,8 +75,8 @@
     },
   });
 
-  // ===== レッドフェニックス：火をふくブースト。赤い車体に、金とだいだいの尾羽。2本の角を、火を吹く筒の束に =====
-  remake("redphoenix", 6, {
+  // ===== フレイムワイバーン：火をふくブースト。赤い車体に、金とだいだいの尾羽。2本の角を、火を吹く筒の束に =====
+  remake("flamewyvern", 6, {
     skip: ["shock"], set: { hub: "silver", sheetHalf: 8 },
     palette: { main: "#cf1f2a", sub: "#cf1f2a", glass: "#3a1016", red: "#f07622", gold: "#f6c03a", silver: "#e6a82c", ink: "#2a0d12", deep: "#7a0f1c", orange: "#f07622" },
     edit(k, P) {
