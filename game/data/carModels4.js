@@ -42,22 +42,26 @@
 
   // ===== モルフォヴェイル（27台目の新作。元の車の置きかえではない）：ひらひら曲がる。車体と後ろの4枚の羽は、モルフォ蝶の光る青に黒いふち。鼻先は、白→うす緑→ふじ→桃のぼかし。横の羽の窓は、白→うす緑→ふじ→桃 =====
   remake("morphoveil", 12, {
-    skip: ["frontShock"], set: { hub: "silver" },
+    skip: ["frontShock"], set: { hub: "silver", bareWing: true },
     palette: { main: "#1669e0", canopy: "#0d0e14", ink: "#17101f", orange: "#1669e0", yellow: "#1669e0", silver: "#cdd6e4", tip: "#6f4fd8", white: "#f1ecf6", plum: "#2a1f86", lilac: "#7f9cf0", violet: "#2b2f9e", olive: "#17101f", pink: "#6f4fd8", gold: "#d9ab44", deep: "#1433a6", blue: "#1669e0", shine: "#3fb4ff", mint: "#8fdccb", wist: "#b99be4", rosy: "#e58ac8" },
     edit(k, P) {
       // もとの羽根を外して、前後2枚ずつの羽にする。前の羽は高く広く、後ろの羽は低く、先が細くのびる
       k.fill(null, [-48, 48, 28, 60, -66, -34], (x, y, z) => Math.abs(x) > 12.2 && y > 32 && z < -43.5 || Math.abs(x) > 23.5 && y > 32);
-      const wing = (f) => k.fill("main", [-46, 46, 30, 57, -78, -26], (X, y, z) => f(Math.abs(X), y, z));
-      const fore = (x) => -54 - Math.max(0, x - 8) * 0.12 + (x > 38 ? (x - 38) * 2 : 0), hind = (x) => x > 25 && x < 31.4 ? -77 : -66 - Math.sin((x - 6) / 30 * 3.1) * 3 + (x > 32 ? (x - 32) * 1.6 : 0);
-      wing((x, y, z) => x > 8 && x < 44 && Math.abs(y - (44 + (x - 8) * 0.3)) < 1.4 && z < -34 - (x - 8) * 0.12 && z > fore(x));
-      wing((x, y, z) => x > 6 && x < 36 && Math.abs(y - (38 + (x - 6) * 0.1)) < 1.4 && z < -46 && z > hind(x));
-      k.tube("ink", [[10, 34, -40], [10, 44, -44]], 1.8); k.tube("ink", [[9, 34, -46], [9, 39, -56]], 1.8);
+      const wing = (f) => k.bare || k.fill("main", [-48, 48, 30, 57, -78, -16], (X, y, z) => f(Math.abs(X), y, z));      // k.bare … 羽なしの車体
+      // 上の羽 y1・z は f1〜b1、下の羽 y2・z は f2〜b2。上は外へ行くほど広く、先は丸い。下は丸く張り出し、尾が1本のびる
+      const tip = (x, x0, r) => x > x0 ? (1 - Math.sqrt(Math.max(0, 1 - ((x - x0) / r) ** 2))) : 0;
+      const y1 = (x) => 44 + (x - 8) * 0.3, f1 = (x) => -34 + Math.min(1, Math.max(0, (x - 10) / 22)) * 13 - tip(x, 36, 11.4) * 16, b1 = (x) => -57 - Math.max(0, x - 8) * 0.06 + tip(x, 38, 9.4) * 14;
+      const y2 = (x) => 38 + (x - 6) * 0.1, f2 = (x) => -42 - Math.max(0, x - 26) * 0.35 - tip(x, 34, 11) * 6, b2 = (x) => x > 28 && x < 34.4 ? -78 : -68 - Math.sin(Math.min(1, (x - 6) / 34) * 3.1) * 4 + tip(x, 34, 11) * 12;
+      wing((x, y, z) => x > 8 && x < 47.4 && Math.abs(y - y1(x)) < 1.4 && z < f1(x) && z > b1(x));
+      wing((x, y, z) => x > 6 && x < 45 && Math.abs(y - y2(x)) < 1.4 && z < f2(x) && z > b2(x));
+      if (!k.bare) { k.tube("ink", [[10, 34, -40], [10, 44, -44]], 1.8); k.tube("ink", [[9, 34, -46], [9, 39, -56]], 1.8); }
       // 羽のもよう：一面の光る青。根もとはこい青で、ななめに明るい帯が走る。黒い太いふちに、小さな白い点
       const sheen = (x, z) => { const q = x + z * 0.55 + 40; return x < 13 ? "deep" : Math.abs((q % 17 + 17) % 17 - 8.5) < 2.6 ? "shine" : "blue"; };
       k.paint("main", (x, y, z) => {
-        if (z > -33.5 || x < 7) return null;
-        if (y > 42.6 + (x - 8) * 0.3 - 0.4 && z > -61) { if (x > 38 || z < fore(x) + 4.4) return x > 39.6 && x < 42 && Math.abs(z + 50) < 1.2 || z < fore(x) + 3 && z > fore(x) + 0.6 && x > 14 && x < 36 && Math.floor(x / 2) % 4 === 0 ? "white" : "ink"; return sheen(x, z); }
-        if (z < -46 && y > 36) { const e = z < hind(x) + 4 || x > 32; return e ? (z < hind(x) + 3 && z > hind(x) + 0.8 && Math.floor(x / 2) % 4 === 1 && x < 32 ? "white" : "ink") : sheen(x + 5, z); }
+        if (k.bare || x < 7 || z > -20) return null;
+        const dot = (x, m) => Math.floor(x / 2) % 4 === m;
+        if (x > 8 && Math.abs(y - y1(x)) < 1.6 && z < f1(x) + 1 && z > b1(x) - 1) { const e = z - b1(x); return x > 42.6 || e < 4.4 ? (e > 0.8 && e < 3 && x > 14 && x < 41 && dot(x, 0) || x > 43.6 && x < 45.8 && Math.floor(-z / 2) % 4 === 0 ? "white" : "ink") : f1(x) - z < 2 && x > 15 ? "ink" : sheen(x, z); }
+        if (Math.abs(y - y2(x)) < 1.6 && z < f2(x) + 1 && z > b2(x) - 1) { const e = z - b2(x); return x > 41 || e < 4 || x > 28 && x < 34.4 && z < -70 ? (e > 0.8 && e < 3 && x < 28 && dot(x, 1) ? "white" : "ink") : sheen(x + 5, z); }
         return null;
       });
       // 車体のすじ：前から後ろへ、細くなる黒い線

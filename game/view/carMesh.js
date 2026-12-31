@@ -285,17 +285,20 @@ window.GAME = window.GAME || {};
   G.carMesh = {
     HUB, Kit, meshData, buildWheel,
     // 車のボクセル（車体）。色に関係なく1回だけ作る
-    kit(id, vx) {
+    // bare … 標準の羽を付けない車体（M.bareWing の車だけ。k.bare を見て、羽を作らない）
+    kit(id, vx, bare) {
       vx = vx || VX0;
       const M = G.CAR_MODELS[id];
       if (!M) return null;
-      if (!cache["k" + id + vx]) {
+      const key = (bare ? "b" : "k") + id + vx;
+      if (!cache[key]) {
         const k = Kit({ x0: -48, x1: 48, y0: 0, y1: 57, z0: -78, z1: 63 }, vx);
+        k.bare = !!bare;
         if (M.chassis !== false) kitParts.chassis(k);
         M.build(k, kitParts);
-        cache["k" + id + vx] = tuck(k);
+        cache[key] = tuck(k);
       }
-      return cache["k" + id + vx];
+      return cache[key];
     },
     palette(id, main) {
       const p = Object.assign({}, BASE, G.CAR_MODELS[id].palette);
@@ -320,6 +323,7 @@ window.GAME = window.GAME || {};
           return g;
         };
         cache[key] = { body: geo(this.kit(id, vx), G.carDecal.layerOf), front: geo(buildWheel(HUB.front, M.hub || "white", M.slick, (vx || VX0) * 0.75), G.carDecal.hubLayer), rear: geo(buildWheel(HUB.rear, M.hub || "white", M.slick, (vx || VX0) * 0.75), G.carDecal.hubLayer) };
+        if (M.bareWing) cache[key].body.userData.cut = geo(this.kit(id, vx, true), G.carDecal.layerOf);      // レース中に作ると引っかかるので、先に作る
       }
       const g = cache[key], pal = this.palette(id, main);
       const mat = cache["m" + key] || (cache["m" + key] = G.carDecal.material(M.gold || main && (main === G.GOLD || main === G.SILVER || main === G.CHROME || G.NAT && main === G.NAT.hue) ? { roughness: 0.27, metalness: 0.6, envMapIntensity: 1.1 } : { roughness: 0.36, metalness: 0.05, envMapIntensity: 0.55 }, G.carDecal.body(id, pal)));
