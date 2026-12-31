@@ -279,6 +279,26 @@
     },
   });
 
+  // ===== クリムゾンワルツ（ひらひらとよく曲がる）：6枚の羽根を、踊り子の開いた扇に =====
+  remake("crimsonwaltz", 12, {
+    palette: { main: "#c61a26", canopy: "#1b52b4", orange: "#ee8a1c", pink: "#e79ac0", yellow: "#f3b61c", ink: INK },
+    edit(k) {
+      k.fill(null, [-48, 48, 28, 58, -66, -34], (X, y, z) => { const x = Math.abs(X); return x > 12.2 && y > 32 && z < -43.5 || x > 23.5 && y > 32 || x > 12 && y > 42 && z < -34; });
+      // 扇：根もとは車体の後ろ。骨ごとに色が変わり、外のふちは桃色。上へ行くほど、後ろへ倒れる
+      const R = (x, y) => Math.hypot(x / 34, (y - 37) / 19.4), A = (x, y) => Math.atan2((y - 37) / 19.4, x / 34);
+      k.fill("main", [-36, 36, 37, 57, -76, -46], (X, y, z) => { const x = Math.abs(X), r = R(x, y), a = A(x, y); return a > 0.16 && r < 1 - 0.07 * Math.abs(((a * 4.5 / Math.PI * 2 + 0.5) % 1) - 0.5) * 2 && r > 0.2 && Math.abs(z + 52 + (y - 37) * 0.62) < 1.9; });
+      k.paint("main", (x, y, z) => { if (z > -48 || y < 38 || Math.abs(z + 52 + (y - 37) * 0.62) > 2.4) return null; const r = R(x, y), q = Math.floor(A(x, y) * 4.5 / Math.PI * 2 + 0.5) % 2; return r > 0.83 ? "pink" : q ? "yellow" : null; });
+      k.tube("ink", [[7, 32, -46], [7, 42, -55]], 1.8);
+    },
+    decal(d) {
+      d.side((g) => {      // ひるがえる布：橙の大きな面と、桃と黄のリボン
+        g.poly("orange", [[12, 12], [4, 20], [-6, 21], [-12, 28], [-24, 27], [-30, 34], [-42, 35], [-42, 12]]); g.poly("main", [[0, 12], [-8, 17], [-16, 16], [-22, 23], [-34, 22], [-42, 28], [-42, 12]]);
+        g.line("pink", [[14, 13], [5, 21.6], [-6, 22.6], [-12, 29.6], [-24, 28.6], [-30, 35.6]], 1.5); g.line("yellow", [[-2, 12], [-9, 15.4], [-17, 14], [-23, 20.6], [-34, 19.6], [-42, 25]], 1.2);
+      });
+      d.top.line("yellow", [[-5, 37], [0, 41], [5, 37]], 1.3); d.top.line("pink", [[-5, 40], [0, 44], [5, 40]], 1.1);
+    },
+  });
+
   // ===== 金色の特別版：同じ形の色ちがい =====
   const gold = (id, base, p) => { M[id] = Object.assign({}, M[base], { gold: true, palette: Object.assign({}, M[base].palette, p) }); };
   gold("glacieraurora", "glacier", { main: "#cfa034", blue: "#8c1a24", yellow: "#f6cb2a", ice: "#c22c3a", ice2: "#f0d684", white: "#f0d684" });
