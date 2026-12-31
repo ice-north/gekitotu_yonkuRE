@@ -73,11 +73,12 @@
 
   // ===== アイスワイバーン（悪路でも失速しない）：2本の角を、のびる氷の柱に =====
   remake("icewyvern", 5, {
-    palette: { main: "#f0f3f4", blue: "#1d56ad", red: "#d21f2c", yellow: "#f6cb2a", ice: "#8fd4f0", ice2: "#d3f1fb", glass: "#15171c", white: "#e9f6fb" },
+    palette: { main: "#f0f3f4", blue: "#1d56ad", red: "#d21f2c", yellow: "#f6cb2a", ice: "#8fd4f0", ice2: "#d3f1fb", glass: "#15171c", white: "#e9f6fb", lamp: "#ffd21c" },
     edit(k) {
       cut(k, (x, y, z) => x > 11 && y > 37 && z < -14 || z < -57 && y > 30);
       for (const [a, b, r, m] of [[[17, 34, -22], [23, 50, -50], 4.6, "ice"], [[15, 34, -34], [15, 55, -74], 5.6, "ice"], [[20, 32, -40], [29, 45, -70], 4.6, "ice2"], [[10, 36, -42], [6, 48, -66], 4.2, "ice2"]]) spike(k, m, a, b, r, 1.2);
       k.box("yellow", [0, 11], [15.4, 18], [50, 58]);
+      k.cyl("lamp", "z", [12.5, 33.4], 4, [18, 20.6]);                       // ライトのガラス面
     },
     decal(d) {
       d.top.poly("blue", [[-9, 13], [-6, 26], [-8, 32], [-2, 47], [2, 34], [6, 40], [8, 24], [5, 13]]); d.top.poly("red", [[-5, 13], [-3, 24], [-4.6, 31], [-1.6, 40], [1, 29], [4, 33], [5, 22], [2, 13]]);
@@ -299,7 +300,7 @@
 
   // ===== 金色の特別版：同じ形の色ちがい =====
   const gold = (id, base, p) => { M[id] = Object.assign({}, M[base], { gold: true, palette: Object.assign({}, M[base].palette, p) }); };
-  gold("wyvernex1", "icewyvern", { main: "#cfa034", blue: "#8c1a24", yellow: "#f6cb2a", ice: "#c22c3a", ice2: "#f0d684", white: "#f0d684" });
+  gold("wyvernex1", "icewyvern", { main: "#cfa034", blue: "#8c1a24", yellow: "#f6cb2a", ice: "#c22c3a", ice2: "#f0d684", white: "#f0d684", lamp: "#f0d684" });
   gold("wyvernex2", "flamewyvern", { main: "#c8942a", sub: "#c8942a", red: "#c81521", orange: "#ef7f1c", gold: "#f6dc8a", deep: "#7a1018", silver: "#e2c068" });
   gold("wyvernex3", "stormwyvern", { main: "#cda33c", blue: "#1f3f8c", violet: "#1f3f8c", metal: "#8c7434", silver: "#d8c48a" });
   gold("boltrunnerex", "boltrunner", { main: "#c9992c", sub: "#8c1a24", blue: "#8c1a24", silver: "#d8c48a" });
