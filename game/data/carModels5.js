@@ -162,8 +162,8 @@
     },
   });
 
-  // ===== スカーレットジャブ（出足がよい）：丸いライトを横に4つ、低くて黒い羽 =====
-  remake("scarletjab", 18, {
+  // ===== マーヴェリック（出足がよい）：丸いライトを横に4つ、低くて黒い羽 =====
+  remake("maverick", 18, {
     skip: ["wing", "frontShock"], palette: { main: "#c30f18", red: "#c30f18", silver: "#8b8f99", yellow: "#f0c020", orange: "#e87a1c", ink: INK, lamp: "#fff0b8" },
     edit(k, P) {
       P.light(k, 23.4, 34, 4.5, 4.2, "white"); k.box("ink", [15, 24], [28, 31], [0, 4]);
@@ -265,8 +265,8 @@
     },
   });
 
-  // ===== アズールエッジ（最高速もカーブも一級品）：刃のように後ろへ流れる羽と、横の空気口 =====
-  remake("azureedge", 17, {
+  // ===== ヴァンガード（最高速もカーブも一級品）：刃のように後ろへ流れる羽と、横の空気口 =====
+  remake("vanguard", 17, {
     skip: ["wing"], palette: { main: "#2140b4", yellow: "#f2cb2c", red: "#d8303a", edge: "#f2cb2c", ink: INK },
     edit(k) {
       const f = (a) => -44 - a * 0.42, b = (a) => -62 - a * 0.42 + (a > 22 ? (a - 22) * 1.1 : 0);
