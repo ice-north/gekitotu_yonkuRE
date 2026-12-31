@@ -40,10 +40,10 @@
     },
   });
 
-  // ===== モルフォヴェイル（27台目の新作。元の車の置きかえではない）：ひらひら曲がる。白い車体が前ほど紫に染まり、羽は白→うす緑→桃へ移る。6枚の羽根を大きなチョウの羽へ =====
+  // ===== モルフォヴェイル（27台目の新作。元の車の置きかえではない）：ひらひら曲がる。白い車体に、黒いうるしのような横腹と、紫のばら、金の細い飾り線。4枚の羽は黒・紫・ローズ =====
   remake("morphoveil", 12, {
     skip: ["frontShock"], set: { hub: "silver" },
-    palette: { main: "#f3eff8", canopy: "#0d0e14", ink: "#2b1d42", orange: "#8a5ac6", yellow: "#8a5ac6", silver: "#cbb9ea", tip: "#e58ac8", white: "#f3eff8", mint: "#8fdccb", lilac: "#b99be4", violet: "#5d3a9c", olive: "#2b1d42", pink: "#e58ac8" },
+    palette: { main: "#f1ecf6", canopy: "#0d0e14", ink: "#17101f", orange: "#4c2585", yellow: "#4c2585", silver: "#cbb9ea", tip: "#c22a78", white: "#f1ecf6", plum: "#6a2c9c", lilac: "#a77fd6", violet: "#4c2585", olive: "#17101f", pink: "#c22a78", gold: "#d9ab44" },
     edit(k, P) {
       // もとの羽根を外して、前後2枚ずつの羽にする。前の羽は高く広く、後ろの羽は低く、先が細くのびる
       k.fill(null, [-48, 48, 28, 60, -66, -34], (x, y, z) => Math.abs(x) > 12.2 && y > 32 && z < -43.5 || Math.abs(x) > 23.5 && y > 32);
@@ -52,11 +52,11 @@
       wing((x, y, z) => x > 8 && x < 44 && Math.abs(y - (44 + (x - 8) * 0.3)) < 1.4 && z < -34 - (x - 8) * 0.12 && z > fore(x));
       wing((x, y, z) => x > 6 && x < 36 && Math.abs(y - (38 + (x - 6) * 0.1)) < 1.4 && z < -46 && z > hind(x));
       k.tube("ink", [[10, 34, -40], [10, 44, -44]], 1.8); k.tube("ink", [[9, 34, -46], [9, 39, -56]], 1.8);
-      // 羽のもよう：黒いふちと、太いすじ2本。根もとから先へ、白・うす緑・ふじ・桃と移る
+      // 羽のもよう：黒いふちと、黒いすじ2本。根もとから先へ、こい紫・ふじ・ローズと移る
       k.paint("main", (x, y, z) => {
         if (z > -33.5 || x < 7) return null;
-        if (y > 42.6 + (x - 8) * 0.3 - 0.4 && z > -61) { if (x > 40 || z < fore(x) + 3.6) return "ink"; return Math.abs(x - 20) < 1.1 || Math.abs(x - 30) < 1.1 ? "ink" : x < 15 ? null : x < 25 ? "mint" : x < 34 ? "lilac" : "tip"; }
-        if (z < -46 && y > 36) return x > 25 && x < 31.4 && z < -68 ? "ink" : z < hind(x) + 3 && !(x > 25 && x < 31.4) || x > 33 ? "ink" : z < -58 && z > -63 && x > 11 && x < 31 ? (Math.floor((x - 11) / 4) % 2 ? "mint" : "tip") : x > 20 ? "lilac" : x > 12 ? "mint" : null;
+        if (y > 42.6 + (x - 8) * 0.3 - 0.4 && z > -61) { if (x > 40 || z < fore(x) + 3.6) return "ink"; return Math.abs(x - 20) < 1.1 || Math.abs(x - 30) < 1.1 ? "ink" : x < 20 ? "violet" : x < 30 ? "plum" : "tip"; }
+        if (z < -46 && y > 36) return x > 25 && x < 31.4 && z < -68 ? "ink" : z < hind(x) + 3 && !(x > 25 && x < 31.4) || x > 33 ? "ink" : z < -58 && z > -63 && x > 11 && x < 31 ? (Math.floor((x - 11) / 4) % 2 ? "lilac" : "ink") : x > 20 ? "tip" : "plum";
         return null;
       });
       // 車体のすじ：前から後ろへ、細くなる黒い線
@@ -64,13 +64,18 @@
       // 鼻先から窓の横へ、こい紫 → ふじ色 → 白へ、ぼかすように移る
       k.paint("main", (x, y, z, X) => { const t = z + ((Math.floor(X / 2) + Math.floor(y / 2)) % 2 ? 2.4 : -2.4); return z > -20 && y > 13 && x < 20.4 ? (t > 24 ? "violet" : t > 10 ? "lilac" : null) : null; });
       // 前：細い2本の触角のようなパイプのガード
-      k.tube("ink", [[7, 18, 46], [12, 19, 56], [26, 22, 60]], 1.3); k.ball("orange", [26, 22, 60], 2.4);
+      k.tube("ink", [[7, 18, 46], [12, 19, 56], [26, 22, 60]], 1.3); k.ball("gold", [26, 22, 60], 2.4);
     },
     decal(d) {
-      d.side((g) => {      // 羽の窓：黒い地に、黄色い区切り
-        g.poly("ink", [[14, 13], [6, 27], [-10, 33], [-40, 34], [-42, 14]]);
-        g.poly("main", [[9, 15], [4, 25], [-6, 29.6], [-4, 15]]); g.poly("mint", [[-7, 15], [-9, 30], [-19, 31.4], [-15, 15]]); g.poly("lilac", [[-18, 15], [-22, 31.4], [-30, 31.6], [-25, 15]]); g.poly("tip", [[-28, 15], [-33, 31], [-38, 31], [-38, 15]]);
-        g.circle("main", [-35, 20], 2.4);
+      d.side((g) => {      // 黒い横腹。上のふちはレースのような波。中に、つるの飾り線とばら
+        const E = [[20, 13], [15, 19], [7, 24], [-3, 27.6], [-15, 30], [-28, 32], [-42, 33.4]];
+        g.poly("ink", [...E, [-42, 12], [20, 12]]);
+        for (let q = 0; q < E.length - 1; q++) for (const t of [0.25, 0.75]) g.circle("ink", [E[q][0] + (E[q + 1][0] - E[q][0]) * t, E[q][1] + (E[q + 1][1] - E[q][1]) * t], 2.3);
+        g.line("gold", E.map(([z, y]) => [z - 1, y - 2.6]), 0.9);
+        const curl = (z, y, s, w) => g.line("gold", Array.from({ length: 13 }, (_, i) => { const a = i * 0.62, q = 4.6 - i * 0.32; return [z + Math.cos(a) * q * s, y + Math.sin(a) * q * w]; }), 0.9);
+        curl(5, 17.4, 1, 0.85); curl(-23.6, 19, -1, 1); g.line("gold", [[9, 17], [15, 14.6]], 0.8);
+        const rose = (z, y, R) => { for (let i = 0; i < 5; i++) { const a = i * 1.257 + 0.3; g.circle("tip", [z + Math.cos(a) * R * 0.52, y + Math.sin(a) * R * 0.52], R * 0.56); } g.circle("plum", [z, y], R * 0.62); g.circle("tip", [z + R * 0.08, y + R * 0.06], R * 0.42); g.circle("plum", [z, y], R * 0.2); };
+        g.poly("lilac", [[-3, 15], [1.6, 13.8], [-1, 17.4]]); g.poly("lilac", [[-15, 23], [-19.4, 26], [-15.6, 20]]); rose(-9, 19.4, 7.4);
       });
     },
   });
