@@ -33,7 +33,7 @@
 
   // ===== ハイロール：深紅。鋭い鼻先、むき出しの前輪、細い操縦席、門の形に立ち上がる後ろの羽 =====
   M.highroll = {
-    cockpit: 12, roofMin: 60, spoke: true, slick: true, hub: "white", sheetHalf: 6, sheetW: 12,
+    cockpit: 12, roofMin: 60, bareWing: true, spoke: true, slick: true, hub: "white", sheetHalf: 6, sheetW: 12,
     palette: { main: "#ab121f", ink: "#17161c", glass: "#2a1c24", glass2: "#8c1c2c", ivory: "#f3ecdd", gold: "#d9ab44", white: "#eee6d6", lamp: "#fff0c0" },
     build(k) {
       k.fill(null, [-48, 48, 6, 22, 51, 63], () => true);                                       // 共通のバンパーの棒は使わず、前羽にする
@@ -53,13 +53,13 @@
       k.loft("glass", [[24, [[3, 27], [4, 28.4], [3, 30], [0, 30.6]]], [8, [[8, 31], [9.6, 34], [6, 38.6], [0, 40]]], [-10, [[9, 35], [10.6, 38.8], [6.6, 44], [0, 45.4]]], [-28, [[7, 36], [8, 39], [5, 43], [0, 44.4]]], [-52, [[3, 34], [4, 36], [3, 38.6], [0, 39.6]]]]);
       k.paint("glass", (x, y, z) => { const v = z - (y - 30) * 0.9; return z > -2 && v > 2 && v < 6 && x > 1.4 ? "glass2" : z < -16 ? "ink" : null; });
       k.paint("main", (x, y, z) => z > 22 && y > nose(z) - 3 && x < 3 + (60 - z) * 0.09 ? "ink" : null);
-      // 後ろ：後輪をおおうフェンダーが、そのまま上へのびて羽になる
-      const gt = L([[-16, 27], [-26, 35], [-38, 40.6], [-50, 46], [-62, 51], [-78, 54.6]]), gi = L([[-16, 31], [-30, 29], [-78, 28]]), go = L([[-16, 37], [-28, 44], [-60, 45.6], [-78, 44]]);
-      k.fill("main", [-46, 46, 22, 57, -78, -16], (X, y, z) => { const x = Math.abs(X), t = gt(z) - Math.pow(Math.max(0, x - 39) / 7, 2) * 5; if (x > go(z)) return false; const wing = z < -56 && z > -77 - (x > 20 ? 0 : 0) + Math.pow(x / 46, 2) * 4; if (x < gi(z)) return wing && y < t && y > t - 3; return y < t && y > (z < -58 ? t - 9 : 24 + Math.max(0, -44 - z) * 1.1) && (z > -58 || wing); });
-      k.paint("main", (x, y, z) => { if (z > -56 || y < 46) return null; return x < 27.6 ? (z < -71 ? "ivory" : "ink") : null; });
+      // 後ろ：後輪をおおうフェンダーが、そのまま上へのびて羽になる。坂は後ろほどなだらかで、羽の板はほぼ水平
+      const gt = L([[-14, 27], [-24, 33.6], [-36, 40], [-46, 44.6], [-54, 47.4], [-62, 48.8], [-78, 50]]), gi = L([[-16, 31], [-30, 29], [-78, 28]]), go = L([[-16, 37], [-28, 44], [-60, 45.6], [-78, 44]]), cap = L([[-20, 40], [-36, 38.6], [-56, 37], [-78, 34]]);      // cap … 後輪カバーの高さ。ここから上は、外側の薄い縦板だけ
+      k.fill("main", [-46, 46, 22, 57, -78, -16], (X, y, z) => { const x = Math.abs(X), t = gt(z) - Math.pow(Math.max(0, x - 39) / 7, 2) * 5; if (x > go(z) || k.bare && (x < gi(z) || y > cap(z))) return false; const wing = z < -56 && z > -77 - (x > 20 ? 0 : 0) + Math.pow(x / 46, 2) * 4; if (x < gi(z) || x < go(z) - 6.4 && y > cap(z)) return wing && y < t && y > t - 3; return y < t && y > (z < -58 ? t - 9 : 24 + Math.max(0, -44 - z) * 1.1) && (z > -58 || wing); });
+      k.paint("main", (x, y, z) => { if (z > -56 || y < 44) return null; return x < go(z) - 6.4 ? (z < -71 ? "ivory" : "ink") : null; });
       for (const z of [-34, -41]) k.paint("main", (x, y, w) => x > 32 && x < 41 && Math.abs(w - z) < 1.8 && y > gt(z) - 4 ? "ink" : null);       // 横長の空気口
       k.paint("main", (x, y, z) => z < -18 && x > go(z) - 2.2 && y < gt(z) - 8.6 && y > gt(z) - 11 ? "gold" : null);
-      k.side("ink", [[-40, 34], [-54, 50], [-62, 50], [-56, 34]], [5, 7.4]);                                               // 羽を支える2枚の板
+      if (!k.bare) k.side("ink", [[-40, 34], [-55, 47], [-64, 47], [-56, 34]], [5, 7.4]);                                               // 羽を支える2枚の板
       k.tube("chrome", [[5, 27, -58], [5, 27, -70]], 2.6);
       wells(k);
     },
